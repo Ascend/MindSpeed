@@ -28,9 +28,10 @@ from mindspeed.ops._gmm_graph import (
     _ge_gmm_gradient,
     register_fx_node_ge_converter,
 )
+from mindspeed.ops.moonep_gmm import npu_gmm_v5_out, npu_grouped_matmul_add_fp32_out
 
 
-__all__ = ["npu_gmm", "npu_gmm_v2"]
+__all__ = ["npu_gmm", "npu_gmm_v2", "npu_gmm_v5_out", "npu_grouped_matmul_add_fp32_out"]
 
 
 AS_LIBRARY.define(

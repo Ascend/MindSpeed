@@ -53,6 +53,7 @@ from mindspeed.features_manager.tensor_parallel.locl_coc import CoCFeature
 
 from mindspeed.features_manager.moe.tp_extend_ep import MoETpExtendEpFeature
 from mindspeed.features_manager.moe.gmm import MoEGmmFeature
+from mindspeed.features_manager.moe.moonep import MoonepFeature
 from mindspeed.features_manager.moe.shared_expert import MoESharedExpertsFeature
 from mindspeed.features_manager.moe.fb_overlap import MoEFwdBwdOverlapFeature
 from mindspeed.features_manager.moe.balanced_moe import BalancedMoEFeature
@@ -240,6 +241,7 @@ def add_transformer_features(features_list: List[MindSpeedFeature]):
 def add_moe_features(features_list: List[MindSpeedFeature]):
     features_list.extend(
         [
+            MoonepFeature(),
             MoEGmmFeature(),
             MoETpExtendEpFeature(),
             MoESharedExpertsFeature(),

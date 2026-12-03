@@ -44,17 +44,20 @@ def gmm_env(monkeypatch):
     return SimpleNamespace(gmm=gmm, args=args, build_fbo=build_fbo)
 
 
+@pytest.mark.parametrize("moonep", [False, True])
 @pytest.mark.parametrize("mode", ["compatible", "performance"])
 @pytest.mark.parametrize("fused", [False, True])
 @pytest.mark.parametrize("fbo", [False, True])
 @pytest.mark.parametrize("mcore_forwards_layout", [False, True], ids=["te213", "te214"])
 @pytest.mark.parametrize("parallel_mode", ["column", "row"])
 def test_expert_paths_select_layout_independently_of_fusion(
-    gmm_env, mode, fused, fbo, mcore_forwards_layout, parallel_mode
+    gmm_env, moonep, mode, fused, fbo, mcore_forwards_layout, parallel_mode
 ):
     env = gmm_env
     env.args.te_gmm_mode = mode
-    packed = mode == "performance"
+    env.args.moe_token_dispatcher_type = "flex"
+    env.args.moe_flex_dispatcher_backend = "moonep" if moonep else "deepep"
+    packed = not moonep and mode == "performance"
     config = SimpleNamespace(
         gemm_gradient_accumulation_fusion=fused,
         gradient_accumulation_fusion=not fused,
@@ -138,3 +141,25 @@ def test_missing_mode_defaults_to_compatible_even_with_fusion(gmm_env):
 
     wrapped = gmm_env.gmm.tenpu_grouped_linear_init_wrapper(init)
     assert wrapped(object(), fuse_wgrad_accumulation=True) == (True, False)
+
+
+@pytest.mark.parametrize("mode", ["compatible", "performance"])
+@pytest.mark.parametrize("fused", [False, True])
+@pytest.mark.parametrize("explicit_layout", [None, False, True])
+@pytest.mark.parametrize("positional", [False, True])
+def test_moonep_requires_per_expert_weights(gmm_env, mode, fused, explicit_layout, positional):
+    gmm_env.args.te_gmm_mode = mode
+    gmm_env.args.moe_token_dispatcher_type = "flex"
+    gmm_env.args.moe_flex_dispatcher_backend = "moonep"
+
+    def init(self, fuse_wgrad_accumulation=False, single_grouped_weight=False):
+        return fuse_wgrad_accumulation, single_grouped_weight
+
+    wrapped = gmm_env.gmm.tenpu_grouped_linear_init_wrapper(init)
+    if explicit_layout is None:
+        result = wrapped(object(), fuse_wgrad_accumulation=fused)
+    elif positional:
+        result = wrapped(object(), fused, explicit_layout)
+    else:
+        result = wrapped(object(), fuse_wgrad_accumulation=fused, single_grouped_weight=explicit_layout)
+    assert result == (fused, False)

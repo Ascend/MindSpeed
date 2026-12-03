@@ -93,7 +93,13 @@ def te_grouped_linear_init_wrapper(fn):
         parallel_mode = bound_args.arguments.get('parallel_mode')
         config = bound_args.arguments.get('config')
         mindspeed_args = get_full_args()
-        config.moe_single_grouped_weight = getattr(mindspeed_args, 'te_gmm_mode', 'compatible') == 'performance'
+        moon_ep = (
+            getattr(mindspeed_args, 'moe_token_dispatcher_type', None) == 'flex'
+            and getattr(mindspeed_args, 'moe_flex_dispatcher_backend', None) == 'moonep'
+        )
+        config.moe_single_grouped_weight = (
+            not moon_ep and getattr(mindspeed_args, 'te_gmm_mode', 'compatible') == 'performance'
+        )
 
         fn(self, *args, **kwargs)
 
@@ -107,7 +113,7 @@ def te_grouped_linear_init_wrapper(fn):
 
 
 def tenpu_grouped_linear_init_wrapper(fn):
-    """Preserve explicit layout, or supply TE-GMM mode when MCore omits it."""
+    """Preserve explicit layout and require per-expert Parameters for MoonEP."""
     fn_signature = signature(fn)
 
     @wraps(fn)
@@ -115,11 +121,18 @@ def tenpu_grouped_linear_init_wrapper(fn):
         from mindspeed.args_utils import get_full_args
 
         bound_args = fn_signature.bind(self, *args, **kwargs)
+        mindspeed_args = get_full_args()
+        moon_ep = (
+            getattr(mindspeed_args, 'moe_token_dispatcher_type', None) == 'flex'
+            and getattr(mindspeed_args, 'moe_flex_dispatcher_backend', None) == 'moonep'
+        )
+        if moon_ep:
+            bound_args.arguments['single_grouped_weight'] = False
         # MCore only forwards this argument for TE >= 2.14, whereas TE-NPU
         # already supports it at 2.13. Keep performance mode working there.
-        if 'single_grouped_weight' not in bound_args.arguments:
+        elif 'single_grouped_weight' not in bound_args.arguments:
             bound_args.arguments['single_grouped_weight'] = (
-                getattr(get_full_args(), 'te_gmm_mode', 'compatible') == 'performance'
+                getattr(mindspeed_args, 'te_gmm_mode', 'compatible') == 'performance'
             )
         return fn(*bound_args.args, **bound_args.kwargs)
 
