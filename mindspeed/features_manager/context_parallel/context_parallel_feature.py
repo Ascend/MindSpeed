@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import warnings
 from argparse import ArgumentParser, Namespace
 
 from mindspeed.features_manager.feature import MindSpeedFeature
@@ -69,7 +70,10 @@ class ContextParallelFeature(MindSpeedFeature):
         group.add_argument(
             "--use-fused-ring-attention-update",
             action="store_true",
-            help="Use fused ring attention update.",
+            help=(
+                "Deprecated for TENPU: Ring updates always use the fused torch_npu operator. "
+                "Retained for legacy MindSpeed Ring implementations."
+            ),
         )
         group.add_argument(
             "--megatron-cp-in-bnsd",
@@ -111,6 +115,7 @@ class ContextParallelFeature(MindSpeedFeature):
 
     def validate_args(self, args):
         from mindspeed.core.context_parallel.model_parallel_utils import (
+            TENPU_NATIVE,
             UNSUPPORTED_CP,
             get_cp_backend_route,
             get_resolved_cp_comm_type,
@@ -142,14 +147,31 @@ class ContextParallelFeature(MindSpeedFeature):
                 "TENPU support is not available and no MindSpeed EOD-only fallback exists."
             )
 
+        if route == TENPU_NATIVE and getattr(args, "use_fused_ring_attention_update", False):
+            warnings.warn(
+                "--use-fused-ring-attention-update is deprecated for TENPU and has no effect; "
+                "TENPU Ring updates always use torch_npu.npu_ring_attention_update. "
+                "Remove this option from TENPU training scripts.",
+                FutureWarning,
+                stacklevel=2,
+            )
+
+        if getattr(args, "position_embedding_type", None) == "alibi":
+            if getattr(args, "alibi_fusion_attn_type", None) != 2:
+                raise AssertionError("TENPU Ring ALiBi requires --alibi-fusion-attn-type 2.")
+            if cp_comm_type != "p2p":
+                raise AssertionError("TENPU Ring ALiBi requires homogeneous --cp-comm-type p2p.")
+            if getattr(args, "attention_mask_type", "causal") != "causal":
+                raise AssertionError("TENPU Ring ALiBi requires --attention-mask-type causal.")
+            if args.seq_length % (2 * args.context_parallel_size) != 0:
+                raise AssertionError("Ring ALiBi sequence length must be divisible by 2 * context_parallel_size.")
+
         cp_window_size = int(getattr(args, "cp_window_size", 1))
         use_cp_send_recv_overlap = bool(getattr(args, "use_cp_send_recv_overlap", False))
-        use_fused_ring_attention_update = bool(getattr(args, "use_fused_ring_attention_update", False))
-        if cp_window_size != 1 or use_cp_send_recv_overlap or use_fused_ring_attention_update:
+        if cp_window_size != 1 or use_cp_send_recv_overlap:
             if cp_comm_type not in {"p2p", "a2a+p2p"}:
                 raise AssertionError(
-                    "Ring CP options --cp-window-size, --use-cp-send-recv-overlap and "
-                    "--use-fused-ring-attention-update are supported only with "
+                    "Ring CP options --cp-window-size and --use-cp-send-recv-overlap are supported only with "
                     "--cp-comm-type p2p or a2a+p2p."
                 )
             ring_cp_size = args.context_parallel_size
@@ -178,7 +200,7 @@ class ContextParallelFeature(MindSpeedFeature):
                 raise AssertionError("ring context-parallel size must be divisible by --cp-window-size for p2p CP.")
 
     def register_patches(self, patch_manager, args):
-        """Pass MindSpeed double-ring options to the TENPU attention instance."""
+        """Pass MindSpeed double-ring options and ALiBi to TENPU attention."""
         # ``register_patches`` is called once while MindSpeed is imported, before
         # Megatron registers and type-converts its own arguments.  Therefore
         # command-line values such as ``--context-parallel-size 2`` can be the
@@ -195,7 +217,7 @@ class ContextParallelFeature(MindSpeedFeature):
             cp_window_size != 1
             or getattr(args, "use_cp_send_recv_overlap", False)
             or getattr(args, "megatron_cp_in_bnsd", False)
-            or getattr(args, "use_fused_ring_attention_update", False)
+            or getattr(args, "position_embedding_type", None) == "alibi"
         ):
             from mindspeed.core.context_parallel.tenpu_adaptor import (
                 te_dot_product_attention_init_wrapper,

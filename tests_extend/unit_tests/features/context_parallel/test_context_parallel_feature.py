@@ -192,27 +192,32 @@ def test_megatron_cp_in_bnsd_is_preserved_for_tenpu():
     assert attention.megatron_cp_in_bnsd is True
 
 
-def test_fused_ring_attention_update_is_preserved_for_tenpu():
+@pytest.mark.parametrize("legacy_fused", [False, True])
+def test_legacy_fused_ring_attention_update_is_not_forwarded_to_tenpu(legacy_fused):
     args = _make_args(
         attention_mask_type='causal',
-        use_fused_ring_attention_update=True,
+        use_fused_ring_attention_update=legacy_fused,
     )
 
     ContextParallelFeature().validate_args(args)
 
     attention = type('Attention', (), {})()
     set_tenpu_cp_runtime_options(attention, args)
-    assert attention.use_fused_ring_attention_update is True
+    assert not hasattr(attention, 'use_fused_ring_attention_update')
 
 
-def test_fused_ring_attention_update_is_rejected_for_non_ring_cp():
+@pytest.mark.parametrize("cp_comm_type", ["all_gather", "a2a"])
+def test_legacy_fused_ring_attention_update_warns_for_non_ring_cp(cp_comm_type):
     args = _make_args(
         reset_attention_mask=False,
-        cp_comm_type=['all_gather'],
+        cp_comm_type=[cp_comm_type],
         use_fused_ring_attention_update=True,
     )
 
-    with pytest.raises(AssertionError, match='Ring CP options'):
+    with pytest.warns(
+        FutureWarning,
+        match="deprecated for TENPU and has no effect",
+    ):
         ContextParallelFeature().validate_args(args)
 
 
@@ -298,7 +303,7 @@ def test_context_parallel_feature_uses_early_string_values_without_becoming_defa
         ),
     )
 
-    assert len(patch_manager.calls) == 1
+    assert not patch_manager.calls
 
     patch_manager.calls.clear()
 

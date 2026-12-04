@@ -44,9 +44,23 @@ Ring Attention借鉴了分块Softmax原理，在不需要获取整个序列的�
 | --use-cp-send-recv-overlap               | 建议开启，开启后支持send receive overlap功能。                                                                                                                            |
 | --attention-mask-type [general/causal]   | 可选，默认 causal（因果掩码）；general 为非因果全量计算。EOD Reset 仅支持 causal。                                                                                                          |
 | --cp-comm-type <b>p2p</b> | 长序列并行算法选项，默认项为`p2p`, 开启Ring Attention。                                                                                     |
-| `--use-fused-ring-attention-update` | 开启 TENPU 的融合 Ring 更新，默认关闭；仅支持 `p2p` / `a2a+p2p`。 |
 | --megatron-cp-in-bnsd                    | 开启后，FA使用BNSD计算。                                                          |
 | --cp-window-size [int]                   | 可选，默认为`1`，即使用原始的Ring Attention算法；当设置为大于`1`时，即使用Double Ring Attention算法，优化原始Ring Attention性能，--cp-window-size即为算法中双层Ring Attention的内层窗口大小，该值必须小于 CP 度数且能整除 CP 度数。|
+
+TENPU 的 Ring 更新统一调用 `torch_npu.npu_ring_attention_update`，不再提供融合开关或小算子回退。
+
+### ALiBi / PSE 训练入口
+
+使用以下参数进行配置：
+
+```bash
+--transformer-impl transformer_engine \
+--context-parallel-size 2 \
+--cp-comm-type p2p \
+--attention-mask-type causal \
+--position-embedding-type alibi \
+--alibi-fusion-attn-type 2
+```
 
 ## 使用效果
 

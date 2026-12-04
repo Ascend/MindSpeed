@@ -21,14 +21,12 @@ def set_tenpu_cp_runtime_options(attention, args):
     """Attach MindSpeed-only CP options to a TENPU attention instance.
 
     Megatron forwards the public CP process-group arguments to TENPU, but the
-    double-ring window and send/recv-overlap options are MindSpeed extensions.
-    TENPU's ring preparation path reads these attributes from the attention
-    instance immediately before the first forward pass.
+    double-ring window, send/recv overlap and ALiBi initialization are MindSpeed
+    extensions. TENPU reads these attributes when preparing each Ring forward.
     """
     attention.cp_window_size = int(getattr(args, "cp_window_size", 1))
     attention.use_cp_send_recv_overlap = bool(getattr(args, "use_cp_send_recv_overlap", False))
     attention.megatron_cp_in_bnsd = bool(getattr(args, "megatron_cp_in_bnsd", False))
-    attention.use_fused_ring_attention_update = bool(getattr(args, "use_fused_ring_attention_update", False))
 
     # ``a2a+p2p`` applies the window to its p2p subgroup.  Preserve both the
     # public Megatron hierarchy and the legacy spelling so TENPU can derive
@@ -38,6 +36,16 @@ def set_tenpu_cp_runtime_options(attention, args):
     attention.ulysses_degree_in_cp = (
         hierarchy[0] if hierarchy and len(hierarchy) == 2 else getattr(args, "ulysses_degree_in_cp", None)
     )
+
+    if int(getattr(args, "context_parallel_size", 1)) > 1 and getattr(args, "position_embedding_type", None) == "alibi":
+        from mindspeed.core.transformer.flash_attention.alibi.alibi import AlibiForFusionAttnSingleton
+
+        # Like MindSpeed master, pass global Q heads: the helper selects this
+        # TP rank's slopes. Megatron has already initialized self.config here.
+        attention.pse_type = args.alibi_fusion_attn_type
+        attention.pse = AlibiForFusionAttnSingleton.get_alibi_slopes_for_fusion_attn(
+            attention.config.num_attention_heads
+        )
 
 
 def te_dot_product_attention_init_wrapper(init_func):
