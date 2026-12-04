@@ -62,8 +62,6 @@ def get_gmm_quant_func() -> Type["BaseGMMFunction"] | None:
     args = get_args()
     if not args.fp8 or not args.use_gmm_fp8:
         return None
-    if getattr(args, "mxfp8_32x32", False):
-        return MXFP832x32GMMFunction
     if args.fp8_recipe == Fp8Recipe.mxfp8:
         return MXFP8GMMFunction
     elif args.fp8_recipe in [Fp8Recipe.tensorwise, Fp8Recipe.delayed]:

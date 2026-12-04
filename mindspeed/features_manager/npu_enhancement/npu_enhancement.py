@@ -30,14 +30,6 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 logger = logging.getLogger("mindspeed.fp8.feature")
 
 
-def _normalize_fp8_recipe(args):
-    """Preserve the TENPU 32x32 selector while using Megatron's MXFP8 enum."""
-    requested_32x32 = getattr(args, 'fp8_recipe', None) == 'mxfp8-32x32'
-    args.mxfp8_32x32 = requested_32x32 or getattr(args, 'mxfp8_32x32', False)
-    if requested_32x32:
-        args.fp8_recipe = 'mxfp8'
-
-
 class NpuEnhancementFeature(MindSpeedFeature):
     def __init__(self):
         super().__init__('npu-enhancement', optimization_level=0)
@@ -68,9 +60,6 @@ class NpuEnhancementFeature(MindSpeedFeature):
         basic_group.add_argument("--use-fused-swiglu", action='store_true', help="Use fused swiglu.")
 
         te_group = parser.add_argument_group(title="transformer-engine-basic")
-        # Megatron does not expose this recipe in Fp8Recipe. Keep its public
-        # spelling, then normalize to mxfp8 while retaining a TENPU selector.
-        self.add_parser_argument_choices_value(parser, '--fp8-recipe', 'mxfp8-32x32')
         te_group.add_argument(
             '--no-use-gmm-fp8', action='store_false', help='not use GMM with scaling recipe.', dest='use_gmm_fp8'
         )
@@ -104,8 +93,6 @@ class NpuEnhancementFeature(MindSpeedFeature):
     # Argument validation (migrated from MegatronBasic + TransformerEngineBasic)
     # ================================================================
     def validate_args(self, args):
-        _normalize_fp8_recipe(args)
-
         # --- From MegatronBasicFeature.validate_args ---
         # Fix VPP when VPP_size=1 from megatron core_r0.14.0
         if (

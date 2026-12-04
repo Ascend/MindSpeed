@@ -37,11 +37,18 @@ class TeRecipeFeature(MindSpeedFeature):
     def register_args(self, parser):
         # Extend fp8 / fp8_recipe choices for HiF8 support.
         self.add_parser_argument_choices_value(parser, "--fp8-format", "hif8")
+        self.add_parser_argument_choices_value(parser, "--fp8-recipe", "hif8_delayed")
         # Extend fp4_recipe choices for MXFP4/W4A16 support.
         self.add_parser_argument_choices_value(parser, "--fp4-recipe", "mxfp4")
         self.add_parser_argument_choices_value(parser, "--fp4-recipe", "w4a16")
 
         group = parser.add_argument_group(title="te-recipe")
+        group.add_argument(
+            '--mxfp8-2d-quantization',
+            action='store_true',
+            default=False,
+            help='Enable MXFP8 32x32 2D block quantization for weights, used with --fp8-recipe mxfp8.',
+        )
         group.add_argument(
             '--qat-scope',
             choices=['all', 'moe-only', 'linear-only', 'close'],
@@ -100,6 +107,11 @@ class TeRecipeFeature(MindSpeedFeature):
         if args.fp8 == 'hif8':
             if args.fp8_recipe not in ('tensorwise', 'delayed'):
                 raise ValueError("hif8 only supports tensorwise and delayed scaling")
+
+        fp8_recipe_arg = getattr(args, "fp8_recipe", None)
+        fp8_recipe = getattr(fp8_recipe_arg, "value", fp8_recipe_arg)
+        if getattr(args, "mxfp8_2d_quantization", False) and fp8_recipe != "mxfp8":
+            raise ValueError("--mxfp8-2d-quantization requires --fp8-recipe mxfp8.")
 
         fp4_recipe_arg = getattr(args, "fp4_recipe", None)
         fp4_recipe = getattr(fp4_recipe_arg, "value", fp4_recipe_arg)

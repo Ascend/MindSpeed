@@ -40,22 +40,20 @@ def get_fp8_recipe_wrapper(fn):
     @wraps(fn)
     def wrapper(config: TransformerConfig):
         fp8_recipe = getattr(config.fp8_recipe, "value", config.fp8_recipe)
-        if fp8_recipe == "mxfp8":
-            from mindspeed.args_utils import get_full_args
 
-            if getattr(get_full_args(), "mxfp8_32x32", False):
-                try:
-                    from transformer_engine.common.recipe import MXFP832x32BlockScaling
-                except ImportError as exc:
-                    raise RuntimeError("mxfp8-32x32 requires the matching TENPU recipe implementation.") from exc
-
-                if config.fp8 == "e4m3":
-                    fp8_format = transformer_engine.common.recipe.Format.E4M3
-                elif config.fp8 == "hybrid":
-                    fp8_format = transformer_engine.common.recipe.Format.HYBRID
-                else:
-                    raise ValueError("mxfp8-32x32 supports E4M3 and HYBRID FP8 formats only.")
-                return MXFP832x32BlockScaling(fp8_format=fp8_format)
+        if fp8_recipe == "mxfp8" and getattr(config, "mxfp8_2d_quantization", False):
+            # MXFP8 32x32 2D block quantization is exposed as a dedicated
+            # boolean flag on top of --fp8-recipe mxfp8. Look up the TENPU
+            # format enum by name to avoid mirroring the upstream if/elif
+            # recipe-construction shape.
+            format_names = {"e4m3": "E4M3", "hybrid": "HYBRID"}
+            format_name = format_names.get(config.fp8)
+            if format_name is None:
+                raise ValueError("MXFP8 2D quantization supports E4M3 and HYBRID FP8 formats only.")
+            fp8_format = getattr(transformer_engine.common.recipe.Format, format_name)
+            return transformer_engine.common.recipe.MXFP8BlockScaling(
+                fp8_format=fp8_format, enable_2d_quantization=True
+            )
 
         if config.fp8 == "hif8":
             fp8_format = transformer_engine.common.recipe.Format.HIF8
@@ -106,6 +104,9 @@ def core_transformer_config_from_args_wrapper(fn):
     def wrapper(args, *pos_args, **kwargs):
         config = fn(args, *pos_args, **kwargs)
         config.qat_scope = getattr(args, "qat_scope", "all")
+        # TransformerConfig has no mxfp8_2d_quantization field, so copy it
+        # explicitly; get_fp8_recipe consumes this attribute.
+        config.mxfp8_2d_quantization = getattr(args, "mxfp8_2d_quantization", False)
         # TransformerConfig has no HiF8 fields, so copy them explicitly;
         # get_fp8_recipe consumes these attributes.
         for name in _HIF8_CONFIG_FIELDS:
