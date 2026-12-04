@@ -22,30 +22,24 @@ Copyright (c) 2025, Huawei Technologies Co., Ltd. All rights reserved.
 from typing import Iterable, Optional, Tuple
 
 import torch
-
-from megatron.core import ModelParallelConfig
-from megatron.core.parallel_state import (
-    get_pipeline_model_parallel_group,
-    get_pipeline_model_parallel_next_rank,
-    get_pipeline_model_parallel_prev_rank,
-)
-# _p2p_ops在某些特性中可能被替换
-# 需要保证communiacte_shape的时候使用的是原先的版本
-from megatron.core.pipeline_parallel.p2p_communication import (
-    _batched_p2p_ops as _original_batched_p2p_ops, 
-    _p2p_ops as _original_p2p_ops)
+from megatron.core.pipeline_parallel import p2p_communication
 
 from .communicate import Shape, communicate_impl, communicate_shapes_impl
 
+# _p2p_ops在某些特性中可能被替换
+# 需要保证communiacte_shape的时候使用的是原先的版本
+_original_batched_p2p_ops = p2p_communication._batched_p2p_ops
+_original_p2p_ops = p2p_communication._p2p_ops
+
 
 def mindspeed_communicate(
+    self,
     *,
     tensor_send_next: Optional[torch.Tensor],
     tensor_send_prev: Optional[torch.Tensor],
     recv_prev: bool,
     recv_next: bool,
     tensor_shape: Shape,
-    config: ModelParallelConfig,
     wait_on_reqs: bool = True,
 ) -> Tuple[torch.Tensor, torch.Tensor, Iterable[torch.distributed.P2POp]]:
     """Communicate tensors between stages. Used as helper method in other
@@ -69,9 +63,7 @@ def mindspeed_communicate(
             tensors sent and received in a single function call are
             the same shape).
 
-        config (ModelParallelConfig, required): The configuration
-            for distributed parallel, which contains
-            fields such as tensor_model_parallel_size, etc.
+        self: P2PCommunicator instance, config is read from self.config.
 
         wait_on_reqs (boolean, optional, default=False):
             For non-batched p2p communication, wait on each request
@@ -84,9 +76,11 @@ def mindspeed_communicate(
         - tensor_recv_next: torch.Tensor if recv_next is True, None otherwise.
         - reqs: p2p communication requests.
     """
-    from megatron.core.pipeline_parallel.p2p_communication import (
-        _batched_p2p_ops, 
-        _p2p_ops)
+    # Megatron 0.18 passes () as tensor_shape when variable_seq_lengths is
+    # enabled; normalize it to the default 3 dimensions expected by
+    # communicate_impl.
+    if tensor_shape is not None and len(tensor_shape) == 0:
+        tensor_shape = (0, 0, 0)
 
     return communicate_impl(
         tensor_send_next=tensor_send_next,
@@ -94,12 +88,12 @@ def mindspeed_communicate(
         recv_prev=recv_prev,
         recv_next=recv_next,
         tensor_shape=tensor_shape,
-        config=config,
-        get_pipeline_model_parallel_group=get_pipeline_model_parallel_group,
-        get_pipeline_model_parallel_next_rank=get_pipeline_model_parallel_next_rank,  # noqa
-        get_pipeline_model_parallel_prev_rank=get_pipeline_model_parallel_prev_rank,  # noqa
-        batched_p2p_ops=_batched_p2p_ops,
-        p2p_ops=_p2p_ops,
+        config=self.config,
+        get_pipeline_model_parallel_group=lambda: self.pp_group,
+        get_pipeline_model_parallel_next_rank=lambda: self.next_rank,
+        get_pipeline_model_parallel_prev_rank=lambda: self.prev_rank,
+        batched_p2p_ops=p2p_communication._batched_p2p_ops,
+        p2p_ops=p2p_communication._p2p_ops,
         original_batched_p2p_ops=_original_batched_p2p_ops,
         original_p2p_ops=_original_p2p_ops,
         wait_on_reqs=wait_on_reqs,
@@ -107,11 +101,11 @@ def mindspeed_communicate(
 
 
 def mindspeed_commuticate_shapes(
+    self,
     tensor_send_next: Optional[torch.Tensor],
     tensor_send_prev: Optional[torch.Tensor],
     recv_prev: bool,
     recv_next: bool,
-    config: ModelParallelConfig,
     tensor_dim: int = 3,
 ) -> Tuple[torch.Tensor, torch.Tensor]:
     """Communicate tensor shapes between stages. Used to communicate
@@ -128,8 +122,7 @@ def mindspeed_commuticate_shapes(
                    previous rank.
         recv_next: boolean for whether tensor should be received from
                    next rank.
-        config: The configuration for distributed parallel, which contains
-            fields such as tensor_model_parallel_size, etc.
+        self: P2PCommunicator instance, config is read from self.config.
         tensor_dim: dimension of the tensor to be sent or be received.
     Returns:
         (recv_prev_shape, recv_next_shape)
@@ -139,10 +132,10 @@ def mindspeed_commuticate_shapes(
         tensor_send_prev=tensor_send_prev,
         recv_prev=recv_prev,
         recv_next=recv_next,
-        config=config,
-        get_pipeline_model_parallel_group=get_pipeline_model_parallel_group,
-        get_pipeline_model_parallel_next_rank=get_pipeline_model_parallel_next_rank,  # noqa
-        get_pipeline_model_parallel_prev_rank=get_pipeline_model_parallel_prev_rank,  # noqa
+        config=self.config,
+        get_pipeline_model_parallel_group=lambda: self.pp_group,
+        get_pipeline_model_parallel_next_rank=lambda: self.next_rank,
+        get_pipeline_model_parallel_prev_rank=lambda: self.prev_rank,
         batched_p2p_ops=_original_batched_p2p_ops,
         p2p_ops=_original_p2p_ops,
         tensor_dim=tensor_dim,

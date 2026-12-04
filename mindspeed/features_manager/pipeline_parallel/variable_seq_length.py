@@ -63,17 +63,16 @@ class VariableSequenceLengthFeature(MindSpeedFeature):
         args: Namespace,
     ):
         # pylint: disable=import-outside-toplevel
-        from mindspeed.core.pipeline_parallel.variable_seq_length.adaptor import (  # noqa
+        from mindspeed.core.pipeline_parallel.variable_seq_length.adaptor import (
             mindspeed_communicate,
             mindspeed_commuticate_shapes,
         )
 
-        if getattr(args, self.feature_name, None):
-            patch_manager.register_patch(
-                "megatron.core.pipeline_parallel.p2p_communication._communicate",  # noqa
-                mindspeed_communicate,
-            )
-            patch_manager.register_patch(
-                "megatron.core.pipeline_parallel.p2p_communication._communicate_shapes",  # noqa
-                mindspeed_commuticate_shapes,
-            )
+        patch_manager.register_patch(
+            "megatron.core.pipeline_parallel.p2p_communication.P2PCommunicator._communicate_shapes",
+            mindspeed_commuticate_shapes,
+        )
+        patch_manager.register_patch(
+            "megatron.core.pipeline_parallel.p2p_communication.P2PCommunicator._communicate",
+            mindspeed_communicate,
+        )
