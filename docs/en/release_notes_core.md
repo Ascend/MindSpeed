@@ -2,6 +2,8 @@
 
 ## Key Features
 
+MindSpeed Core adapts to Megatron-LM core v0.18.0, decouples MindSpeed, MegatronAdaptor, and TransformerEngineNPU, and adds a get_batch configuration cache to reduce repeated configuration parsing overhead.
+
 ## Version Package Description
 
 ### Product Version Information
@@ -26,7 +28,7 @@
     </tr>
     <tr>
       <th class="firstcol" valign="top" width="26.25%"><p>Release Date</p></th>
-      <td class="cellrowborder" valign="top" width="73.75%"><p>Sep, 2026</p></td>
+      <td class="cellrowborder" valign="top" width="73.75%"><p>October, 2026</p></td>
     </tr>
     <tr>
       <th class="firstcol" valign="top" width="26.25%"><p>Maintenance Period</p></th>
@@ -46,7 +48,7 @@
 |MindSpeed Core Code Branch Name|CANN Version|TorchNPU Version|Python Version|PyTorch Version|MegatronAdaptor Version|TransformerEngineNPU Version|Triton-Ascend Version|
 |--|--|--|--|--|--|--|--|
 |core_r0.18.0 (Under Development)|Under Development|Under Development|Python3.12|2.10.0|Under Development|Under Development|3.2.2|
-|26.2.0_core_r0.18.0|9.2.0|26.2.0|Python3.12|2.10.0|26.2.0_core_r0.18.0|26.2.0_release_v2.17|3.2.2|
+|26.2.0_core_r0.18.0|9.2.0|26.2.0|Python3.12|2.10.0|26.2.0_core_r0.18.0|26.2.0_release_v2.17|3.6.0|
 |26.1.0_core_r0.12.1|9.1.0|26.1.0|Python3.10|2.7.1|/|/|/|
 |26.0.0_core_r0.12.1|9.0.0|26.0.0|Python3.10|2.7.1|/|/|/|
 
@@ -81,14 +83,14 @@
     <tr>
       <th>7.2.0</th>
       <th>7.3.0</th>
-      <th>26.0.0</th>
+      <th>26.0.X</th>
       <th>26.1.X</th>
       <th>26.2.X</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td>26.0.0_core_r0.12.1</td>
+      <td>26.0.X_core_r0.12.1</td>
       <td>Y</td>
       <td>Y</td>
       <td>Y</td>
@@ -96,7 +98,7 @@
       <td>Y</td>
     </tr>
     <tr>
-      <td>26.1.0_core_r0.12.1</td>
+      <td>26.1.X_core_r0.12.1</td>
       <td>Y</td>
       <td>Y</td>
       <td>Y</td>
@@ -104,7 +106,7 @@
       <td>Y</td>
     </tr>
         <tr>
-      <td>26.2.0_core_r0.18.0</td>
+      <td>26.2.X_core_r0.18.0</td>
       <td>Y</td>
       <td>Y</td>
       <td>Y</td>
@@ -132,7 +134,7 @@
     </tr>
     <tr>
       <th>8.3.RCX</th>
-      <th>8.5.X</th>
+      <th>8.5.0</th>
       <th>9.0.X</th>
       <th>9.1.X</th>
       <th>9.2.X</th>
@@ -140,7 +142,7 @@
   </thead>
   <tbody>
     <tr>
-      <td>26.0.0_core_r0.12.1</td>
+      <td>26.0.X_core_r0.12.1</td>
       <td>Y</td>
       <td>Y</td>
       <td>Y</td>
@@ -148,7 +150,7 @@
       <td>Y</td>
     </tr>
         <tr>
-      <td>26.1.0_core_r0.12.1</td>
+      <td>26.1.X_core_r0.12.1</td>
       <td>Y</td>
       <td>Y</td>
       <td>Y</td>
@@ -156,14 +158,14 @@
       <td>Y</td>
     </tr>
     <tr>
-      <td>26.2.0_core_r0.18.0</td>
+      <td>26.2.X_core_r0.18.0</td>
       <td>Y</td>
       <td>Y</td>
       <td>Y</td>
       <td>Y</td>
       <td>Y</td>
     </tr>
-    
+
   </tbody>
 </table>
 
@@ -183,7 +185,7 @@ None
 
 - Removed the Ascend Double Ring Attention long-sequence parallelism feature.
 - Removed the Ascend hybrid long-sequence parallelism feature.
-- Removed the Ascend recomputation pipeline independent scheduling feature.
+- Removed the independent scheduling feature of Ascend recomputation pipelines.
 - Removed the Ascend high-dimensional tensor parallelism feature.
 - Removed the Ascend Megatron MoE TP extension to EP feature.
 - Removed the expert parallelism dynamic load balancing (data-parameter mutual search) feature.

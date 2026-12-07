@@ -73,8 +73,8 @@ from mindspeed.ops.dropout_add_layer_norm import npu_dropout_add_layer_norm
 
 
 batch, seq, hidden_size = 6, 60, 1024
-x0 = torch.randn((batch, seq, hidden_size), requires_grad=True).to(torch.float).npu()
-weight = torch.randn((hidden_size, ), requires_grad=True).to(torch.float).npu()
+x0 = torch.randn((batch, seq, hidden_size), requires_grad=True, dtype=torch.float, device='npu')
+weight = torch.randn((hidden_size, ), requires_grad=True, dtype=torch.float, device='npu')
 residual, bias, rowscale, layerscale = None, None, None, None
 dropout_p = 0.0
 epsilon = 1e-5
@@ -104,12 +104,12 @@ from mindspeed.ops.dropout_add_layer_norm import npu_dropout_add_layer_norm
 
 
 batch, seq, hidden_size = 6, 60, 1024
-x0 = torch.randn((batch, seq, hidden_size), requires_grad=True).to(torch.float).npu()
-residual = torch.randn((batch, seq, hidden_size), requires_grad=True).to(torch.float).npu()
-weight = torch.randn((hidden_size, ), requires_grad=True).to(torch.float).npu()
-bias = torch.randn((hidden_size, ), requires_grad=True).to(torch.float).npu()
-rowscale = torch.randn((batch, seq, ), requires_grad=True).to(torch.float).npu()
-layerscale = torch.randn((hidden_size, ), requires_grad=True).to(torch.float).npu()
+x0 = torch.randn((batch, seq, hidden_size), requires_grad=True, dtype=torch.float, device='npu')
+residual = torch.randn((batch, seq, hidden_size), requires_grad=True, dtype=torch.float, device='npu')
+weight = torch.randn((hidden_size, ), requires_grad=True, dtype=torch.float, device='npu')
+bias = torch.randn((hidden_size, ), requires_grad=True, dtype=torch.float, device='npu')
+rowscale = torch.randn((batch, seq, ), requires_grad=True, dtype=torch.float, device='npu')
+layerscale = torch.randn((hidden_size, ), requires_grad=True, dtype=torch.float, device='npu')
 dropout_p = 0.0
 epsilon = 1e-5
 prenorm, residual_in_fp32, return_dropout_mask = True, True, True

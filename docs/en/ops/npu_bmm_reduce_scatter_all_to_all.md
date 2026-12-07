@@ -78,7 +78,7 @@ Data relationship description:
 - Both ep and tp only support 2, 4, 8, 16, and 32;
 - The names of group_ep and group_tp cannot be the same;
 - C must be greater than 0, with the upper limit being the operator's device memory limit. When shard_type is 1, C must be an integer multiple of tp;
-- Cross-supernode is not supported; only intra-supernode is supported.
+- Cross-SuperPoD is not supported; only intra-SuperPoD is supported.
 
 ## Example Call of the npu_bmm_reducescatter_alltoall Class (to be verified)
 
@@ -183,7 +183,7 @@ def test_npu_bmm_reducescatter_alltoall(dtype, y_shard_type, transpose_weight):
     if y_shard_type == 0:
         assert y.size() == (E, C, int(H / tp_size))
     else:
-        assert y.size() == (E, C, H)
+        assert y.size() == (E, int(C / tp_size), H)
     return y
 
 if __name__ == '__main__':
@@ -193,7 +193,6 @@ if __name__ == '__main__':
     y_npu = test_npu_bmm_reducescatter_alltoall(dtype, shard_type, transpose_weight)
     rank = int(os.environ["LOCAL_RANK"])
     if rank == 0:
-        for i, y in enumerate(y_npu):
-            y.cpu().numpy().tofile(f"./y_{i}.bin")
+        y_npu.cpu().numpy().tofile("./y_0.bin")
 
 ```

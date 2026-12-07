@@ -33,11 +33,11 @@ After Step Recovery is enabled, each normal step (without NaN/Inf) incurs **two*
 
 The payload of each `all_reduce` is only 2 int32 values (8 bytes), so the overhead is negligible. These two synchronization points ensure that when any rank detects an abnormality, all ranks can stop and retry consistently before the optimizer commit.
 
-In scenarios other than the `hif8_delayed` recipe, the wrapper short-circuits directly to the original `train_step`, with no additional overhead.
+The wrapper calls the original `train_step` directly unless both `--fp8-format hif8` and `--fp8-recipe delayed` are set and Step Recovery is enabled.
 
 ## Application Scenario
 
-- When performing HiF8 DTS low-precision training with `--fp8-format hif8 --fp8-recipe hif8_delayed`, Step Recovery is enabled by default.
+- When performing HiF8 DTS low-precision training with `--fp8-format hif8 --fp8-recipe delayed`, Step Recovery is enabled by default.
 - Scenarios where occasional NaN/Inf during training (such as abnormal data or gradient explosion) needs to be automatically recovered without interrupting training.
 - Scenarios that require continuity of the training data stream and do not want to skip batches.
 
@@ -50,7 +50,7 @@ HiF8 DTS training is enabled through the following parameter combination, and St
 ```bash
 --transformer-impl transformer_engine
 --fp8-format hif8
---fp8-recipe hif8_delayed
+--fp8-recipe delayed
 ```
 
 ### Explicitly Disabling Step Recovery
@@ -80,12 +80,12 @@ The HiF8 DTS recipe provides the following tunable parameters, which are used to
 - **Training continuity**: After detecting NaN/Inf, Step Recovery retries the same batch instead of skipping it, ensuring the continuity of the training data stream and avoiding convergence drift.
 - **Numerical stability**: By resetting the HiF8 amax history, it eliminates the impact of the contaminated scale factor on subsequent steps and avoids cascading failures.
 - **Determinism**: By restoring the complete RNG state, the retry attempt reproduces the random behavior of the original attempt as much as possible (dropout, mask, routing, etc.).
-- **Overhead**: Additional overhead is incurred only when NaN/Inf is detected (cleanup, reset, RNG restoration, batch replay, and one extra forward/backward pass). The additional overhead of a normal step is only two 2 x int32 `all_reduce(MAX)` operations, which is negligible. The wrapper short-circuits directly in scenarios other than `hif8_delayed`.
+- **Overhead**: A normal step with Step Recovery enabled adds two `all_reduce(MAX)` operations of two int32 values each. Cleanup, reset, RNG restoration, batch replay, and the extra forward/backward pass occur only when NaN/Inf is detected.
 - **Retry limit**: Each step is retried at most once. If the retry still fails, training is aborted and a structured diagnostic log is output (including iteration, reason, rank, loss, and grad_norm).
 
 ## Parameter Combination Restrictions
 
-The `hif8_delayed` recipe is only allowed to be used in combination with `--fp8-format hif8`. Combining other fp8-format values (such as `e4m3`) with `hif8_delayed` reports an error during the parameter validation stage.
+HiF8 supports the `delayed` and `tensorwise` recipes. Use `--fp8-format hif8 --fp8-recipe delayed` for HiF8 DTS and Step Recovery.
 
 <table><thead>
   <tr>
@@ -98,7 +98,7 @@ The `hif8_delayed` recipe is only allowed to be used in combination with `--fp8-
     <td rowspan="3">HiF8 DTS training</td>
     <td rowspan="3">--transformer-impl transformer_engine
     <br> --fp8-format hif8
-    <br> --fp8-recipe hif8_delayed </td>
+    <br> --fp8-recipe delayed </td>
     <td style="text-align: center; vertical-align: middle">✅</td>
   </tr>
 </tbody>
@@ -107,7 +107,7 @@ The `hif8_delayed` recipe is only allowed to be used in combination with `--fp8-
     <td rowspan="3">HiF8 DTS + Step Recovery</td>
     <td rowspan="3">--transformer-impl transformer_engine
     <br> --fp8-format hif8
-    <br> --fp8-recipe hif8_delayed
+    <br> --fp8-recipe delayed
     <br>(Enabled by default, no additional parameters required)</td>
     <td style="text-align: center; vertical-align: middle">✅</td>
   </tr>
@@ -117,7 +117,7 @@ The `hif8_delayed` recipe is only allowed to be used in combination with `--fp8-
     <td rowspan="3">HiF8 DTS + Explicitly Disabling Step Recovery</td>
     <td rowspan="3">--transformer-impl transformer_engine
     <br> --fp8-format hif8
-    <br> --fp8-recipe hif8_delayed
+    <br> --fp8-recipe delayed
     <br> --no-hif8-step-recovery </td>
     <td style="text-align: center; vertical-align: middle">✅</td>
   </tr>

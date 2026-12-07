@@ -1,156 +1,156 @@
 # MindSpeed 项目目录结构
 
+`core_r0.18.0` 分支通过 [megatron_adaptor.py](../../mindspeed/megatron_adaptor.py) 加载 MindSpeed 补丁。[features_manager/](../../mindspeed/features_manager/) 定义何时启用各项特性，[core/](../../mindspeed/core/) 包含并行训练与模型优化的实现。下图列出主要目录和文件，特性的使用条件见[特性总览](./features/feature_list.md)。
+
 ```plaintext
 MindSpeed/
-├── README.md                            # 项目说明文档，介绍 MindSpeed Core 加速库的特性和使用方法
-├── docs/                                # 项目文档目录，包含中英文特性文档、用户指南和 API 文档
-├── mindspeed/                           # 核心源码目录，包含所有加速库的核心实现代码
-│   ├── args_utils.py                    # 参数工具函数，提供参数解析和验证的辅助功能
-│   ├── arguments.py                     # 命令行参数定义，定义训练和配置相关的命令行参数
-│   ├── checkpointing.py                 # 检查点管理，提供模型检查点的保存和加载功能
-│   ├── deprecated.py                    # 废弃功能模块，标记已废弃的 API 和功能
-│   ├── initialize.py                    # 初始化模块，处理分布式环境初始化和配置加载
-│   ├── log_config.py                    # 日志配置，定义日志格式和输出规则
-│   ├── megatron_adapter.py              # Megatron-LM适配器，实现与 Megatron 框架的兼容适配
-│   ├── patch_utils.py                   # 补丁工具，提供动态代码补丁和替换功能
-│   ├── train.py                         # 训练模块，提供训练流程的入口和主循环控制
-│   ├── utils.py                         # 通用工具函数，提供项目通用的辅助函数
-│   ├── yaml_arguments.py                # YAML 参数解析，支持从 YAML 文件加载训练配置
-│   ├── auto_settings/                   # 自动配置子系统，根据硬件环境自动优化训练配置
-│   │   ├── auto_settings.py             # 自动配置主入口，协调各模块的自动配置流程
-│   │   ├── search_space.py              # 搜索空间定义，定义可调参数的搜索范围
-│   │   ├── config/                      # 配置定义，包含模型和训练的配置模板
-│   │   ├── mindspeed_adaptor/           # MindSpeed 适配器，将自动配置应用到 MindSpeed 框架
-│   │   ├── model/                       # 模型定义，提供模型架构的抽象和配置
-│   │   ├── module/                      # 核心模块，包含通信、内存、算子等建模模块
-│   │   ├── profile/                     # Profiling 工具，提供性能分析和诊断功能
-│   │   └── utils/                       # 通用工具，提供配置和工具函数
-│   ├── core/                            # 核心功能模块，包含并行策略、内存管理等核心能力
-│   │   ├── fp8_utils.py                 # FP8 工具函数，提供 FP8 量化和缩放相关工具
-│   │   ├── mindspeed_parallel_group.py  # 并行组管理，管理分布式训练的进程组
-│   │   ├── parallel_state.py            # 并行状态管理，维护全局并行状态信息
-│   │   ├── simple_parallel_cfg.py       # 简单并行配置，提供简化的并行配置接口
-│   │   ├── singleton_meta.py            # 单例元数据，管理单例模式的元数据
-│   │   ├── tensor_parallel_y_union.py   # 张量并行 Y 联合配置，支持 Y 轴张量并行联合配置
-│   │   ├── training.py                  # 训练模块配置，提供训练流程的配置管理
-│   │   ├── weight_grad_store.py         # 权重梯度存储管理，优化权重和梯度的存储策略
-│   │   ├── context_parallel/            # 上下文并行，实现序列长度的分布式并行
-│   │   ├── datasets/                    # 数据集，提供数据加载和预处理功能
-│   │   ├── data_parallel/               # 数据并行，实现数据并行的分布式训练策略
-│   │   ├── distributed/                 # 分布式训练，提供分布式训练的基础设施
-│   │   ├── dist_checkpointing/          # 分布式检查点，支持分布式环境下的检查点管理
-│   │   ├── fusions/                     # 算子融合，提供融合算子以提升计算效率
-│   │   ├── hccl_buffer/                 # HCCL 缓冲区，优化 HCCL 通信缓冲区管理
-│   │   ├── megatron_basic/              # Megatron 基础适配，提供 Megatron 框架的基础适配
-│   │   ├── memory/                      # 内存管理，提供显存优化和管理功能
-│   │   ├── models/                      # 模型定义，包含 GPT 等模型架构实现
-│   │   ├── multi_modal/                 # 多模态，支持多模态模型的训练和推理
-│   │   ├── optimizer/                   # 优化器，提供 AdamW 等优化器实现
-│   │   ├── performance/                 # 性能优化，提供性能分析和优化工具
-│   │   ├── pipeline_parallel/           # 流水线并行，实现模型流水线并行策略
-│   │   ├── qat/                         # 量化感知训练，支持训练过程中的量化
-│   │   ├── qos/                         # QoS 管理，提供服务质量管理和资源控制
-│   │   ├── tensor_parallel/             # 张量并行，实现张量切分的并行策略
-│   │   └── transformer/                 # Transformer 模型，提供 Transformer 架构实现
-│   ├── features_manager/                # 特性管理器，统一管理各种优化特性的注册和配置
-│   │   ├── feature.py                   # 特性管理，定义特性基类和接口
-│   │   ├── features_manager.py          # 特性管理器，提供特性的注册、启用和禁用功能
-│   │   ├── affinity/                    # 亲和性管理，优化进程和设备的亲和性配置
-│   │   ├── ai_framework/                # AI 框架适配，适配不同 AI 框架的特性
-│   │   ├── auto_settings/               # 自动配置特性，提供自动配置相关特性
-│   │   ├── ckpt_acceleration/           # 检查点加速，加速检查点的保存和加载
-│   │   ├── compress/                    # 压缩特性，提供模型和梯度的压缩功能
-│   │   ├── compress_dense/              # 稠密压缩，提供稠密模型的压缩策略
-│   │   ├── context_parallel/            # 上下文并行特性，管理上下文并行相关特性
-│   │   ├── custom_fsdp/                 # 自定义 FSDP，提供自定义的完全分片数据并行
-│   │   ├── data_parallel/               # 数据并行特性，管理数据并行相关特性
-│   │   ├── disable_gloo_group/          # 禁用 Gloo 组，禁用 Gloo 后端通信组
-│   │   ├── distributed/                 # 分布式特性，管理分布式训练相关特性
-│   │   ├── dist_train/                  # 分布式训练，提供分布式训练的特性支持
-│   │   ├── functional/                  # 函数式特性，提供函数式编程相关特性
-│   │   ├── fusions/                     # 融合算子特性，管理融合算子的特性
-│   │   ├── hccl_buffer/                 # HCCL 缓冲区特性，优化 HCCL 缓冲区使用
-│   │   ├── llava/                       # LLaVA 模型，提供 LLaVA 多模态模型支持
-│   │   ├── megatron_basic/              # Megatron 基础特性，提供 Megatron 框架的基础特性
-│   │   ├── memory/                      # 内存特性，管理内存优化相关特性
-│   │   ├── moe/                         # MoE 特性，提供混合专家模型的支持
-│   │   ├── optimizer/                   # 优化器特性，管理优化器相关特性
-│   │   ├── pipeline_parallel/           # 流水线并行特性，管理流水线并行相关特性
-│   │   ├── qat/                         # 量化感知训练特性，管理 QAT 相关特性
-│   │   ├── qos/                         # QoS 特性，管理服务质量相关特性
-│   │   ├── recompute/                   # 重计算特性，提供激活值重计算功能
-│   │   ├── tensor_parallel/             # 张量并行特性，管理张量并行相关特性
-│   │   ├── tokenizer/                   # 分词器特性，管理分词器相关特性
-│   │   └── transformer/                 # Transformer 特性，管理 Transformer 模型特性
-│   ├── fsdp/                            # FSDP 完全分片数据并行，实现 ZeRO-3 等分片策略
-│   │   ├── mindspeed_parallel_engine.py # 并行引擎，提供 FSDP 并行引擎实现
-│   │   ├── parallel_engine_config.py    # 并行引擎配置，配置 FSDP 并行引擎参数
-│   │   ├── distributed/                 # 分布式，提供 FSDP 分布式通信功能
-│   │   ├── memory/                      # 内存，提供 FSDP 内存管理功能
-│   │   ├── quantization/                # 量化，提供 FSDP 量化支持
-│   │   └── utils/                       # 工具，提供 FSDP 相关工具函数
-│   ├── functional/                      # 函数式接口，提供 NPU 相关的函数式 API
-│   │   └── tflops_calculate/            # TFLOPS 计算，计算训练吞吐量和性能指标
-│   ├── lite/                            # Lite 轻量级版本，提供轻量级的训练支持
-│   │   ├── mindspeed_lite_config.py     # Lite 配置，提供 Lite 版本的配置管理
-│   │   ├── mindspeed_lite.py            # Lite 模型，提供 Lite 版本的模型实现
-│   │   ├── distributed/                 # 分布式，提供 Lite 版本的分布式支持
-│   │   ├── memory/                      # 内存，提供 Lite 版本的内存管理
-│   │   ├── ops/                         # 算子，提供 Lite 版本的算子实现
-│   │   └── utils/                       # 工具，提供 Lite 版本的工具函数
-│   ├── mindspore/                       # MindSpore 框架适配，提供 MindSpore 框架支持
-│   │   ├── mindspore_adaptor.py         # MindSpore 适配器，实现 Mindspore 框架的适配
-│   │   ├── core/                        # 核心特性，提供 MindSpore 核心特性实现
-│   │   ├── model/                       # 模型，提供 MindSpore 模型实现
-│   │   ├── ops/                         # 算子，提供 MindSpore 算子实现
-│   │   ├── optimizer/                   # 优化器，提供 MindSpore 优化器实现
-│   │   ├── op_builder/                  # 算子构建器，提供 MindSpore 的自定义算子的构建功能
-│   │   ├── third_party/                 # 第三方库，提供 MindSpore 支持的第三方库
-│   ├── model/                           # 模型定义，提供通用模型定义和接口
-│   ├── moe/                             # MoE 专家混合，提供混合专家模型实现
-│   ├── multi_modal/                     # 多模态支持，提供多模态模型训练支持
-│   │   └── conv3d/                      # 3D 卷积，提供 3D 卷积算子实现
-│   ├── ops/                             # 算子库，提供高性能融合算子
-│   │   ├── dropout_add_layer_norm.py    # Dropout+LayerNorm 融合，融合 Dropout 和 LayerNorm 操作
-│   │   ├── dropout_add_rms_norm.py      # Dropout+RMSNorm 融合，融合 Dropout 和 RMSNorm 操作
-│   │   ├── ffn.py                       # FFN 算子，前馈神经网络算子实现
-│   │   ├── fusion_attention_v2.py       # 融合注意力 v2，优化的注意力机制实现
-│   │   ├── gmm.py                       # GMM 算子，分组矩阵乘法算子
-│   │   ├── gmm_mxfp8.py                 # MXFP8 GMM 算子，支持 MXFP8 的 GMM 算子
-│   │   ├── grouped_matmul.py            # 分组矩阵乘法，高效的分组矩阵乘法实现
-│   │   ├── npu_apply_fused_adamw_v2.py  # 融合 AdamW v2，NPU 优化的 AdamW 优化器
-│   │   ├── npu_bmm_reduce_scatter_all_to_all.py  # BMM+ReduceScatter+AllToAll，融合通信算子
-│   │   ├── npu_matmul_add.py            # MatMul+Add 融合，融合矩阵乘法和加法操作
-│   │   ├── npu_rotary_position_embedding.py  # 旋转位置编码，NPU 优化的 RoPE 实现
-│   │   ├── ...                          # 其他算子，包含更多融合算子和优化算子
-│   │   ├── csrc/                        # C++ 源码，提供 C++ 实现的高性能算子
-│   │   └── triton/                      # Triton 算子，基于 Triton 的 GPU 算子实现
-│   ├── optimizer/                       # 优化器，提供分布式优化器实现
-│   │   ├── adamw.py                     # AdamW 优化器，AdamW 优化器的 NPU 优化实现
-│   │   ├── distrib_optimizer.py         # 分布式优化器，支持分布式训练的优化器
-│   │   └── optimizer.py                 # 优化器基类，定义优化器的基础接口
-│   ├── op_builder/                      # 算子构建器，提供算子的编译和注册功能
-│   ├── run/                             # 运行时模块，提供训练运行时支持
-│   │   ├── run.py                       # 运行入口，训练脚本的入口文件
-│   │   ├── gpt_dataset.patch            # GPT 数据集补丁，GPT 数据集相关的补丁
-│   │   ├── helpers.patch                # 辅助函数补丁，辅助函数相关的补丁
-│   │   └── initialize.patch             # 初始化补丁，初始化流程相关的补丁
-│   ├── te/                              # Transformer Engine，Transformer 模型加速引擎
-│   │   └── pytorch/                     # PyTorch 适配，PyTorch 框架的 Transformer Engine 实现
-│   │       ├── attention/                # 注意力机制，提供优化的注意力实现
-│   │       ├── fp8/                      # FP8 支持，提供 FP8 量化和计算支持
-│   │       ├── module/                   # 模块定义，提供 Tensor Engine 模块实现
-│   │       ├── module_typing.py          # 模块类型提示，提供模块的类型定义
-│   │       ├── permutation.py            # 置换操作，提供张量置换操作
-│   │       └── utils.py                  # 工具函数，提供 Tensor Engine 工具函数
-│   └── tokenizer/                       # 分词器，提供文本分词功能
-│       ├── tokenizer.py                 # 分词器核心，分词器的核心实现
-│       └── build_tokenizer/             # 分词器构建，提供分词器的构建和配置
-├── ci/                                  # 持续集成测试脚本，提供 CI/CD 自动化测试
-│   ├── access_control_test.py           # 访问控制测试，测试代码访问权限控制
-│   └── docker/                          # Docker 构建配置，Docker 镜像构建相关配置
-│       └── Dockerfile                   # Docker 镜像定义，定义 Docker 镜像构建规则
-├── docker/                              # Docker 相关文件，包含 Docker 配置和脚本
-├── tests_extend/                        # 扩展测试用例，提供额外的测试用例
-└── tools/                               # 辅助工具集，提供开发和调试辅助工具
+├── README.md                                     # 中文项目说明与安装入口
+├── README_en.md                                  # 英文项目说明与安装入口
+├── setup.py                                      # MindSpeed Python 包的构建与安装
+├── requirements.txt                              # Python 依赖清单
+├── docs/                                         # 中英文文档与架构图
+│   ├── zh/                                       # 中文特性说明、算子接口和用户指南
+│   │   ├── _menu.md                              # 文档导航目录
+│   │   ├── features/                             # 并行训练和加速特性的使用说明
+│   │   ├── ops/                                  # 算子接口、约束和示例
+│   │   └── user-guide/                           # 安装、快速入门、模型迁移和性能调优
+│   └── en/                                       # 英文特性说明、算子接口和用户指南
+│       ├── _menu.md                              # 文档导航目录
+│       ├── features/                             # 并行训练和加速特性的使用说明
+│       ├── ops/                                  # 算子接口、约束和示例
+│       └── user-guide/                           # 安装、快速入门、模型迁移和性能调优
+├── mindspeed/                                    # MindSpeed Core 的 Python 包
+│   ├── megatron_adaptor.py                       # 加载 MindSpeed 特性补丁，提供 patch_features 和 repatch 入口
+│   ├── args_utils.py                             # 导出 MegatronAdaptor 的参数读写接口
+│   ├── arguments.py                              # 扩展 Megatron 命令行参数及其校验规则
+│   ├── yaml_arguments.py                         # 封装 YAML 配置到 TransformerConfig 的转换及参数打印
+│   ├── patch_utils.py                            # 注册、应用和移除 MindSpeed 的补丁
+│   ├── training.py                               # pretrain、train_step 和 EMA 更新
+│   ├── checkpointing.py                          # 保存和加载检查点，处理 EMA 优化器状态
+│   ├── deprecate.py                              # 弃用提示及异常处理
+│   ├── log_config.py                             # 日志配置、主进程日志及单次告警
+│   ├── utils.py                                  # 并行批次切分、序列索引和进程间广播
+│   ├── auto_settings/                            # 用性能采样和代价模型搜索训练配置
+│   │   ├── auto_settings.py                      # 组织采样、建模和配置搜索
+│   │   ├── search_space.py                       # 候选配置的搜索空间
+│   │   ├── config/                               # 模型、采样和搜索配置
+│   │   ├── mindspeed_adaptor/                    # 启动和执行采样任务
+│   │   ├── module/                               # 通信、算子和显存代价模型及搜索算法
+│   │   ├── profile/                              # 采样入口与采样参数
+│   │   └── utils/                                # 环境、文件、日志和显存工具
+│   ├── core/                                     # 训练、并行和算子优化的实现
+│   │   ├── context_parallel/                     # 上下文并行的批次切分、Ulysses 实现及 TENPU 适配
+│   │   ├── data_parallel/                        # 分布式数据并行与异步日志归约
+│   │   ├── datasets/                             # Megatron GPT 数据集适配
+│   │   ├── dist_checkpointing/                   # 分布式检查点保存时的校验控制
+│   │   ├── distributed/                          # 参数与梯度缓冲区、分片数据并行
+│   │   │   └── custom_fsdp/                      # Megatron FSDP 缓冲区、AllGather 流与预取适配
+│   │   ├── fp8_checkpoint.py                     # 激活重计算期间 FP8 状态的保存与恢复
+│   │   ├── fp8_utils.py                          # 按 Megatron 的 FP8/FP4 配方构建低精度计算上下文
+│   │   ├── fusions/                              # RoPE、归一化、SwiGLU 和 MoE 排列的融合实现
+│   │   ├── hccl_buffer/                          # HCCL 缓冲区配置和自适应计算
+│   │   ├── megatron_basic/                       # Megatron 参数、优化器和梯度统计等基础补丁
+│   │   ├── memory/                               # 重计算、参数复用、激活压缩和换出
+│   │   ├── mindspeed_parallel_group.py           # 并行通信组的描述与管理
+│   │   ├── models/                               # GPT、LLaVA 和共享嵌入层适配
+│   │   ├── moe/                                  # 根据路由掩码对 MoE token 进行排列
+│   │   ├── multi_modal/                          # 多模态分布式训练的通信、进程组和调度
+│   │   ├── optimizer/                            # 优化器实现及其在 Megatron 中的适配
+│   │   │   ├── adamw.py                          # AdamW 更新
+│   │   │   ├── distrib_optimizer.py              # Megatron 分布式优化器适配
+│   │   │   ├── fused_ema_adamw/                  # 融合 EMA 更新的 AdamW
+│   │   │   ├── muon/                             # Muon 优化器实现
+│   │   │   └── virtual_optimizer/                # 虚拟优化器实现
+│   │   ├── parallel_state.py                     # 模型并行组初始化及 HCCL 通信配置
+│   │   ├── performance/                          # 流水线性能建模和调度搜索
+│   │   ├── pipeline_parallel/                    # 流水线调度、DualPipeV 和点对点通信
+│   │   ├── qat/                                  # W4A16、W8A16 伪量化和量化感知训练层
+│   │   ├── qos/                                  # AI QoS 域配置与调度适配
+│   │   ├── simple_parallel_cfg.py                # 数据、流水线、张量、上下文和专家并行维度配置
+│   │   ├── singleton_meta.py                     # 并行组等对象复用的单例元类
+│   │   ├── ssm/                                  # GatedDeltaNet、因果卷积和分块门控 Delta Rule 后端
+│   │   ├── tensor_parallel/                      # 张量并行层、词表并行及计算通信重叠
+│   │   ├── tensor_parallel_y_union_cp.py         # 张量并行 Y 维与上下文并行的联合通信组
+│   │   ├── training.py                           # 训练循环、性能采样和训练日志的包装函数
+│   │   ├── transformer/                          # 注意力、MLP、MoE 和 Transformer 层实现
+│   │   │   ├── experimental_attention_variant/   # DeepSeek Sparse Attention 的层定义、索引与融合计算
+│   │   │   └── moe/                              # 专家层、路由和 token 分发
+│   │   ├── transformer_engine/                   # Megatron 与 TransformerEngineNPU 的低精度训练适配
+│   │   │   └── step_recovery/                    # HiF8 训练步异常检测与恢复
+│   │   ├── ttp/                                  # TTP 的故障检测、副本优化器状态和恢复
+│   │   └── weight_grad_store.py                  # 缓存延后计算权重梯度所需的张量
+│   ├── features_manager/                         # 注册特性、解析参数并按配置选择补丁
+│   │   ├── __init__.py                           # 构建 MindSpeed 特性列表并追加到 MegatronAdaptor 的注册表
+│   │   ├── feature.py                            # 基于 MegatronAdaptor 特性基类定义 MindSpeedFeature
+│   │   ├── features_manager.py                   # 复用共享注册表，管理 MindSpeed 补丁的生命周期
+│   │   ├── affinity/                             # 词表并行交叉熵的预测 logits 优化补丁
+│   │   ├── ai_framework/                         # 框架选择参数及补丁入口
+│   │   ├── auto_settings/                        # 自动配置搜索的参数与补丁
+│   │   ├── ckpt_acceleration/                    # 检查点加速的特性定义
+│   │   ├── compress/                             # 激活和优化器压缩的特性定义
+│   │   ├── compress_dense/                       # MLP 稠密层压缩的特性定义
+│   │   ├── context_parallel/                     # 上下文并行和 Ulysses 的配置与补丁
+│   │   ├── custom_fsdp/                          # Megatron FSDP 的参数与补丁注册
+│   │   ├── data_parallel/                        # 异步日志 AllReduce 的特性定义
+│   │   ├── disable_gloo_group/                   # Gloo 进程组创建控制
+│   │   ├── dist_train/                           # 多模态分布式训练的特性配置
+│   │   ├── distributed/                          # 缓冲区对齐、分桶顺序和分片数据并行配置
+│   │   ├── functional/                           # get_batch 配置缓存和 TFLOPS 统计的特性入口
+│   │   ├── fusions/                              # RoPE、SwiGLU 和 MoE 排列融合的特性注册
+│   │   ├── hccl_buffer/                          # HCCL 缓冲区大小及通信模式的配置入口
+│   │   ├── llava/                                # LLaVA 多模态模型的补丁入口
+│   │   ├── memory/                               # FP32 参数复用、激活换出与显存管理配置
+│   │   ├── moe/                                  # 专家放置、分组矩阵乘和通信重叠等 MoE 特性
+│   │   ├── npu_enhancement/                      # NPU 增强参数及 GatedDeltaNet 等模块的补丁
+│   │   ├── optimizer/                            # Muon、融合 EMA AdamW、换出和虚拟优化器的配置
+│   │   ├── pipeline_parallel/                    # 流水线调度、P2P 通信和空层的补丁
+│   │   ├── qat/                                  # 量化感知训练的参数与补丁
+│   │   ├── qos/                                  # AI QoS 特性入口
+│   │   ├── recompute/                            # 激活函数、归一化及按流水线阶段重计算的配置
+│   │   ├── tensor_parallel/                      # 张量并行和计算通信融合的特性配置
+│   │   ├── tokenizer/                            # 分词器构建的特性注册
+│   │   ├── transformer/                          # 注意力、Transformer 层及 DSA 的参数与补丁
+│   │   ├── transformer_engine/                   # 低精度训练配方参数与补丁
+│   │   └── ttp/                                  # TTP 故障恢复参数与补丁注册
+│   ├── functional/                               # 训练指标相关功能
+│   │   └── tflops_calculate/                     # 浮点运算量统计与训练日志适配
+│   ├── model/                                    # ALiBi 掩码、空 Transformer 层和重计算判断
+│   ├── op_builder/                               # NPU 自定义算子扩展的构建器
+│   │   └── builder.py                            # 扩展编译与加载的公共基类
+│   ├── ops/                                      # NPU 算子的 Python 接口、原生扩展和 Triton 内核
+│   │   ├── dropout_add_layer_norm.py             # Dropout、残差加法和 LayerNorm 融合
+│   │   ├── dropout_add_rms_norm.py               # Dropout、残差加法和 RMSNorm 融合
+│   │   ├── ffn.py                                # 前馈网络算子接口
+│   │   ├── fusion_attention_v2.py                # 融合注意力接口
+│   │   ├── gmm.py                                # 分组矩阵乘及自动求导接口
+│   │   ├── gmm_mxfp8.py                          # MXFP8 分组矩阵乘
+│   │   ├── grouped_matmul.py                     # 分组矩阵乘接口
+│   │   ├── npu_apply_fused_adamw_v2.py           # 融合 AdamW 更新接口
+│   │   ├── npu_bmm_reduce_scatter_all_to_all.py  # 批量矩阵乘、ReduceScatter 和 AllToAll 融合
+│   │   ├── npu_groupmatmul_add.py                # 分组矩阵乘及权重梯度累加
+│   │   ├── npu_matmul_add.py                     # 矩阵乘法与原地累加
+│   │   ├── npu_rotary_position_embedding.py      # 旋转位置编码接口
+│   │   ├── npu_ring_attention_update.py          # Ring Attention 的分块结果更新
+│   │   ├── npu_sparse_attn_shared_kv.py          # 共享 KV 的稀疏注意力算子
+│   │   ├── csrc/                                 # CANN、ATB 扩展及显存分配器的原生源码
+│   │   └── triton/                               # 分块 Delta Rule 等计算使用的 Triton 内核
+│   └── tokenizer/                                # Megatron 分词器适配
+│       ├── tokenizer.py                          # 包装分词器构建过程
+│       └── build_tokenizer/                      # Hugging Face 分词器构建适配
+├── ci/                                           # 持续集成测试入口
+│   ├── access_control_test.py                    # 运行门禁测试并汇总结果
+│   ├── run_ci_ut.sh                              # 单元测试环境准备和执行脚本
+│   └── run_ci_st.sh                              # 系统测试环境准备和执行脚本
+├── docker/                                       # 训练镜像构建脚本和使用文档
+│   ├── Dockerfile                                # 训练镜像的构建定义
+│   ├── build.sh                                  # 镜像构建入口
+│   ├── OVERVIEW.zh.md                            # 中文镜像构建与使用说明
+│   ├── OVERVIEW.md                               # 英文镜像构建与使用说明
+│   └── support_tags.md                           # 镜像标签及对应 Dockerfile
+├── tests_extend/                                 # 单元测试与系统测试
+│   ├── unit_tests/                               # 特性、Megatron 适配、MindSpeed 模块和算子测试
+│   └── system_tests/                             # 模型训练、并行策略、特性和恢复场景测试
+└── tools/                                        # 训练数据预处理工具
+    ├── preprocess_data.py                        # 预处理命令行入口
+    └── data_handler.py                           # 数据集处理和分词逻辑
 ```

@@ -205,7 +205,7 @@ def register_patch(orig_func_name, new_func=None, force_patch=False, create_dumm
 - **2. `apply_patches`**
 
 ```python
-def apply_patches()
+def apply_patches(self)
 ```
 
 **Purpose**: Enable all registered patches in batch.
@@ -214,4 +214,4 @@ def apply_patches()
 
 - **3. `remove_patches`**
 
-`MindSpeedFeaturesManager.remove_patches()` removes MindSpeed's patch layer and resets the corresponding feature states, while retaining MA's underlying adaptation. The complete runtime arguments can be obtained via `mindspeed.args_utils.get_full_args()`.
+`MindSpeedPatchesManager.remove_patches()` removes MindSpeed's patch layer and resets the corresponding feature states, while retaining MA's underlying adaptation. The complete runtime arguments can be obtained via `mindspeed.args_utils.get_full_args()`.

@@ -14,12 +14,12 @@ output_dtype=None, act_type=0)
 
 - x：必选输入，参数为tensor，数据类型int8；
 - weight：必选输入，参数为tensor，数据类型int8；
-- scale：必选输入，参数类型为tensor，数据类型int64，bfloat16，float32；
+- scale：必选输入，参数类型为tensor。数据类型与 output_dtype 对应：output_dtype 为 int8 时须为 int64；为 bfloat16 或 None 时须为 bfloat16；为 float16 时须为 float32；
 - offset：保留参数，当前未使能；
 - per_token_scale：可选参数，参数类型为tensor，数据类型float32，默认值为None；
 - bias：可选输入，参数类型为tensor，数据类型int32, 默认值为None；
 - group_list：可选输入，参数类型为tensor，数据类型int64，默认值为None。不同接口中的数值定义不同，具体见上述接口说明中描述；
-- output_dtype：可选输入，参数类型为torch.dtype，可选值为：torch.int8，torch.bfloat16，torch.float16，用于指定输出数据类型，默认值为None，此时输出类型为torch.bfloat16;
+- output_dtype：可选输入，参数类型为torch.dtype，可选值为：torch.int8，torch.bfloat16，torch.float16，用于指定输出数据类型，默认值为None，此时输出类型为torch.bfloat16。当取值为 torch.int8 时，scale 必须为 int64、per_token_scale 必须为空，且仅支持 act_type=0 的单算子模式（见约束与限制第5条）；
 - act_type：可选参数，参数类型为int，用于指定激活函数类型，默认值为0，支持的激活函数类型如下：
   - 0：无激活函数；
   - 1：relu;
@@ -30,13 +30,13 @@ output_dtype=None, act_type=0)
 
 输出：
 
-- y：必选输出，数据类型int8, float16, bfloat16。
+- y：必选输出，数据类型由 output_dtype 决定：output_dtype 为 None 时为 float16，为 torch.int8 时为 int8，为 torch.bfloat16 时为 bfloat16，为 torch.float16 时为 float16。
 
 约束与限制：
 
 - npu_quant_gmm接口中，group_list必须为非负单调非递减数列，且长度不能为1；
 - npu_quant_gmm_v2接口中，group_list必须为非负数列，长度不能为1，且数据类型仅支持tensor；
-- x和weight中每一组tensor的最后一维大小都应小于65536.$x_i$的最后一维指当属性transpose_x为False时$x_i$的K轴或当transpose_x为True时$x_i$的M轴。$weight_i$的最后一维指当属性transpose_weight为False时$weight_i$的N轴或当transpose_weight为True时$weight_i$的K轴；
+- x和weight中每一组tensor的最后一维大小都应小于65536；
 - x和weight中每一组tensor的每一维大小在32字节对齐后都应小于int32的最大值2147483647；
 - 当需要输出y数据类型为int8时，指定output_dtype为torch.int8，scale类型为int64，per_token_scale为空，此时只支持act_type=0，即无激活函数；该场景当前仅支持单算子模式，图模式不支持；
 - 当需要输出y数据类型为bfloat16时，output_dtype为torch.bfloat16或者默认参数None，scale类型为bfloat16；

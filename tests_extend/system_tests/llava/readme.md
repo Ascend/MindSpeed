@@ -4,9 +4,9 @@
 
 ## 操作步骤
 
+按[安装指南](../../../docs/zh/user-guide/install_guide.md)准备 018 环境，将 `MindSpeed` 和 `Megatron-LM` 放在同一父目录。在 `Megatron-LM/pretrain_vlm.py` 的 `import torch` 之后、导入 Megatron 模块之前添加 `import megatron_adaptor`。然后从两个仓库的父目录执行：
+
 ```bash
 cd Megatron-LM/
-ls -n ../MindSpeed/mindSpeed ./mindSpeed
-cp ../MindSpeed/tests_extend/llava/pretrain_llava.sh ./pretrain_llava.sh
-bash pretrain_llava.sh
+bash ../MindSpeed/tests_extend/system_tests/llava/pretrain_llava.sh
 ```

@@ -16,7 +16,7 @@ def npu_dropout_add_layer_norm(x0,
                                return_dropout_mask=False):
 
 # 计算逻辑
-# norm_result = RmsNorm(Dropout(x0 * rowscale * layerscale) + residual)   
+# norm_result = RmsNorm(Dropout(x0 * rowscale * layerscale) + residual)
 def npu_dropout_add_rms_norm(x0,
                              residual,
                              weight,
@@ -27,7 +27,7 @@ def npu_dropout_add_rms_norm(x0,
                              layerscale=None,
                              prenorm=False,
                              residual_in_fp32=False,
-                             return_dropout_mask=False):         
+                             return_dropout_mask=False):
 ```
 
 输入：
@@ -73,8 +73,8 @@ from mindspeed.ops.dropout_add_layer_norm import npu_dropout_add_layer_norm
 
 
 batch, seq, hidden_size = 6, 60, 1024
-x0 = torch.randn((batch, seq, hidden_size), requires_grad=True).to(torch.float).npu()
-weight = torch.randn((hidden_size, ), requires_grad=True).to(torch.float).npu()
+x0 = torch.randn((batch, seq, hidden_size), requires_grad=True, dtype=torch.float, device='npu')
+weight = torch.randn((hidden_size, ), requires_grad=True, dtype=torch.float, device='npu')
 residual, bias, rowscale, layerscale = None, None, None, None
 dropout_p = 0.0
 epsilon = 1e-5
@@ -104,20 +104,20 @@ from mindspeed.ops.dropout_add_layer_norm import npu_dropout_add_layer_norm
 
 
 batch, seq, hidden_size = 6, 60, 1024
-x0 = torch.randn((batch, seq, hidden_size), requires_grad=True).to(torch.float).npu()
-residual = torch.randn((batch, seq, hidden_size), requires_grad=True).to(torch.float).npu()
-weight = torch.randn((hidden_size, ), requires_grad=True).to(torch.float).npu()
-bias = torch.randn((hidden_size, ), requires_grad=True).to(torch.float).npu()
-rowscale = torch.randn((batch, seq, ), requires_grad=True).to(torch.float).npu()
-layerscale = torch.randn((hidden_size, ), requires_grad=True).to(torch.float).npu()
+x0 = torch.randn((batch, seq, hidden_size), requires_grad=True, dtype=torch.float, device='npu')
+residual = torch.randn((batch, seq, hidden_size), requires_grad=True, dtype=torch.float, device='npu')
+weight = torch.randn((hidden_size, ), requires_grad=True, dtype=torch.float, device='npu')
+bias = torch.randn((hidden_size, ), requires_grad=True, dtype=torch.float, device='npu')
+rowscale = torch.randn((batch, seq, ), requires_grad=True, dtype=torch.float, device='npu')
+layerscale = torch.randn((hidden_size, ), requires_grad=True, dtype=torch.float, device='npu')
 dropout_p = 0.0
 epsilon = 1e-5
 prenorm, residual_in_fp32, return_dropout_mask = True, True, True
 
 # 正向接口案例
-norm_result, pre_norm_result, mask_result = npu_dropout_add_layer_norm(x0, residual, weight, 
+norm_result, pre_norm_result, mask_result = npu_dropout_add_layer_norm(x0, residual, weight,
                                                                        bias, dropout_p, epsilon,
-                                                                       rowscale, layerscale, prenorm, 
+                                                                       rowscale, layerscale, prenorm,
                                                                        residual_in_fp32, return_dropout_mask)
 
 g = torch.randn_like(norm_result)

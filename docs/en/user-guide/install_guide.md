@@ -21,9 +21,9 @@ This document explains how to quickly install MindSpeed Core, the LLM training a
 >
 > The "√" in the table indicates support, and "x" indicates no support.
 
-<!-- For the OSs supported by each hardware product in physical machine deployment scenarios, see the [Compatibility Query Assistant](<>).
+- For the OSs supported by each hardware product in physical machine deployment scenarios, see the [Compatibility Query Assistant](https://www.hiascend.com/hardware/compatibility).
 
- - For the OSs supported by each hardware product in virtual machine and container deployment scenarios, see the "OS Compatibility" section in [CANN Quick Installation](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/910/softwareinst/instg/instg_0101.html?OS=openEuler&InstallType=netyum). -->
+- For the OSs supported by each hardware product in virtual machine and container deployment scenarios, see the "OS Compatibility" section in [CANN Quick Installation](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/920/softwareinst/instg/instg_0101.html?OS=openEuler&InstallType=netyum).
 
 ## Preparation Before Installation
 
@@ -43,32 +43,32 @@ See [Related Product Version Mapping](../release_notes_core.md#related-product-v
 > [!NOTE]
 >
 > - Before using an image, confirm the machine model. The latest images support both AArch64 and X86_64 architectures. Run the `uname -a` command to check whether the current environment meets the requirements.
-> - The matching images contain CANN 9.2.0 and TorchNPU 26.2.0. Select an image as required.
+> - The matching images contain CANN 9.2.0, TorchNPU 26.2.0, MindSpeed Core, Megatron-LM, MegatronAdaptor (MA), and TransformerEngineNPU (TENPU). Select an image as required.
 > - If your current environment is incompatible with the provided image, choose [Method 2: Installation from Source](#method-2-installation-from-source).
-> - New images will be released for the core_r0.18.0 branch later. If you need to build custom images, please refer to [Image Overview](../../../docker/OVERVIEW.md).
+> - If you need to build custom images, please refer to [Image Overview](../../../docker/OVERVIEW.md).
 
 1. Pull the image.
 
-   The latest images are bundled with the [26.2.0_core_r0.18.0 branch of MindSpeed Core](https://gitcode.com/Ascend/MindSpeed/tree/26.2.0_core_r0.18.0). This image will be available soon; MindSpeed Core 26.1.0_core_r0.12.1 can be used for now. Pull the image as needed from [Ascend Hub](https://www.hiascend.com/en/developer/ascendhub/detail/4ad248a439a44b4bb72e0534bfda8e2a).
+   The latest images are bundled with the [26.2.0_core_r0.18.0 branch of MindSpeed Core](https://gitcode.com/Ascend/MindSpeed/tree/26.2.0_core_r0.18.0). Pull the image as needed from [Ascend Hub](https://www.hiascend.com/en/developer/ascendhub/detail/ma_tenpu_mindspeed-core).
    <!-- npu="950" id5 -->
-   - <term>Ascend 950PR&950DT products</term>: v26.1.0_core_r0.12.1-cann9.1.0-torch_npu2.7.1.post8-950-openeuler24.03-py3.12
+   - <term>Ascend 950PR&950DT products</term>: v26.2.0_core_r0.18.0-cann9.2.0-torch_npu2.10.0.post7-950-openeuler24.03-py3.12
 
-   - <term>Ascend 950PR&950DT products</term>: v26.1.0_core_r0.12.1-cann9.1.0-torch_npu2.7.1.post8-950-ubuntu22.04-py3.12
+   - <term>Ascend 950PR&950DT products</term>: v26.2.0_core_r0.18.0-cann9.2.0-torch_npu2.10.0.post7-950-ubuntu22.04-py3.12
    <!-- end id5 -->
    <!-- npu="A3" id4 -->
-   - <term>Atlas A3 training products</term>: v26.1.0_core_r0.12.1-cann9.1.0-torch_npu2.7.1.post8-a3-openeuler24.03-py3.12
+   - <term>Atlas A3 training products</term>: v26.2.0_core_r0.18.0-cann9.2.0-torch_npu2.10.0.post7-a3-openeuler24.03-py3.12
 
-   - <term>Atlas A3 training products</term>: v26.1.0_core_r0.12.1-cann9.1.0-torch_npu2.7.1.post8-a3-ubuntu22.04-py3.12
+   - <term>Atlas A3 training products</term>: v26.2.0_core_r0.18.0-cann9.2.0-torch_npu2.10.0.post7-a3-ubuntu22.04-py3.12
    <!-- end id4 -->
    <!-- npu="910b" id3 -->
-   - <term>Atlas A2 training products</term>: v26.1.0_core_r0.12.1-cann9.1.0-torch_npu2.7.1.post8-910b-openeuler24.03-py3.12
+   - <term>Atlas A2 training products</term>: v26.2.0_core_r0.18.0-cann9.2.0-torch_npu2.10.0.post7-910b-openeuler24.03-py3.12
 
-   - <term>Atlas A2 training products</term>: v26.1.0_core_r0.12.1-cann9.1.0-torch_npu2.7.1.post8-910b-ubuntu22.04-py3.12
+   - <term>Atlas A2 training products</term>: v26.2.0_core_r0.18.0-cann9.2.0-torch_npu2.10.0.post7-910b-ubuntu22.04-py3.12
    <!-- end id3 -->
-   Take the image v26.1.0_core_r0.12.1-cann9.1.0-torch_npu2.7.1.post8-a3-openeuler24.03-py3.12 as an example:
+   Take the image v26.2.0_core_r0.18.0-cann9.2.0-torch_npu2.10.0.post7-a3-openeuler24.03-py3.12 as an example:
 
    ```bash
-   docker pull swr.cn-south-1.myhuaweicloud.com/ascendhub/mindspeed-core:v26.1.0_core_r0.12.1-cann9.1.0-torch_npu2.7.1.post8-a3-openeuler24.03-py3.12
+   docker pull swr.cn-south-1.myhuaweicloud.com/ascendhub/ma_tenpu_mindspeed-core:v26.2.0_core_r0.18.0-cann9.2.0-torch_npu2.10.0.post7-a3-openeuler24.03-py3.12
    ```
 
 2. Check whether the image is pulled successfully.
@@ -80,6 +80,8 @@ See [Related Product Version Mapping](../release_notes_core.md#related-product-v
 3. Run the image.
 
    Before copying the startup command, replace the two paths `{path-to-data}` and `{path-to-weights}` in the -v parameters with the actual local host directories. Otherwise, the container will fail to start.
+
+   If the driver is installed at `/usr/local/npu/driver` on the host, change the driver mount below to `-v /usr/local/npu/driver:/usr/local/Ascend/driver`. The container accesses the driver at `/usr/local/Ascend/driver`.
 
    ```bash
    docker run -it -d \
@@ -93,7 +95,7 @@ See [Related Product Version Mapping](../release_notes_core.md#related-product-v
       -v /etc/ascend_install.info:/etc/ascend_install.info \
       -v {path-to-data}:/data \
       -v {path-to-weights}:/weights \
-      swr.cn-south-1.myhuaweicloud.com/ascendhub/mindspeed-core:v26.1.0_core_r0.12.1-cann9.1.0-torch_npu2.7.1.post8-a3-openeuler24.03-py3.12 \
+      swr.cn-south-1.myhuaweicloud.com/ascendhub/ma_tenpu_mindspeed-core:v26.2.0_core_r0.18.0-cann9.2.0-torch_npu2.10.0.post7-a3-openeuler24.03-py3.12 \
       /bin/bash
    ```
 
@@ -101,7 +103,10 @@ See [Related Product Version Mapping](../release_notes_core.md#related-product-v
 
    ```bash
     # Enter the container
-    docker exec -it container name bash
+    docker exec -it mindspeed-core bash
+    source /usr/local/Ascend/cann/set_env.sh
+    source /usr/local/Ascend/cann/share/info/ascendnpu-ir/bin/set_env.sh
+    source /usr/local/Ascend/nnal/atb/set_env.sh --cxx_abi=1
     # Check whether the NPU is available
     npu-smi info
    ```
@@ -185,8 +190,8 @@ See [Related Product Version Mapping](../release_notes_core.md#related-product-v
    You can use the following installation command:
 
    ```shell
-   # Note: For triton-ascend 3.2.0 and earlier, Triton-Ascend and Triton cannot coexist. You need to uninstall the community Triton first, and then install Triton-Ascend.
-   pip install triton-ascend==3.2.2 --extra-index-url=https://mirrors.huaweicloud.com/ascend/repos/pypi
+   # Note: If Triton-Ascend 3.2.0 or earlier is used, Triton-Ascend and Triton cannot coexist. You need to uninstall the community Triton first, and then install Triton-Ascend.
+   pip install triton-ascend==3.6.0 --extra-index-url=https://mirrors.huaweicloud.com/ascend/repos/pypi
    ```
 
 ## Uninstallation

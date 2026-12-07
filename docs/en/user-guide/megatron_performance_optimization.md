@@ -243,7 +243,7 @@ The sequence parallelism is divided into the Ulysses dimension and the Ring Atte
 
 Set `--context-parallel-size`, which defaults to `1`, according to your requirements.
 
-Set `--cp-comm-type a2a+p2p` to enable hybrid sequence parallelism.
+Set `--context-parallel-algo hybrid_cp_algo` to enable hybrid sequence parallelism (the MindSpeed implementation path).
 
 Set `--hierarchical-context-parallel-sizes A R`, where A is the Ulysses degree and R is the Ring degree, and A x R equals `--context-parallel-size`. For example, when `--context-parallel-size 8` is set, you can set `--hierarchical-context-parallel-sizes 2 4` or `--hierarchical-context-parallel-sizes 4 2`.
 

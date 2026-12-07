@@ -243,7 +243,7 @@ Ring Attention的并行维度不受attention head数限制，因此理论上序�
 
 设置`--context-parallel-size`，默认为1，根据用户需求配置。
 
-设置`--cp-comm-type a2a+p2p`，以启用混合序列并行。
+设置 `--context-parallel-algo hybrid_cp_algo`，以启用混合序列并行（MindSpeed 实现路径）。
 
 设置 `--hierarchical-context-parallel-sizes A R`，其中 A 为 Ulysses 度数，R 为 Ring 度数，A×R 等于 `--context-parallel-size`。例如 `--context-parallel-size 8` 时，可设置 `--hierarchical-context-parallel-sizes 2 4` 或 `--hierarchical-context-parallel-sizes 4 2`。
 

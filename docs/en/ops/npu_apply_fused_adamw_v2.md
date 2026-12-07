@@ -101,7 +101,7 @@ def npu_apply_fused_adamw_v2(var, grad, m, v, max_grad_norm, step, lr, beta1, be
 - `grad`: Required input, data type is tensor(float32) or tensor(float16) or tensor(bfloat16), representing the gradient of the model parameters. Accepts any shape, but the shapes of `var, grad, m, v, max_grad_norm` must be the same.
 - `m`: Required input, data type must be exactly the same as var, representing the first moment estimate. Accepts any shape, but the shapes of `var, grad, m, v, max_grad_norm` must be the same.
 - `v`: Required input, data type must be exactly the same as var, representing the second moment estimate. Accepts any shape, but the shapes of `var, grad, m, v, max_grad_norm` must be the same.
-- `max_grad_norm`: This parameter is a required input when amsgrad is True, and an optional input when amsgrad is False. The data type is tensor(float32) or tensor(float16) or tensor(bfloat16), representing the maximum second moment estimate during training. Accepts any shape, but the shapes of `var, grad, m, v, max_grad_norm` must be the same.
+- `max_grad_norm`: Required input. The data type is tensor(float32) or tensor(float16) or tensor(bfloat16), representing the maximum second moment estimate during training. Accepts any shape, but the shapes of `var, grad, m, v, max_grad_norm` must be the same.
 - `step`: Required input, data type is tensor(int64), shape: (1,), indicating the current step number.
 - `lr`: Optional attribute, data type is float32, default value: 1e-3. Represents the learning rate.
 - `beta1`: Optional attribute, data type is float32, default value: 0.9. Represents the decay rate of the first moment estimate.

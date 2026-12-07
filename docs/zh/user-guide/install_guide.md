@@ -49,7 +49,7 @@
 
 1. 获取镜像
 
-   最新镜像均配套[MindSpeed Core的26.2.0_core_r0.18.0分支](https://gitcode.com/Ascend/MindSpeed/tree/26.2.0_core_r0.18.0)，请按需[获取镜像](https://www.hiascend.com/developer/ascendhub/detail/9cf1b4b0402c4ba6bab76677ac640c3d)。
+   最新镜像均配套[MindSpeed Core的26.2.0_core_r0.18.0分支](https://gitcode.com/Ascend/MindSpeed/tree/26.2.0_core_r0.18.0)，请按需[获取镜像](https://www.hiascend.com/developer/ascendhub/detail/ma_tenpu_mindspeed-core)。
    <!-- npu="950" id5 -->
    - <term>Ascend 950PR&950DT系列产品</term>：v26.2.0_core_r0.18.0-cann9.2.0-torch_npu2.10.0.post7-950-openeuler24.03-py3.12
 
@@ -68,7 +68,7 @@
    以镜像v26.2.0_core_r0.18.0-cann9.2.0-torch_npu2.10.0.post7-a3-openeuler24.03-py3.12为例：
 
    ```bash
-   docker pull swr.cn-south-1.myhuaweicloud.com/ascendhub/mindspeed-core:v26.2.0_core_r0.18.0-cann9.2.0-torch_npu2.10.0.post7-a3-openeuler24.03-py3.12
+   docker pull swr.cn-south-1.myhuaweicloud.com/ascendhub/ma_tenpu_mindspeed-core:v26.2.0_core_r0.18.0-cann9.2.0-torch_npu2.10.0.post7-a3-openeuler24.03-py3.12
    ```
 
 2. 确认是否成功拉取镜像
@@ -80,6 +80,8 @@
 3. 运行镜像
 
    复制启动命令前，请将-v参数内的{path-to-data}、{path-to-weights}两处路径，替换为宿主机本地真实目录，否则容器启动失败。
+
+   如果宿主机的驱动安装在 `/usr/local/npu/driver`，请将下面的驱动挂载参数改为 `-v /usr/local/npu/driver:/usr/local/Ascend/driver`。容器内仍通过 `/usr/local/Ascend/driver` 访问驱动。
 
    ```bash
    docker run -it -d \
@@ -93,7 +95,7 @@
       -v /etc/ascend_install.info:/etc/ascend_install.info \
       -v {path-to-data}:/data \
       -v {path-to-weights}:/weights \
-      swr.cn-south-1.myhuaweicloud.com/ascendhub/mindspeed-core:v26.2.0_core_r0.18.0-cann9.2.0-torch_npu2.10.0.post7-a3-openeuler24.03-py3.12 \
+      swr.cn-south-1.myhuaweicloud.com/ascendhub/ma_tenpu_mindspeed-core:v26.2.0_core_r0.18.0-cann9.2.0-torch_npu2.10.0.post7-a3-openeuler24.03-py3.12 \
       /bin/bash
    ```
 

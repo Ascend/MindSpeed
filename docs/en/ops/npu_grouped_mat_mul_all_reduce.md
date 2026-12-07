@@ -73,7 +73,7 @@ None
 
   2. The element type in x is bfloat16, the element type in weight is bfloat16, the element type in bias is float32, and the element type in output y is bfloat16;
 - The input must include the communication domain hcomm string, which needs to be obtained from the interface in the torch.distributed package.
-- Currently, only PyTorch 2.1 is supported.
+- Currently, PyTorch 2.1 and above are supported.
 
 ## Example Call of the npu_grouped_mat_mul_all_reduce Class
 

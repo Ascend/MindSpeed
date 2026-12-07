@@ -128,7 +128,8 @@ def run_mm_all_reduce_add_rms_norm(rank, world_size, master_ip, master_port, x1_
     dist.init_process_group(backend='hccl', rank=rank, world_size=world_size, init_method=init_method)
     from torch.distributed.distributed_c10d import _get_default_group
     default_pg = _get_default_group()
-    if torch.__version__ > '2.0.1':
+    from packaging.version import parse
+    if parse(torch.__version__) > parse('2.0.1'):
         hcom_info = default_pg._get_backend(torch.device('npu')).get_hccl_comm_name(rank)
     else:
         hcom_info = default_pg.get_hccl_comm_name(rank)

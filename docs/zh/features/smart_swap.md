@@ -47,62 +47,37 @@ self.num_attn_layers_per_stage = 1  # 指定SwapStage划分粒度。默认1，�
 2. SmartSwap将占用Host内存，例如单机8卡，若每卡均换出`30 GB`到Host，则单机至少需要Host内存`8*30=240 GB`。
 3. 针对自定义编译cpp算子，提供手动添加采集Hook的方式，用户需手动修改自定义算子的cpp代码和编译代码，并修改模型训练脚本的`LD_LIBRARY_PATH`环境变量。举例如下。
 
-- 自定义算子的cpp代码
+- 在 [npu_grouped_mat_mul_all_reduce.cpp](../../../mindspeed/ops/csrc/cann/npu_grouped_mat_mul_all_reduce.cpp) 的头文件区添加 `#include "NPUSwapManager.h"`。在 `npu_grouped_mat_mul_all_reduce` 中，用下面的代码替换原有的 `ACLNN_CMD` 调用，以记录输入、可选偏置和输出。
 
 ```cpp
-// 举例: mindspeed/ops/csrc/cann/gmm.cpp
-#include "NPUSwapManager.h"  // NOTE: 添加头文件
-// ...
-std::vector<at::Tensor> npu_gmm(...)
-{
-    // NOTE: 添加算子调用前置位的Hook，设置算子名称和算子输入；若输出和输入相同，可在前置位设置。
-    c10_npu::swap::NPUSwapManager::GetInstance().BeginHook("gmm_forward");
-    c10_npu::swap::NPUSwapManager::GetInstance().TensorHook(x);
-    c10_npu::swap::NPUSwapManager::GetInstance().TensorHook(weight);
+auto &swap = c10_npu::swap::NPUSwapManager::GetInstance();
+swap.BeginHook("npu_grouped_mat_mul_all_reduce");
+swap.TensorHook(x_);
+swap.TensorHook(weight_);
+swap.TensorHook(new_bias_);
 
-    // ...
+ACLNN_CMD(aclnnGroupedMatMulAllReduce, x_, weight_, new_bias_,
+          group_list_real, split_item_value, hccl_group_value,
+          reduce_op_value, comm_turn_value, stream_mode_value, result);
 
-    ACLNN_CMD(aclnnGroupedMatmulV2, x_, weight_, bias_, scale_real, offset_real, antiquant_scale_real,
-              antiquant_offset_real, group_list_real, split_item_value, group_type_value, result);
-
-    // NOTE: 添加算子调用后置位的Hook，设置算子输出和结束标志；
-    c10_npu::swap::NPUSwapManager::GetInstance().TensorHook(y);
-    c10_npu::swap::NPUSwapManager::GetInstance().PostHook();
-    c10_npu::swap::NPUSwapManager::GetInstance().EndHook();
-
-    // ...
-    return y;
-}
+swap.TensorHook(result);
+swap.PostHook();
+swap.EndHook();
 ```
 
-- 自定义算子的编译代码
+- 在 [npu_grouped_mat_mul_all_reduce_builder.py](../../../mindspeed/op_builder/npu_grouped_mat_mul_all_reduce_builder.py) 的 `GroupedMatMulAllReduceOpBuilder` 中更新 `include_paths` 并添加 `extra_ldflags`，使该扩展可以找到 SmartSwap 的头文件和共享库。
 
 ```python
-# 举例: mindspeed/op_builder/gmm_builder.py
+def include_paths(self):
+    return super().include_paths() + [
+        'ops/csrc/cann/inc',
+        'ops/csrc/pluggable_allocator/smart_swap',
+    ]
 
-class GMMOpBuilderPublic(MindSpeedOpBuilder):
-    TORCH_MAJOR, TORCH_MINOR = map(int, torch.__version__.split('.')[:2])
-
-    def sources(self):
-        return ['ops/csrc/cann/gmm.cpp', 'ops/csrc/flop_counter/flop_counter.cpp']
-
-    def include_paths(self):
-        paths = super().include_paths()
-        paths += ['ops/csrc/cann/inc']
-        paths.append('ops/csrc/pluggable_allocator/smart_swap')  # NOTE: 添加smart_swap的头文件路径
-        return paths
-
-    # ...
-
-    # NOTE: 添加编译链接选项
-    def extra_ldflags(self):
-        flags = super().extra_ldflags()
-        import os
-        root_extensions_dir = os.environ.get('TORCH_EXTENSIONS_DIR')
-        flags += [
-            '-L' + f'{root_extensions_dir}/smart_swap/', '-lsmart_swap',
-        ]
-        return flags
+def extra_ldflags(self):
+    import os
+    lib_dir = os.path.join(os.environ['TORCH_EXTENSIONS_DIR'], 'smart_swap')
+    return super().extra_ldflags() + [f'-L{lib_dir}', '-lsmart_swap']
 ```
 
 - 模型训练脚本的环境变量修改

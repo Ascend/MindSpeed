@@ -49,14 +49,14 @@ When model training, inference, and third-party frameworks need to use related A
 
 After installing the matching TransformerEngineNPU and MegatronAdaptor, enable TE by using `--transformer-impl transformer_engine` (the default value).
 Set `--fp8-format e4m3` to select the low-precision data format. Currently, `e4m3`, `hybrid`, and `hif8` are supported. When `hybrid` is enabled, the E4M3 data format is used for forward training, and the E5M2 data format is used for backward propagation.
-Set `--fp8-recipe delayed` to select the low-precision training scaling strategy. Currently, `tensorwise`, `delayed`, `hif8_delayed`, `mxfp8`, and `blockwise` are supported, with the default value being `delayed`.
+Use `--fp8-recipe` to select the scaling strategy. Supported values are `tensorwise`, `delayed`, `mxfp8`, and `blockwise`. The default is `delayed`.
 
 **Note**
 
 - `--use-ascend-mc2` replaces the native linear layers in the model and does not cover the TENPU TE Linear. For details, see [MC2](mc2.md). For the configuration of Grouped GEMM, see [MoE GMM](megatron_moe/megatron-moe-gmm.md).
-- Low-precision GMM currently only uses the tensorwise, mxfp8, and delayed recipes; other recipes (including blockwise and hif8_delayed) fall back to BF16 GMM. If you do not need to enable it, you can use the parameter `--no-use-gmm-fp8`
+- Low-precision GMM supports `tensorwise`, `mxfp8`, and `delayed`, including HiF8 with delayed scaling. Other recipes fall back to BF16 GMM. Use `--no-use-gmm-fp8` to disable FP8 GMM.
 - FP8 does not support `--transformer-impl local`.
-- The HiF8 data format supports `--fp8-recipe tensorwise`, `delayed`, or `hif8_delayed`; `hif8_delayed` must be used together with `--fp8-format hif8`, enables step recovery by default, and is disabled with `--no-hif8-step-recovery`. For details, see [HiF8 DTS](hif8_dts.md).
+- The HiF8 data format supports `tensorwise` and `delayed` scaling. Use `--fp8-format hif8 --fp8-recipe delayed` for HiF8 DTS. This combination enables Step Recovery by default. Add `--no-hif8-step-recovery` to disable recovery. For details, see [HiF8 DTS](hif8_dts.md).
 - MXFP4 uses `--fp4-format e2m1 --fp4-recipe mxfp4`.
 - `--fp8-reuse-quantized-weight` is only valid when FP8 is enabled.
 - FP8 communication-computation fusion only supports the MXFP8 recipe combined with MC2.
@@ -75,7 +75,7 @@ Set `--fp8-recipe delayed` to select the low-precision training scaling strategy
     <td rowspan="5"> Low-precision training</td>
     <td rowspan="5">--transformer-impl transformer_engine
     <br> --fp8-format e4m3/hybrid/hif8
-    <br> --fp8-recipe tensorwise/delayed/hif8_delayed/mxfp8/blockwise </td>
+    <br> --fp8-recipe tensorwise/delayed/mxfp8/blockwise </td>
     <td style="text-align: center; vertical-align: middle">✅</td>
   </tr>
 </tbody>

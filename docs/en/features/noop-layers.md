@@ -35,4 +35,4 @@ According to actual test results, in MoE models at the scale of tens of billions
 
 ## Notes
 
-When using the "Ascend Custom No-Op Layer" feature, the total number of layers changes after adding no-op layers. It is necessary to readjust the pipeline (virtual pipeline) configuration based on the total number of layers, including the no-op layers.
+When using the "Ascend custom no-op layer" feature, the total number of layers changes after adding no-op layers. It is necessary to readjust the pipeline (virtual pipeline) configuration based on the total number of layers, including the no-op layers.

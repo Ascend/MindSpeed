@@ -100,7 +100,7 @@ Data relationship description:
 The terminal command is as follows:
 
 ```bash
-python3 -m torch.distributed.launch --nproc_per_node 8 --master_addr 127.0.0.1  --master_port 29500 demo_test.py
+python3 -m torch.distributed.launch --nproc_per_node 8 --master_addr 127.0.0.1 --master_port 29500 demo_test.py
 ```
 
 Note: The master_addr and master_port parameters must be set by the user according to the actual situation.

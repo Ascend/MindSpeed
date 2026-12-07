@@ -52,11 +52,11 @@ Add `--recompute-activation-function-num-layers ${num}` to specify the number of
 
 ### Note
 
-Activation function recompute can be enabled together with full recomputation:
+Activation function recomputation can be enabled together with full recomputation:
 
 * When both are enabled, only `--recompute-method = block` is supported
 
-* When both are enabled, full recompute and activation function recomputation will be applied to their specified numbers of layers respectively — meaning no single layer will be recomputed by both methods.
+* When both are enabled, full recomputation and activation function recomputation will be applied to their specified numbers of layers respectively — meaning no single layer will be recomputed by both methods.
 
 The execution priority is: full recomputation layers are processed first, followed by activation function recomputation layers. When pipeline parallelism is not enabled, the sum of full recomputation layers and activation function recomputation layers must equal the total number of layers.
 

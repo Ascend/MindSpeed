@@ -33,7 +33,7 @@ MindSpeed 为 HiF8 DTS 训练提供了 **Step Recovery** 特性，在框架层�
 
 每次 `all_reduce` 的 payload 仅为 2 个 int32（8 字节），开销可忽略。这两个同步点确保任意 rank 发现异常时，所有 rank 都能在 optimizer commit 前一致地停止并重试。
 
-在非 HiF8 DTS 策略（`--fp8-format hif8` 且 `--fp8-recipe delayed`）场景下，wrapper 直接短路到原始 `train_step`，无任何额外开销。
+只有同时设置 `--fp8-format hif8` 和 `--fp8-recipe delayed` 并启用 Step Recovery 时，才会执行恢复逻辑。其他配置直接调用原始 `train_step`。
 
 ## 使用场景
 
@@ -85,7 +85,7 @@ HiF8 DTS recipe 提供以下可调参数，用于控制 amax 收集与 scale fac
 
 ## 参数组合限制
 
-`--fp8-recipe delayed` 仅允许与 `--fp8-format hif8` 组合使用。其他 fp8-format（如 `e4m3`）与 HiF8 策略组合会在参数校验阶段报错。
+HiF8 支持 `delayed` 和 `tensorwise` 两种策略。使用 HiF8 DTS 和 Step Recovery 时，配置 `--fp8-format hif8 --fp8-recipe delayed`。
 
 <table><thead>
   <tr>

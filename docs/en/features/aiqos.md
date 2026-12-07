@@ -141,7 +141,7 @@ def set_h2d_qos(qos, mpamid, bitmap=[0x1, 0, 0, 0]):
         raise ValueError(f"mpamid must be between 0 and 31. Got: {mpamid}")
     if not isinstance(qos, str):
         raise TypeError(f"QoS must be a string ('low'/'middle'). Got type: {type(qos).__name__}")
-    
+
     qos_lower = qos.lower()
     if qos_lower == "low":
         qos_numeric = 2
@@ -173,7 +173,7 @@ set_h2d_qos('low', 20)
 
 ## 5 Usage Scenarios and Version Compatibility
 
-The AI QoS feature supports Atlas 800T A3 and Atlas 900 A3 SuperPoD, and requires the following software version compatibility:
+The AI QoS feature supports Atlas 800T A3 and Atlas 900 A3 SuperPoD clusters, and requires the following software version compatibility:
 
 | Software        | Compatible Version                          |
 | :---------- | :-------------------------------- |

@@ -214,4 +214,4 @@ def apply_patches()
 
 - **3. `remove_patches`**
 
-`MindSpeedFeaturesManager.remove_patches()` 移除 MindSpeed 的补丁层并重置相应特性状态，保留 MA 的底层适配。运行时完整参数通过 `mindspeed.args_utils.get_full_args()` 获取。
+`MindSpeedPatchesManager.remove_patches()` 移除 MindSpeed 的补丁层并重置相应特性状态，保留 MA 的底层适配。运行时完整参数通过 `mindspeed.args_utils.get_full_args()` 获取。

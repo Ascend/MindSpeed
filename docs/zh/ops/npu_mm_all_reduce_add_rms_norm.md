@@ -17,8 +17,8 @@ $$
 
 输入：
 
-- x1：必选输入，数据类型float16, bfloat16 
-- x2：必选输入，数据类型float16, bfloat16 
+- x1：必选输入，数据类型float16, bfloat16
+- x2：必选输入，数据类型float16, bfloat16
 - residual：必选输入，数据类型float16, bfloat16
 - gamma：必选输入，数据类型float16, bfloat16
 - hcom：必选输入，数据类型string,
@@ -63,7 +63,7 @@ $$
 
 输入：
 
-- x1：必选输入，数据类型float16, bfloat16 
+- x1：必选输入，数据类型float16, bfloat16
 - x2：必选输入，数据类型int8
 - residual：必选输入，数据类型float16, bfloat16
 - gamma：必选输入，数据类型float16, bfloat16
@@ -84,7 +84,7 @@ $$
 
 ## 输入限制
 
-- ``x2`` 仅支持最后两轴转置情况下的非连续tensor传入，``x1``、``residual``、``gamma`` 等输入仅支持连续tensor 
+- ``x2`` 仅支持最后两轴转置情况下的非连续tensor传入，``x1``、``residual``、``gamma`` 等输入仅支持连续tensor
 - 仅支持ND数据格式
 - ``x1`` 支持两维或者三维，其维度为 ``(b, s, k)`` 或者 ``(s, k)``
 - ``x2`` 仅支持两维，其维度为 ``(k, n)``，``x1`` 和 ``x2`` 的轴满足matmul算子入参要求，k轴相等
@@ -128,7 +128,8 @@ def run_mm_all_reduce_add_rms_norm(rank, world_size, master_ip, master_port, x1_
     dist.init_process_group(backend='hccl', rank=rank, world_size=world_size, init_method=init_method)
     from torch.distributed.distributed_c10d import _get_default_group
     default_pg = _get_default_group()
-    if torch.__version__ > '2.0.1':
+    from packaging.version import parse
+    if parse(torch.__version__) > parse('2.0.1'):
         hcom_info = default_pg._get_backend(torch.device('npu')).get_hccl_comm_name(rank)
     else:
         hcom_info = default_pg.get_hccl_comm_name(rank)

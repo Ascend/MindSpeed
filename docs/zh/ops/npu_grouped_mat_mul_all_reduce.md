@@ -60,7 +60,7 @@ $$
 
 ## 输入限制
 
-- List支持的最大长度为64； 
+- List支持的最大长度为64；
 - 属性reduce_op仅支持输入"sum"；
 - 属性comm_turn仅支持输入0；
 - 通信支持2、4、8卡。
@@ -73,7 +73,7 @@ $$
 
   2. x中元素类型为bfloat16，weight中元素类型为bfloat16，bias中元素类型为float32，输出y中元素类型为bfloat16；
 - 输入中须包含通信域hcomm字符串，它需要从torch.distributed包中的接口获取。
-- 当前只支持PyTorch2.1版本。
+- 当前支持 PyTorch 2.1 及以上版本。
 
 ## npu_grouped_mat_mul_all_reduce 类的调用方式
 
@@ -105,29 +105,29 @@ def get_hcomm_info(world_size, rank):
 def run(rank, n_device):
     torch_npu.npu.set_device(rank)
     dist, hcomm_info = get_hcomm_info(n_device, rank)
-  
+
     x1 = torch.randn(32, 256, dtype=torch.float16)
     x1_npu = x1.npu()
     w1 = torch.randn(256, 32, dtype=torch.float16)
     w1_npu = w1.npu()
-  
+
     x2 = torch.randn(64, 128, dtype=torch.float16)
     x2_npu = x2.npu()
     w2 = torch.randn(128, 64, dtype=torch.float16)
     w2_npu = w2.npu()
-  
+
     group_list = None
     split_item = 0
     hccl_group = hcomm_info
     reduce_op = "sum"
     comm_turn = 0
-  
+
     # 正向接口案例
     x1_npu.requires_grad = False
     x2_npu.requires_grad = False
     w1_npu.requires_grad = False
     w2_npu.requires_grad = False
-    y_npu = npu_grouped_mat_mul_all_reduce([x1_npu, x2_npu], [w1_npu, w2_npu], hccl_group, bias=[],
+    y_npu = npu_grouped_mat_mul_all_reduce([x1_npu, x2_npu], [w1_npu, w2_npu], hccl_group, bias=None,
                                            group_list=group_list, split_item=split_item, reduce_op=reduce_op,
                                            comm_turn=comm_turn)
     if rank == 0:

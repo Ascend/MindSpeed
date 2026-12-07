@@ -10,7 +10,7 @@ We provide the API that counts the floating-point operations (FLOPs) of all MatM
 
 ### Approach
 
-The proposed API covers the following MatMul-related operators: `MatMul`, `BatchMatMul`, `FlashAttention`, as well as fused operators for `MC2`, `CoC`, `GEMM`, and `matmul_add_fp32`.
+The proposed API covers the following MatMul-related operators: `MatMul`, `BatchMatMul`, `Flash Attention`, as well as fused operators for `MC2`, `CoC`, `GEMM`, and `matmul_add_fp32`.
 
 ## Usage
 

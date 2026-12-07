@@ -47,62 +47,37 @@ self.num_attn_layers_per_stage = 1  # Specifies the granularity of SwapStage par
 2. SmartSwap will occupy host memory. For example, on a single node with 8 cards, if each card swaps out `30 GB` to the host, the single node requires at least `8*30=240 GB` of host memory.
 3. For custom-compiled cpp operators, a method for manually adding collection hooks is provided. Users need to manually modify the custom operator's cpp code and compilation code, and modify the `LD_LIBRARY_PATH` environment variable in the model training script. Examples are as follows.
 
-- cpp code for custom operator
+- Add `#include "NPUSwapManager.h"` to [npu_grouped_mat_mul_all_reduce.cpp](../../../mindspeed/ops/csrc/cann/npu_grouped_mat_mul_all_reduce.cpp). In `npu_grouped_mat_mul_all_reduce`, replace the existing `ACLNN_CMD` call with the following code to record the inputs, optional bias, and output.
 
 ```cpp
-// Example: mindspeed/ops/csrc/cann/gmm.cpp
-#include "NPUSwapManager.h"  // NOTE: Add header file
-// ...
-std::vector<at::Tensor> npu_gmm(...)
-{
-    // NOTE: Add a pre-hook before the operator call to set the operator name and operator inputs; if the outputs are the same as the inputs, this can be set in the pre-hook.
-    c10_npu::swap::NPUSwapManager::GetInstance().BeginHook("gmm_forward");
-    c10_npu::swap::NPUSwapManager::GetInstance().TensorHook(x);
-    c10_npu::swap::NPUSwapManager::GetInstance().TensorHook(weight);
+auto &swap = c10_npu::swap::NPUSwapManager::GetInstance();
+swap.BeginHook("npu_grouped_mat_mul_all_reduce");
+swap.TensorHook(x_);
+swap.TensorHook(weight_);
+swap.TensorHook(new_bias_);
 
-    // ...
+ACLNN_CMD(aclnnGroupedMatMulAllReduce, x_, weight_, new_bias_,
+          group_list_real, split_item_value, hccl_group_value,
+          reduce_op_value, comm_turn_value, stream_mode_value, result);
 
-    ACLNN_CMD(aclnnGroupedMatmulV2, x_, weight_, bias_, scale_real, offset_real, antiquant_scale_real,
-              antiquant_offset_real, group_list_real, split_item_value, group_type_value, result);
-
-    // NOTE: Add a post-hook after the operator call to set the operator outputs and the end flag;
-    c10_npu::swap::NPUSwapManager::GetInstance().TensorHook(y);
-    c10_npu::swap::NPUSwapManager::GetInstance().PostHook();
-    c10_npu::swap::NPUSwapManager::GetInstance().EndHook();
-
-    // ...
-    return y;
-}
+swap.TensorHook(result);
+swap.PostHook();
+swap.EndHook();
 ```
 
-- Compilation code for custom operators
+- In `GroupedMatMulAllReduceOpBuilder` in [npu_grouped_mat_mul_all_reduce_builder.py](../../../mindspeed/op_builder/npu_grouped_mat_mul_all_reduce_builder.py), update `include_paths` and add `extra_ldflags` so the extension can find the SmartSwap header and shared library.
 
 ```python
-# Example: mindspeed/op_builder/gmm_builder.py
+def include_paths(self):
+    return super().include_paths() + [
+        'ops/csrc/cann/inc',
+        'ops/csrc/pluggable_allocator/smart_swap',
+    ]
 
-class GMMOpBuilderPublic(MindSpeedOpBuilder):
-    TORCH_MAJOR, TORCH_MINOR = map(int, torch.__version__.split('.')[:2])
-
-    def sources(self):
-        return ['ops/csrc/cann/gmm.cpp', 'ops/csrc/flop_counter/flop_counter.cpp']
-
-    def include_paths(self):
-        paths = super().include_paths()
-        paths += ['ops/csrc/cann/inc']
-        paths.append('ops/csrc/pluggable_allocator/smart_swap')  # NOTE: Add the header file path for smart_swap
-        return paths
-
-    # ...
-
-    # NOTE: Add compilation linking options
-    def extra_ldflags(self):
-        flags = super().extra_ldflags()
-        import os
-        root_extensions_dir = os.environ.get('TORCH_EXTENSIONS_DIR')
-        flags += [
-            '-L' + f'{root_extensions_dir}/smart_swap/', '-lsmart_swap',
-        ]
-        return flags
+def extra_ldflags(self):
+    import os
+    lib_dir = os.path.join(os.environ['TORCH_EXTENSIONS_DIR'], 'smart_swap')
+    return super().extra_ldflags() + [f'-L{lib_dir}', '-lsmart_swap']
 ```
 
 - Environment variable modifications for the model training script

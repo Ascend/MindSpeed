@@ -103,7 +103,7 @@ MindSpeed/
 | MindSpeed Core 分支    | 26.2.0_core_r0.18.0  |
 | MegatronAdaptor      | 26.2.0_core_r0.18.0  |
 | TransformerEngineNPU | 26.2.0_release_v2.17 |
-| Megatron-LM 版本       | core_v0.18.0               |
+| Megatron-LM 版本       | core_v0.18.2               |
 | CANN 版本              | 9.2.0                |
 | PyTorch              | 2.10.0               |
 | torch_npu 版本         | 26.2.0               |
@@ -164,7 +164,7 @@ git clone https://gitcode.com/Ascend/TransformerEngineNPU.git
 cd TransformerEngineNPU
 git checkout 26.2.0_release_v2.17
 cd ..
-pip install -e TransformerEngineNPU --no-build-isolaton
+pip install -e TransformerEngineNPU --no-build-isolation
 ```
 
 > **验证**：执行 `pip show transformer_engine`，确认显示的路径为 `TransformerEngineNPU` 目录。

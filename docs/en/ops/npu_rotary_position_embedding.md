@@ -63,17 +63,18 @@ Attributes:
 
 ## Input Constraints
 
-| Input | RotateHalf(mode: 0) | RotateInterleaved(mode: 1) |
-| :-: | :- | :- |
-| x | Layout support: BNSD, BSND, SBND; <br> D < 896, and D must be a multiple of 2; <br> B, N < 1000; <br> When the backward gradient of cos/sin needs to be computed, B*N <= 1024 | Layout support: BNSD, BSND, SBND; <br> B * N < 1000; <br> D < 896, and D must be a multiple of 2; |
-| cos | Data range: [-1, 1]; <br>Support for corresponding x layout: <br> x is BNSD: 11SD, B1SD, BNSD; <br> x is BSND: 1S1D, BS1D, BSND; <br> x is SBND: S11D, SB1D, SBND. | Data range: [-1, 1]; <br>Support for corresponding x layout: <br> x is BNSD: 11SD; <br> x is BSND: 1S1D; <br> x is SBND: S11D.|
-| sin | Same as cos | Same as cos |
+| Input | RotateHalf(mode: 0)                                                                                                                                                            | RotateInterleaved(mode: 1) |
+| :-: |:-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------| :- |
+| x | Layout support: BNSD, BSND, SBND; <br> D <= 896, and D must be a multiple of 2; <br> B, N < 1000; <br> When the backward gradient of cos/sin needs to be computed, B*N <= 1024 | Layout support: BNSD, BSND, SBND; <br> B * N < 1000; <br> D < 896, and D must be a multiple of 2; |
+| cos | Data range: [-1, 1]; <br>Support for corresponding x layout: <br> x is BNSD: 11SD, B1SD, BNSD; <br> x is BSND: 1S1D, BS1D, BSND; <br> x is SBND: S11D, SB1D, SBND.             | Data range: [-1, 1]; <br>Support for corresponding x layout: <br> x is BNSD: 11SD; <br> x is BSND: 1S1D; <br> x is SBND: S11D.|
+| sin | Same as cos                                                                                                                                                                    | Same as cos |
 
 **Note**:
 
 1. Inputs do not support being None;
 2. If the backward gradient of cos and sin needs to be computed, both must have `requires_grad = True` set; if only one is set, neither will be computed;
-3. In RotateHalf (mode=0) mode, when the input layout is BNSD and D is not 32-byte aligned, it is recommended not to use this fused operator (do not enable the `--use-fused-rotary-pos-emb` option in the model launch script), as performance degradation may occur.
+3. In RotateHalf (mode=0) mode, when the input layout is BNSD and D is not 32-byte aligned, it is recommended not to use this fused operator (do not enable the `--use-fused-rotary-pos-emb` option in the model launch script), as performance degradation may occur;
+4. `D < 896` and `B, N < 1000` in the table above are design constraints. The operator does not enforce them at present; if you exceed these ranges, verify correctness yourself, as performance and results are not guaranteed.
 
 ## Example
 

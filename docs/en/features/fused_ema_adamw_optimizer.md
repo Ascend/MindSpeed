@@ -24,7 +24,7 @@ Primarily used in multimodal training scenarios where the EMA model needs to be 
 ## Effects
 
 1. Since the fused_ema_adamw optimizer needs to maintain an additional `ema_params` state during training, memory overhead will increase.<br>
-2. When saving weights, the `ema_params` state will be stored in the `distrib_optim.pt` file.<br>
+2. When saving weights, the optimizer's `ema_params` state will be stored in the `distrib_optim.pt` file.<br>
 3. When saving weights, the EMA model weight data will be stored in the `ema_model` field within the `model_optim_rng.pt` file.<br>
 
 ## Notes

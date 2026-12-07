@@ -103,7 +103,7 @@ The table below lists recommended versions:
 | MindSpeed Core Branch    | 26.2.0_core_r0.18.0  |
 | MegatronAdaptor      | 26.2.0_core_r0.18.0  |
 | TransformerEngineNPU | 26.2.0_release_v2.17 |
-| Megatron-LM Version     | core_v0.18.0               |
+| Megatron-LM Version     | core_v0.18.2               |
 | CANN Version            | 9.2.0                |
 | PyTorch              | 2.10.0               |
 | torch_npu Version       | 26.2.0               |
@@ -164,7 +164,7 @@ git clone https://gitcode.com/Ascend/TransformerEngineNPU.git
 cd TransformerEngineNPU
 git checkout 26.2.0_release_v2.17
 cd ..
-pip install -e TransformerEngineNPU --no-build-isolaton
+pip install -e TransformerEngineNPU --no-build-isolation
 ```
 
 > **Verification**: Run `pip show transformer_engine` and confirm that the displayed path is the `TransformerEngineNPU` directory.

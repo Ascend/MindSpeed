@@ -56,14 +56,14 @@ $$
 
 按H轴进行ReduceScatter场景，即shard_type为0场景：
 
-- x: (E/ep, ep\*C, M/tp) 
+- x: (E/ep, ep\*C, M/tp)
 - weight：(E/ep, M/tp, H)
 - bias：(E/ep, 1, H/tp)  两维时为(E/ep, H/tp)
 - out：(E, C, H/tp)
 
 按C轴进行ReduceScatter场景，即shard_type为1场景：
 
-- x: (E/ep, ep\*tp\*C/tp, M/tp) 
+- x: (E/ep, ep\*tp\*C/tp, M/tp)
 - weight：(E/ep, M/tp, H)
 - bias：(E/ep, 1, H)    两维时为(E/ep, H)
 - out：(E, C/tp, H)
@@ -88,7 +88,7 @@ $$
 python3 -m torch.distributed.launch --nproc_per_node 8 --master_addr 127.0.0.1  --master_port 29500 demo_test.py
 ```
 
-注：master_addr和master_port参数需用户根据实际情况设置，8表示ep_size*tp_size，按实际修改 
+注：master_addr和master_port参数需用户根据实际情况设置，8表示ep_size*tp_size，按实际修改
 
 demo_test.py的示例代码如下：
 
@@ -155,7 +155,7 @@ def test_npu_bmm_reducescatter_alltoall(dtype, y_shard_type, transpose_weight):
     weight_shape = (E / ep_size, M / tp_size, H)
     if transpose_weight == True:
         weight_shape = (E / ep_size, H, M / tp_size)
-    
+
     x_shape = tuple(int(item) for item in x_shape)
     weight_shape = tuple(int(item) for item in weight_shape)
     bias_shape = tuple(int(item) for item in bias_shape)
@@ -170,7 +170,7 @@ def test_npu_bmm_reducescatter_alltoall(dtype, y_shard_type, transpose_weight):
         print(f'!!!!after transpose, weight_npu.size()={weight_npu.size()}')
         print(f'!!!!after transpose, weight_npu.is_contiguous()={weight_npu.is_contiguous()}')
     bias_npu = bias.npu().to(dtype)
-    
+
     y = npu_bmm_reducescatter_alltoall(x_npu,
                                        weight_npu,
                                        ep_group,
@@ -183,7 +183,7 @@ def test_npu_bmm_reducescatter_alltoall(dtype, y_shard_type, transpose_weight):
     if y_shard_type == 0:
         assert y.size() == (E, C, int(H / tp_size))
     else:
-        assert y.size() == (E, C, H)
+        assert y.size() == (E, C // tp_size, H)
     return y
 
 if __name__ == '__main__':

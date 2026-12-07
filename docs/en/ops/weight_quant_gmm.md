@@ -26,7 +26,7 @@ Constraints and limitations:
 
 - In the npu_weight_quant_gmm interface, group_list must be a non-negative, monotonically non-decreasing sequence, and its length cannot be 1;
 - In the npu_weight_quant_gmm_v2 interface, group_list must be a non-negative sequence, its length cannot be 1, and its data type only supports tensor;
-- The size of the last dimension of each group of tensors in x and weight must be less than 65536. The last dimension of $x_i$ refers to the K-axis of $x_i$ when the transpose_x attribute is False, or the M-axis of $x_i$ when transpose_x is True. The last dimension of $weight_i$ refers to the N-axis of $weight_i$ when the transpose_weight attribute is False, or the K-axis of $weight_i$ when transpose_weight is True;
+- The size of the last dimension of each group of tensors in x and weight must be less than 65536;
 - The size of each dimension of each group of tensors in x and weight, after 32-byte alignment, must be less than the maximum int32 value of 2147483647;
 - The data types of x, antiquant_scale, antiquant_offset, and y must be consistent.
 - When the output y data type is bfloat16, the bias type must be float32.
