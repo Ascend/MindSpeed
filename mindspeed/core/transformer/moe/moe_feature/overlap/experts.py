@@ -204,7 +204,7 @@ class AlltoAllOverLapGmmExpertsImpl(TEGroupedMLP):
             # Probs already applied, so reset to 1.
             permuted_probs = torch.ones_like(permuted_probs)
 
-        group_metadata = self.linear_fc1.make_grouped_linear_metadata(tokens_per_expert)
+        group_metadata = self.linear_fc1._make_grouped_linear_metadata(tokens_per_expert)
         fc1_output, fc1_bias = self.linear_fc1(permuted_local_hidden_states, group_metadata)
         if fc1_bias is not None:
             raise RuntimeError("AlltoAll-overlap TE grouped experts do not support FC1 bias.")

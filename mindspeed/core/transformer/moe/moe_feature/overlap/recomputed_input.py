@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+
 def restore_expert_input(linear, original, recomputed):
     """Restore a released activation without replacing a saved quantized operand.
 
@@ -31,7 +32,7 @@ def restore_expert_input(linear, original, recomputed):
         and not getattr(linear, 'debug', False)
     )
     if dense_packed:
-        linear.set_recomputed_input_for_delayed_wgrad(recomputed)
+        linear._set_recomputed_input_for_delayed_wgrad(recomputed)
     elif original.untyped_storage().data_ptr() != recomputed.untyped_storage().data_ptr():
         original.untyped_storage().resize_(recomputed.untyped_storage().size())
         original.untyped_storage().copy_(recomputed.untyped_storage())
