@@ -81,6 +81,24 @@ repos:
     hooks:
       - id: clang-format
         files: \.(c|h|cpp|hpp|cc|hh|cxx|hxx)$
+        # Keep the original layout of these headers until each is formatted.
+        exclude: |
+          (?x)^mindspeed/ops/csrc/(?:
+            atb/inc/atb_adapter\.h|
+            cann/inc/aclnn_common\.h|
+            cann/inc/mc2_utils\.h|
+            flop_counter/flop_counter\.h|
+            pluggable_allocator/adaptive_recomputing/NpuCachingCustomAllocator\.h|
+            pluggable_allocator/smart_swap/CachingAllocatorConfig\.h|
+            pluggable_allocator/smart_swap/DeviceCachingAllocator\.h|
+            pluggable_allocator/smart_swap/EventPool\.h|
+            pluggable_allocator/smart_swap/NPUSwapManager\.h|
+            pluggable_allocator/smart_swap/NPUVmmApi\.h|
+            pluggable_allocator/smart_swap/PluggableAllocator\.h|
+            pluggable_allocator/smart_swap/SwapException\.h|
+            pluggable_allocator/smart_swap/common\.h|
+            pluggable_allocator/smart_swap/swap_log\.h
+          )$
         args:
           - "--style=file"  # 读取 .clang-format 文件
           - "--verbose"

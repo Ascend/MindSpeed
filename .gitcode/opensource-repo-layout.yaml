@@ -456,6 +456,10 @@ directories:
     type: upstream
   - path: "./mindspeed/ops/csrc/cann/fusion_attention_v2.cpp"
     type: upstream
+  - path: "./mindspeed/ops/csrc/cann/inc/aclnn_common.h"
+    type: upstream
+  - path: "./mindspeed/ops/csrc/cann/inc/mc2_utils.h"
+    type: upstream
   - path: "./mindspeed/ops/csrc/cann/npu_bmm_reduce_scatter_all_to_all.cpp"
     type: upstream
   - path: "./mindspeed/ops/csrc/cann/npu_dropout_add_layer_norm.cpp"
@@ -466,9 +470,29 @@ directories:
     type: upstream
   - path: "./mindspeed/ops/csrc/flop_counter/flop_counter.cpp"
     type: upstream
+  - path: "./mindspeed/ops/csrc/flop_counter/flop_counter.h"
+    type: upstream
+  - path: "./mindspeed/ops/csrc/pluggable_allocator/smart_swap/CachingAllocatorConfig.h"
+    type: upstream
   - path: "./mindspeed/ops/csrc/pluggable_allocator/smart_swap/DeviceCachingAllocator.cpp"
     type: upstream
+  - path: "./mindspeed/ops/csrc/pluggable_allocator/smart_swap/DeviceCachingAllocator.h"
+    type: upstream
+  - path: "./mindspeed/ops/csrc/pluggable_allocator/smart_swap/EventPool.h"
+    type: upstream
+  - path: "./mindspeed/ops/csrc/pluggable_allocator/smart_swap/NPUSwapManager.h"
+    type: upstream
+  - path: "./mindspeed/ops/csrc/pluggable_allocator/smart_swap/NPUVmmApi.h"
+    type: upstream
+  - path: "./mindspeed/ops/csrc/pluggable_allocator/smart_swap/PluggableAllocator.h"
+    type: upstream
+  - path: "./mindspeed/ops/csrc/pluggable_allocator/smart_swap/SwapException.h"
+    type: upstream
   - path: "./mindspeed/ops/csrc/pluggable_allocator/smart_swap/common.cpp"
+    type: upstream
+  - path: "./mindspeed/ops/csrc/pluggable_allocator/smart_swap/common.h"
+    type: upstream
+  - path: "./mindspeed/ops/csrc/pluggable_allocator/smart_swap/swap_log.h"
     type: upstream
   - path: "./mindspeed/ops/triton/chunk_delta_h.py"
     type: upstream
