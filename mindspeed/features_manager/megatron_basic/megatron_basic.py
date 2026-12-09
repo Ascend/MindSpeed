@@ -96,6 +96,22 @@ class MegatronBasicFeature(MindSpeedFeature):
         )
         pm.register_patch('megatron.core.optimizer.get_megatron_optimizer', get_megatron_optimizer_wrapper)
 
+        # Align the distributed optimizer checkpoint lookup with the optimizer's
+        # actual shard order on Megatron core 0.12.1.
+        from mindspeed.core.optimizer.distrib_optimizer import (
+            distributed_optimizer_checkpoint_init_wrapper,
+            restore_optimizer_parameter_state_wrapper,
+        )
+
+        pm.register_patch(
+            'megatron.core.optimizer.distrib_optimizer.DistributedOptimizer.__init__',
+            distributed_optimizer_checkpoint_init_wrapper,
+        )
+        pm.register_patch(
+            'megatron.core.optimizer.distrib_optimizer.DistributedOptimizer._set_main_param_and_optimizer_states',
+            restore_optimizer_parameter_state_wrapper,
+        )
+
         # Currently, it is not supported to Cast shard fp32 main params to fp8 model params
         from mindspeed.core.fp8_utils import quantize_param_shard
 
