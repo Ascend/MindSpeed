@@ -47,6 +47,31 @@ LOSS_BACKWARD_SCALE = torch.tensor(1.0)
 Shape = Union[List[int], torch.Size]
 
 
+def get_interleaved_coordinates(iteration, pipeline_size, chunks, *, forward=True):
+    """The existing regular-layout outer's chunk and logical microbatch IDs."""
+    chunk = (iteration % (pipeline_size * chunks)) // pipeline_size
+    if not forward:
+        chunk = chunks - chunk - 1
+    microbatch = (iteration // (pipeline_size * chunks)) * pipeline_size + iteration % pipeline_size
+    return chunk, microbatch
+
+
+def get_interleaved_warmup_base(pp_rank, num_microbatches, pipeline_size, chunks):
+    """Regular FB training warmup before the caller's extra overlap F."""
+    total = num_microbatches * chunks
+    if num_microbatches == pipeline_size:
+        return total
+    return min(total, (pipeline_size - pp_rank - 1) * 2 + (chunks - 1) * pipeline_size)
+
+
+def get_layout_warmup(pp_rank, num_microbatches, pipeline_size, chunks, group_size, *, forward_only=False):
+    """The custom-layout FB warmup, including its extra overlap forward."""
+    total = num_microbatches * chunks
+    if forward_only or num_microbatches == pipeline_size:
+        return total
+    return min(total, (pipeline_size - pp_rank - 1) * 2 + (chunks - 1) * group_size + 1)
+
+
 def has_pipeline_model_parallel_layout(config):
     """Return whether custom pipeline layout is active for this model config."""
     if getattr(config, 'pipeline_model_parallel_layout', None) is not None:
@@ -430,20 +455,15 @@ def forward_backward_pipelining_with_interleaving(
     all_warmup_microbatches = False
 
     if use_pipeline_model_parallel_layout:
-        if forward_only:
-            num_warmup_microbatches = total_num_microbatches
-        else:
-            if num_microbatches == pipeline_parallel_size:
-                num_warmup_microbatches = total_num_microbatches
-            else:
-                num_warmup_microbatches = (pipeline_parallel_size - pipeline_parallel_rank - 1) * 2
-                num_warmup_microbatches += (num_model_chunks - 1) * microbatch_group_size_per_vp_stage
-                # Add one more warmup microbatch for fb overlap, same as Megatron dev
-                # overlap_moe_expert_parallel_comm schedule.
-                num_warmup_microbatches += 1
-        if num_warmup_microbatches >= total_num_microbatches:
-            num_warmup_microbatches = total_num_microbatches
-            all_warmup_microbatches = True
+        num_warmup_microbatches = get_layout_warmup(
+            pipeline_parallel_rank,
+            num_microbatches,
+            pipeline_parallel_size,
+            num_model_chunks,
+            microbatch_group_size_per_vp_stage,
+            forward_only=forward_only,
+        )
+        all_warmup_microbatches = num_warmup_microbatches == total_num_microbatches
     else:
         if forward_only:
             num_warmup_microbatches = total_num_microbatches
@@ -458,9 +478,9 @@ def forward_backward_pipelining_with_interleaving(
                 num_warmup_microbatches = total_num_microbatches
                 all_warmup_microbatches = True
             else:
-                num_warmup_microbatches = (pipeline_parallel_size - pipeline_parallel_rank - 1) * 2
-                num_warmup_microbatches += (num_model_chunks - 1) * pipeline_parallel_size
-                num_warmup_microbatches = min(num_warmup_microbatches, total_num_microbatches)
+                num_warmup_microbatches = get_interleaved_warmup_base(
+                    pipeline_parallel_rank, num_microbatches, pipeline_parallel_size, num_model_chunks
+                )
         # add one more warmup microbatches for 1f1b overlaping
         num_warmup_microbatches += 1
     num_microbatches_remaining = total_num_microbatches - num_warmup_microbatches
@@ -495,22 +515,14 @@ def forward_backward_pipelining_with_interleaving(
             if not forward:
                 model_chunk_id = num_model_chunks - model_chunk_id - 1
             return model_chunk_id
-        microbatch_id_in_group = microbatch_id % (pipeline_parallel_size * num_model_chunks)
-        model_chunk_id = microbatch_id_in_group // pipeline_parallel_size
-        if not forward:
-            model_chunk_id = num_model_chunks - model_chunk_id - 1
-        return model_chunk_id
+        return get_interleaved_coordinates(microbatch_id, pipeline_parallel_size, num_model_chunks, forward=forward)[0]
 
     def get_microbatch_id_in_model_chunk(iteration_id, forward):
         """Helper method to get the microbatch_id within model chunk given the iteration number."""
         assert forward
         if use_pipeline_model_parallel_layout:
             return microbatch_id_table[iteration_id]
-        iteration_group_id = iteration_id // (pipeline_parallel_size * num_model_chunks)
-        microbatch_id_in_model_chunk = (iteration_group_id * pipeline_parallel_size) + (
-            iteration_id % pipeline_parallel_size
-        )
-        return microbatch_id_in_model_chunk
+        return get_interleaved_coordinates(iteration_id, pipeline_parallel_size, num_model_chunks, forward=forward)[1]
 
     def num_released_microbatches(microbatch_id, model_chunk_id):
         if not use_pipeline_model_parallel_layout:
@@ -640,7 +652,7 @@ def forward_backward_pipelining_with_interleaving(
                 if getattr(config, 'enable_mhc', False):
                     logits_inputs.append(model_graph[-1].mlp_mhc_post_graph[1])
                 else:
-                    logits_inputs.append(model_graph[-1].unperm2_graph[1])
+                    logits_inputs.append(model_graph[-1].get_output_boundary())
             model_graphs[model_chunk_id].append(model_graph)
         else:
             output_tensor_ = output_tensor

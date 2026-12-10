@@ -156,10 +156,7 @@ def transformer_layer_backward(
                     layer_graph.mlp_mhc_post_graph[1],
                 )
             else:
-                restored_layer_graph.unperm2_graph = (
-                    restored_layer_graph.unperm2_graph[0],
-                    layer_graph.unperm2_graph[1],
-                )
+                restored_layer_graph.set_output_boundary(layer_graph.get_output_boundary())
             layer_graph = restored_layer_graph
     if isinstance(layer_graph, NoopLayerGraph):
         return transformer_layer_backward_noop(layer_output_grad, layer_graph)

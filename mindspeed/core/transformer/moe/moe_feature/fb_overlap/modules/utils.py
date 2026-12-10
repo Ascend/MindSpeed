@@ -84,6 +84,12 @@ class NoopLayerGraph:
         self.is_moe_layer = False
         self.layer = layer
 
+    def set_output_boundary(self, detached_output):
+        self.unperm2_graph = (self.unperm2_graph[0], detached_output)
+
+    def get_output_boundary(self):
+        return self.unperm2_graph[1]
+
     def record_layer_inputs(self, *args):
         self.layer_inputs = args
 
@@ -144,6 +150,12 @@ class LayerGraph:
         # For selective recompute
         self.act_ckpt_manager = None
         self.remote_hot_act_ckpt_manager = None
+
+    def set_output_boundary(self, detached_output):
+        self.unperm2_graph = (self.unperm2_graph[0], detached_output)
+
+    def get_output_boundary(self):
+        return self.unperm2_graph[1]
 
     def record_layer_inputs(self, *args):
         self.layer_inputs = args

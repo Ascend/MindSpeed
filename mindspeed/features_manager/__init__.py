@@ -56,6 +56,7 @@ from mindspeed.features_manager.moe.gmm import MoEGmmFeature
 from mindspeed.features_manager.moe.moonep import MoonepFeature
 from mindspeed.features_manager.moe.shared_expert import MoESharedExpertsFeature
 from mindspeed.features_manager.moe.fb_overlap import MoEFwdBwdOverlapFeature
+from mindspeed.features_manager.moe.moonep_fb_overlap import MoonEPFwdBwdOverlapFeature
 from mindspeed.features_manager.moe.balanced_moe import BalancedMoEFeature
 from mindspeed.features_manager.moe.moe_allgather_overlap import MoEAllGatherOverLapFeature
 from mindspeed.features_manager.moe.moe_alltoall_overlap import MoEAlltoAllOverLapFeature
@@ -249,6 +250,7 @@ def add_moe_features(features_list: List[MindSpeedFeature]):
             MoEAlltoAllOverLapFeature(),
             MoEZeroMemoryFeature(),
             MoEFwdBwdOverlapFeature(),
+            MoonEPFwdBwdOverlapFeature(),
             BalancedMoEFeature(),
             ExpertsPlacementFeature(),
             MoEAlltoAllMC2Feature(),

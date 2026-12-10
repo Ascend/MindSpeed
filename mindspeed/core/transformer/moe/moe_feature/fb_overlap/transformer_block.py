@@ -263,7 +263,7 @@ def transformer_block_forward(
         if getattr(args, 'enable_mhc', False):
             layer_graphs[-1].mlp_mhc_post_graph = (layer_graphs[-1].mlp_mhc_post_graph[0], detached_hidden_states)
         else:
-            layer_graphs[-1].unperm2_graph = (layer_graphs[-1].unperm2_graph[0], detached_hidden_states)
+            layer_graphs[-1].set_output_boundary(detached_hidden_states)
         hidden_states = self.final_layernorm(detached_hidden_states)
 
     if torch.is_grad_enabled() or get_args().schedules_method == 'dualpipev':
@@ -293,8 +293,10 @@ def transformer_block_forward_backward_overlaping(
     pp_comm_params: P2PCommParams = None,
     bwd_pp_comm_params: P2PCommParams = None,
     input_ids: Tensor = None,
+    layer_backward=None,
 ):
     args = get_args()
+    layer_backward = transformer_layer_backward if layer_backward is None else layer_backward
     if bwd_block_graphs is None:
         return transformer_block_forward(
             self,
@@ -427,7 +429,7 @@ def transformer_block_forward_backward_overlaping(
 
         while bwd_block_graphs:
             bwd_layer_graph = bwd_block_graphs.pop(-1)
-            bwd_layer_output_grad = transformer_layer_backward(bwd_layer_output_grad, bwd_layer_graph)
+            bwd_layer_output_grad = layer_backward(bwd_layer_output_grad, bwd_layer_graph)
 
     # Final layer norm.
     if fwd_block.post_process and fwd_block.post_layer_norm and fwd_block.final_layernorm is not None:
@@ -438,7 +440,7 @@ def transformer_block_forward_backward_overlaping(
                 detached_hidden_states,
             )
         else:
-            fwd_layer_graphs[-1].unperm2_graph = (fwd_layer_graphs[-1].unperm2_graph[0], detached_hidden_states)
+            fwd_layer_graphs[-1].set_output_boundary(detached_hidden_states)
 
         fwd_hidden_states = fwd_block.final_layernorm(detached_hidden_states)
 
@@ -466,11 +468,17 @@ def transformer_block_forward_backward_overlaping(
     return fwd_hidden_states
 
 
-def transformer_block_backward(block_output_grad, layer_graphs: List[LayerGraph]):
+def transformer_block_backward(
+    block_output_grad,
+    layer_graphs: List[LayerGraph],
+    *,
+    layer_backward=None,
+):
+    layer_backward = transformer_layer_backward if layer_backward is None else layer_backward
     # should call backward first for final_layernorm and postprocess grad
     layer_output_grad = block_output_grad
     while len(layer_graphs) > 0:
         layer_graph = layer_graphs.pop(-1)
-        layer_output_grad = transformer_layer_backward(layer_output_grad, layer_graph)
+        layer_output_grad = layer_backward(layer_output_grad, layer_graph)
 
     return layer_output_grad

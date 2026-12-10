@@ -27,6 +27,7 @@
 // limitations under the License.
 
 #include <torch/extension.h>
+#include <algorithm>
 #include <c10/core/StreamGuard.h>
 #include <cstdint>
 #include <cstdlib>
@@ -39,7 +40,9 @@
 #include <set>
 #include <sstream>
 #include <sys/stat.h>
+#include <thread>
 #include <utility>
+#include <torch_npu/csrc/core/npu/NPUCachingAllocator.h>
 #include <torch_npu/csrc/core/npu/NPUFormat.h>
 
 #include "inc/aclnn_common.h"
@@ -161,6 +164,8 @@ struct Call {
     // Captured by value until the TorchNPU task has submitted.
     std::function<void(Call &, uint64_t &)> prepare;
     at::Tensor workspace;
+    bool defer_backing = false;
+    std::vector<c10::Storage> operands;
     std::shared_ptr<Call> next_failed;
     bool retained_on_failure = false;
     std::vector<aclTensor *> descriptors;
@@ -170,12 +175,16 @@ struct Call {
     aclTensor *tensor(const at::Tensor &value) {
         TORCH_CHECK(!value.unsafeGetTensorImpl()->is_wrapped_number(), "wrapped scalars are forbidden");
         TORCH_CHECK(at_npu::native::get_npu_format(value) == ACL_FORMAT_ND, "MoonEP tensors must be ND");
-        const int64_t storage_size = value.storage().nbytes() / value.element_size();
+        auto storage = value.storage();
+        const int64_t storage_size = storage.nbytes() / value.element_size();
         auto descriptor = owner->create_tensor(value.sizes().data(), value.dim(),
             kATenScalarTypeToAclDataTypeTable[static_cast<int64_t>(value.scalar_type())], value.strides().data(),
-            value.storage_offset(), ACL_FORMAT_ND, &storage_size, 1, const_cast<void *>(value.storage().data()));
+            value.storage_offset(), ACL_FORMAT_ND, &storage_size, 1, const_cast<void *>(storage.data()));
         TORCH_CHECK(descriptor, "aclCreateTensor failed");
         descriptors.push_back(descriptor);
+        if (defer_backing) {
+            operands.push_back(std::move(storage));
+        }
         return descriptor;
     }
 
@@ -226,6 +235,62 @@ void check_failure() {
         std::rethrow_exception(submission_error);
     }
     TORCH_CHECK(!failed, "MoonEP standard compute owner is failed; process restart required");
+}
+
+struct FbBacking {
+    aclrtStream stream = nullptr;
+    std::thread::id thread;
+    std::vector<c10::Storage> foreign;
+
+    void track(const c10::Storage &storage, c10_npu::NPUStream current) {
+        const auto &data = storage.data_ptr();
+        if (!data.get()) {
+            return;
+        }
+        auto *allocator = c10_npu::NPUCachingAllocator::get();
+        if (data.get_deleter() == allocator->raw_deleter()) {
+            allocator->recordStream(data, current);
+        } else if (std::none_of(foreign.begin(), foreign.end(),
+                       [&](const c10::Storage &other) { return other.is_alias_of(storage); })) {
+            foreign.push_back(storage);
+        }
+    }
+};
+
+FbBacking &fb_backing() {
+    // A failed segment leaves foreign storage here until the worker exits.
+    static auto *value = new FbBacking();
+    return *value;
+}
+
+void begin_fb_backing() {
+    auto stream = c10_npu::getCurrentNPUStream().stream(false);
+    std::lock_guard<std::mutex> lock(owner_mutex());
+    check_failure();
+    auto &backing = fb_backing();
+    TORCH_CHECK(stream && !backing.stream && backing.foreign.empty(), "MoonEP FB backing scope is not idle");
+    backing.stream = stream;
+    backing.thread = std::this_thread::get_id();
+}
+
+pybind11::object take_fb_backing() {
+    auto stream = c10_npu::getCurrentNPUStream().stream(false);
+    std::lock_guard<std::mutex> lock(owner_mutex());
+    check_failure();
+    auto &backing = fb_backing();
+    TORCH_CHECK(stream == backing.stream && backing.thread == std::this_thread::get_id(),
+        "MoonEP FB backing scope changed thread or stream");
+    pybind11::object result = pybind11::none();
+    if (!backing.foreign.empty()) {
+        using StorageList = std::vector<c10::Storage>;
+        auto storage = std::make_unique<StorageList>();
+        auto pin = pybind11::capsule(storage.get(), [](void *ptr) { delete static_cast<StorageList *>(ptr); });
+        storage.release()->swap(backing.foreign);
+        result = std::move(pin);
+    }
+    backing.stream = nullptr;
+    backing.thread = {};
+    return result;
 }
 
 void retain_failed_call(const std::shared_ptr<Call> &call) {
@@ -300,6 +365,12 @@ template <class Query> void execute(const at::Tensor &input, const char *operati
     {
         std::lock_guard<std::mutex> lock(owner_mutex());
         check_failure();
+        const auto &backing = fb_backing();
+        if (backing.stream) {
+            TORCH_CHECK(backing.stream == stream && backing.thread == std::this_thread::get_id(),
+                "MoonEP FB backing scope changed thread or stream");
+            call->defer_backing = true;
+        }
     }
     auto &lib = *call->owner;
     bool host_tls = false;
@@ -315,6 +386,19 @@ template <class Query> void execute(const at::Tensor &input, const char *operati
         TORCH_CHECK(bytes <= static_cast<uint64_t>(INT64_MAX), "workspace size overflow");
         if (bytes) {
             call->workspace = at::empty({static_cast<int64_t>(bytes)}, input.options().dtype(at::kByte));
+        }
+        if (call->defer_backing) {
+            std::lock_guard<std::mutex> lock(owner_mutex());
+            auto &backing = fb_backing();
+            for (const auto &storage : call->operands) {
+                backing.track(storage, current);
+            }
+            if (call->workspace.defined()) {
+                backing.track(call->workspace.storage(), current);
+            }
+            // The handler captures the Call through submission. After that
+            // the allocator follows Q1 and the scope owns foreign storage.
+            call->operands.clear();
         }
         auto handler = [call, current, stream, run, operation, bytes]() -> int {
             try {
@@ -347,7 +431,7 @@ template <class Query> void execute(const at::Tensor &input, const char *operati
         lib.uninit_memory(nullptr, false);
         std::lock_guard<std::mutex> lock(owner_mutex());
         check_failure(); // Also covers inline execution and a fast worker failure.
-        if (call->workspace.defined()) {
+        if (!call->defer_backing && call->workspace.defined()) {
             pending_workspaces().emplace_back(stream, call->workspace);
         }
     } catch (...) {
@@ -482,4 +566,6 @@ PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
     m.def("moonep_standard_stream_handle", &moonep_standard::stream_handle);
     m.def("moonep_standard_abort_submissions", &moonep_standard::abort_submissions);
     m.def("moonep_standard_take_workspace_tensors", &moonep_standard::take_workspaces);
+    m.def("moonep_standard_begin_fb_backing", &moonep_standard::begin_fb_backing);
+    m.def("moonep_standard_take_fb_backing", &moonep_standard::take_fb_backing);
 }

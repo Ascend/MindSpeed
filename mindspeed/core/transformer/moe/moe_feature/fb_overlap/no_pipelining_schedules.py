@@ -106,7 +106,9 @@ def forward_backward_no_pipelining(
                         model_graph[-1].mlp_mhc_post_graph[1].grad
                     )  # get final_layernorm input_tensor.grad
                 else:
-                    output_tensor_grad = model_graph[-1].unperm2_graph[1].grad  # get final_layernorm input_tensor.grad
+                    output_tensor_grad = (
+                        model_graph[-1].get_output_boundary().grad
+                    )  # get final_layernorm input_tensor.grad
 
                 # prepare FBOverlap kwargs for next forward_step
                 fb_overlap_kwargs = {
@@ -144,7 +146,7 @@ def forward_backward_no_pipelining(
         if getattr(args, 'enable_mhc', False):
             output_tensor_grad = model_graph[-1].mlp_mhc_post_graph[1].grad  # get final_layernorm input_tensor.grad
         else:
-            output_tensor_grad = model_graph[-1].unperm2_graph[1].grad  # get final_layernorm input_tensor.grad
+            output_tensor_grad = model_graph[-1].get_output_boundary().grad  # get final_layernorm input_tensor.grad
 
         backward_step(input_tensor, output_tensor, output_tensor_grad, config, model_graph)
 

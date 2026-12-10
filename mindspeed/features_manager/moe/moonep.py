@@ -24,6 +24,40 @@ from mindspeed.core.transformer.moe.moonep.moonep_contract import (
 from mindspeed.features_manager.feature import MindSpeedFeature
 
 
+def _register_moonep_core_patches(patch_manager, dispatcher):
+    """Register the existing Core hooks with the selected unbound dispatcher."""
+    from mindspeed.core.transformer.moe.moonep.moonep import (
+        moonep_moe_layer_init_wrapper,
+        moonep_moe_layer_postprocess_wrapper,
+        moonep_moe_layer_route_wrapper,
+    )
+    from mindspeed.core.transformer.moe.moonep.moonep_executor import (
+        moonep_grouped_mlp_forward_wrapper,
+    )
+
+    for target in (
+        "megatron.core.transformer.moe.token_dispatcher.MoEFlexTokenDispatcher",
+        "megatron.core.transformer.moe.moe_layer.MoEFlexTokenDispatcher",
+    ):
+        patch_manager.register_patch(target, dispatcher, force_patch=True)
+    patch_manager.register_patch(
+        "megatron.core.transformer.moe.moe_layer.MoELayer.__init__",
+        moonep_moe_layer_init_wrapper,
+    )
+    patch_manager.register_patch(
+        "megatron.core.transformer.moe.moe_layer.MoELayer.route",
+        moonep_moe_layer_route_wrapper,
+    )
+    patch_manager.register_patch(
+        "megatron.core.transformer.moe.moe_layer.MoELayer.postprocess",
+        moonep_moe_layer_postprocess_wrapper,
+    )
+    patch_manager.register_patch(
+        "megatron.core.transformer.moe.experts.TEGroupedMLP.forward",
+        moonep_grouped_mlp_forward_wrapper,
+    )
+
+
 class MoonepFeature(MindSpeedFeature):
     def __init__(self):
         super().__init__("moonep", 2)
@@ -48,10 +82,15 @@ class MoonepFeature(MindSpeedFeature):
         )
 
     def validate_args(self, args):
-        validate_moonep_args(args)
+        if moonep_enabled(args) and getattr(args, 'moe_fb_overlap', False):
+            from mindspeed.features_manager.moe.moonep_fb_overlap import MoonEPFwdBwdOverlapFeature
+
+            MoonEPFwdBwdOverlapFeature().validate_args(args)
+        else:
+            validate_moonep_args(args)
 
     def register_patches(self, patch_manager, args):
-        if not moonep_enabled(args):
+        if not moonep_enabled(args) or getattr(args, 'moe_fb_overlap', False):
             return
         # Missing optional Bridge is valid for Core-only training. A present
         # package still follows normal patch resolution: do not hide its errors.
@@ -59,38 +98,11 @@ class MoonepFeature(MindSpeedFeature):
         from mindspeed.core.transformer.moe.moonep.moonep import (
             build_moonep_flex_token_dispatcher,
             destroy_model_parallel_wrapper,
-            moonep_moe_layer_init_wrapper,
-            moonep_moe_layer_postprocess_wrapper,
-            moonep_moe_layer_route_wrapper,
             save_checkpoint_wrapper,
             setup_wrapper,
         )
-        from mindspeed.core.transformer.moe.moonep.moonep_executor import (
-            moonep_grouped_mlp_forward_wrapper,
-        )
 
-        dispatcher = build_moonep_flex_token_dispatcher()
-        for target in (
-            "megatron.core.transformer.moe.token_dispatcher.MoEFlexTokenDispatcher",
-            "megatron.core.transformer.moe.moe_layer.MoEFlexTokenDispatcher",
-        ):
-            patch_manager.register_patch(target, dispatcher, force_patch=True)
-        patch_manager.register_patch(
-            "megatron.core.transformer.moe.moe_layer.MoELayer.__init__",
-            moonep_moe_layer_init_wrapper,
-        )
-        patch_manager.register_patch(
-            "megatron.core.transformer.moe.moe_layer.MoELayer.route",
-            moonep_moe_layer_route_wrapper,
-        )
-        patch_manager.register_patch(
-            "megatron.core.transformer.moe.moe_layer.MoELayer.postprocess",
-            moonep_moe_layer_postprocess_wrapper,
-        )
-        patch_manager.register_patch(
-            "megatron.core.transformer.moe.experts.TEGroupedMLP.forward",
-            moonep_grouped_mlp_forward_wrapper,
-        )
+        _register_moonep_core_patches(patch_manager, build_moonep_flex_token_dispatcher())
         setup_targets = (
             "megatron.training.training.setup_model_and_optimizer",
             "mindspeed.training.setup_model_and_optimizer",

@@ -15,6 +15,29 @@
 import re
 from argparse import ArgumentParser
 from mindspeed.features_manager.feature import MindSpeedFeature
+from mindspeed.core.transformer.moe.moonep.moonep_contract import moonep_enabled
+
+
+def _register_fb_shared_patches(patch_manager):
+    """Reuse the original linear-backward and DDP hooks in either FB mode."""
+    from mindspeed.core.transformer.moe.moe_feature.fb_overlap import linear_backward_wgrad_detach
+    from mindspeed.core.transformer.moe.moe_feature.fb_overlap.adaptor import (
+        _make_backward_post_hook,
+        fb_overlap_ddp_init_wrapper,
+    )
+
+    patch_manager.register_patch(
+        'megatron.core.tensor_parallel.layers.LinearWithGradAccumulationAndAsyncCommunication.backward',
+        linear_backward_wgrad_detach,
+    )
+    patch_manager.register_patch(
+        'megatron.core.distributed.distributed_data_parallel.DistributedDataParallel._make_backward_post_hook',
+        _make_backward_post_hook,
+    )
+    patch_manager.register_patch(
+        'megatron.core.distributed.distributed_data_parallel.DistributedDataParallel.__init__',
+        fb_overlap_ddp_init_wrapper,
+    )
 
 
 class MoEFwdBwdOverlapFeature(MindSpeedFeature):
@@ -165,16 +188,15 @@ class MoEFwdBwdOverlapFeature(MindSpeedFeature):
                 raise AssertionError('In VPP schedule with fb_overlap, the noop-layers must in last VPP stage.')
 
     def register_patches(self, patch_manager, args):
+        if moonep_enabled(args) and getattr(args, 'moe_fb_overlap', False):
+            return  # The joint feature owns its complete patch set.
         if getattr(args, self.feature_name, None):
             from mindspeed.core.transformer.moe.moe_feature.fb_overlap import (
-                linear_backward_wgrad_detach,
                 transformer_block_fb_overlap_init_wrapper,
                 mtp_block_fb_overlap_forward_wrapper,
                 dualpipev_fb_overlap_mtp_layer_forward,
             )
             from mindspeed.core.transformer.moe.moe_feature.fb_overlap.adaptor import (
-                _make_backward_post_hook,
-                fb_overlap_ddp_init_wrapper,
                 get_moe_module_spec_wrapper,
                 get_forward_backward_func_vpp_overlap_wrapper,
             )
@@ -187,18 +209,7 @@ class MoEFwdBwdOverlapFeature(MindSpeedFeature):
                 'megatron.core.transformer.transformer_block.TransformerBlock.__init__',
                 transformer_block_fb_overlap_init_wrapper,
             )
-            patch_manager.register_patch(
-                'megatron.core.tensor_parallel.layers.LinearWithGradAccumulationAndAsyncCommunication.backward',
-                linear_backward_wgrad_detach,
-            )
-            patch_manager.register_patch(
-                'megatron.core.distributed.distributed_data_parallel.DistributedDataParallel._make_backward_post_hook',
-                _make_backward_post_hook,
-            )
-            patch_manager.register_patch(
-                'megatron.core.distributed.distributed_data_parallel.DistributedDataParallel.__init__',
-                fb_overlap_ddp_init_wrapper,
-            )
+            _register_fb_shared_patches(patch_manager)
 
             if self._has_virtual_pipeline(args) or int(getattr(args, 'pipeline_model_parallel_size', 1)) == 1:
                 patch_manager.register_patch(

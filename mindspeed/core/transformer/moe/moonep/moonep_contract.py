@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Configuration checks for the synchronous MoonEP integration."""
+"""Shared MoonEP configuration checks with explicit synchronous/FB admission."""
 
 from __future__ import annotations
 
@@ -63,7 +63,8 @@ def sequence_parallel_size(args) -> int:
     return tp if sp else 1
 
 
-def validate_moonep_args(args) -> None:
+def validate_moonep_args(args, *, for_fb_overlap=False) -> None:
+    """Keep shared restrictions; let FB own its overlap and recompute policy."""
     if not moonep_enabled(args):
         return
     moonep_transport_options(args)
@@ -125,6 +126,8 @@ def validate_moonep_args(args) -> None:
         "fp8",
         "fp4",
     ):
+        if for_fb_overlap and name in ("moe_fb_overlap", "moe_enable_fb_overlap"):
+            continue
         if _enabled(args, name):
             errors.append(f"{name} is unsupported by synchronous MoonEP v1")
     for name in (
@@ -143,7 +146,8 @@ def validate_moonep_args(args) -> None:
     if _enabled(args, "moe_enable_moonep"):
         errors.append("legacy moe_enable_moonep is removed; use flex + moonep")
     recompute = getattr(args, "recompute_granularity", None)
-    if recompute:
+    # FB retains its fixed policy in moonep_fb_overlap.config_validation.
+    if recompute and not for_fb_overlap:
         if recompute != "full":
             errors.append("MoonEP recompute supports only full granularity")
         else:
