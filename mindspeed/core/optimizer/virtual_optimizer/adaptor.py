@@ -28,6 +28,12 @@ from mindspeed.core.optimizer.virtual_optimizer.virtual_adam import (
 )
 
 
+# Process-local (args, PP configuration, allocator) shared by raw optimizers.
+# Sharing keeps one swap budget for chained optimizers; keeping it outside args
+# leaves checkpointed training arguments free of runtime allocator objects.
+_ALLOCATOR_CONTEXT = None
+
+
 def virtual_optimizer_step(self, closure=None):
     if not hasattr(self, "virtual_allocator"):
         self.virtual_allocator = get_global_virtual_allocator()
@@ -52,6 +58,10 @@ def _bind_raw_optimizer(optimizer):
         group.setdefault("maximize", False)
 
     optimizer.step = types.MethodType(virtual_optimizer_step, optimizer)
+    if hasattr(optimizer, "state_dict"):
+        optimizer.state_dict = get_optimizer_state_saver_wrapper(optimizer.state_dict)
+    if hasattr(optimizer, "load_state_dict"):
+        optimizer.load_state_dict = get_optimizer_state_loader_wrapper(optimizer)
     optimizer._mindspeed_virtual_optimizer_bound = True
 
     # Float16Optimizer and DistributedOptimizer initialize Adam states while
@@ -96,17 +106,58 @@ def get_optimizer_builder_wrapper(fn):
 
 
 def get_global_virtual_allocator():
-    """
-    Get global virtual allocator.
-    """
+    """Reuse the allocator until the args identity, PP layout or budget changes."""
+    global _ALLOCATOR_CONTEXT
     args = get_args()
-    if not hasattr(args, "virtual_allocator"):
-        args.virtual_allocator = VirtualAllocator(
-            get_pipeline_model_parallel_rank(),
-            get_pipeline_model_parallel_world_size(),
-            get_args().virtual_optimizer,
+    pp_rank = get_pipeline_model_parallel_rank()
+    pp_stages = get_pipeline_model_parallel_world_size()
+    sizes = tuple(args.virtual_optimizer or ())
+    config = (pp_rank, pp_stages, sizes)
+    if _ALLOCATOR_CONTEXT is None or _ALLOCATOR_CONTEXT[0] is not args or _ALLOCATOR_CONTEXT[1] != config:
+        _ALLOCATOR_CONTEXT = (
+            args,
+            config,
+            VirtualAllocator(pp_rank, pp_stages, list(sizes) or None),
         )
-    return args.virtual_allocator
+    return _ALLOCATOR_CONTEXT[2]
+
+
+def get_optimizer_state_loader_wrapper(optimizer):
+    """Restore virtual moments after the raw optimizer finishes loading state."""
+    load_state_dict = optimizer.load_state_dict
+
+    @wraps(load_state_dict)
+    def wrapper(*args, **kwargs):
+        previous_state = {
+            param: {
+                name: tensor
+                for name, tensor in state.items()
+                if name in ("exp_avg", "exp_avg_sq") and getattr(tensor, "swap_tensor", False)
+            }
+            for param, state in optimizer.state.items()
+        }
+        result = load_state_dict(*args, **kwargs)
+        virtual_optimizer_replace(optimizer, get_global_virtual_allocator(), previous_state)
+        return result
+
+    return wrapper
+
+
+def get_optimizer_state_saver_wrapper(state_dict):
+    """Export ordinary tensors before serialization accesses their storages."""
+
+    @wraps(state_dict)
+    def wrapper(*args, **kwargs):
+        result = state_dict(*args, **kwargs)
+        result["state"] = {
+            param_id: {
+                name: value.cpu() if getattr(value, "swap_tensor", False) else value for name, value in state.items()
+            }
+            for param_id, state in result["state"].items()
+        }
+        return result
+
+    return wrapper
 
 
 def replace_swap_tensor_wrapper(fn):

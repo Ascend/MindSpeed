@@ -83,7 +83,6 @@ class TestVirtualOptimizer:
         model = SimpleModel().to("npu:0")
         optimizer = AdamW(model.parameters(), lr=0.01)
 
-        AdamW.step = virtual_optimizer_step
         model_ = copy.deepcopy(model)
         optimizer_ = AdamW(model_.parameters(), lr=0.01)
         input_tensor_ = input_tensor.clone()
@@ -91,7 +90,8 @@ class TestVirtualOptimizer:
         target_ = target.clone()
 
         output, grad = train_model(model, optimizer, input_tensor, target)
-        output_, grad_ = train_model(model_, optimizer_, input_tensor_, target_)
+        with mock.patch.object(optimizer_, "step", virtual_optimizer_step.__get__(optimizer_, AdamW)):
+            output_, grad_ = train_model(model_, optimizer_, input_tensor_, target_)
 
         assert (torch.allclose(output, output_, atol=1e-6))
         for g1, g2 in zip(grad, grad_):

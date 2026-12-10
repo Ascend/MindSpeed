@@ -19,7 +19,7 @@ import torch_npu
 from mindspeed.core.optimizer.adamw import adamw
 
 
-def virtual_optimizer_replace(optimizer, virtual_allocator):
+def virtual_optimizer_replace(optimizer, virtual_allocator, previous_state=None):
     if not optimizer.state:
         return
     for group in optimizer.param_groups:
@@ -29,7 +29,18 @@ def virtual_optimizer_replace(optimizer, virtual_allocator):
                 state_tensor = state.get(state_name)
                 if state_tensor is None or getattr(state_tensor, "swap_tensor", False):
                     continue
-                state[state_name] = virtual_allocator.copy2swap(state_tensor)
+                previous = (previous_state or {}).get(p, {}).get(state_name)
+                if (
+                    previous is not None
+                    and previous.shape == state_tensor.shape
+                    and previous.dtype == state_tensor.dtype
+                    and previous.device == state_tensor.device
+                ):
+                    # Reuse the allocation already charged to this PP budget.
+                    previous.copy_(state_tensor)
+                    state[state_name] = previous
+                else:
+                    state[state_name] = virtual_allocator.copy2swap(state_tensor)
 
 
 def virtual_optimizer_step_impl(self, closure=None):
@@ -46,11 +57,6 @@ def virtual_optimizer_step_impl(self, closure=None):
         max_exp_avg_sqs = []
         amsgrad = group.get("amsgrad", False)
         beta1, beta2 = group["betas"]
-
-        if "step" in group:
-            group["step"] = torch.as_tensor(group["step"], dtype=torch.int64, device=torch.cuda.current_device()) + 1
-        else:
-            group["step"] = torch.tensor(1, dtype=torch.int64, device=torch.cuda.current_device())
 
         for p in group["params"]:
             if p.grad is None:
@@ -74,6 +80,11 @@ def virtual_optimizer_step_impl(self, closure=None):
 
             if amsgrad:
                 max_exp_avg_sqs.append(state["max_exp_avg_sq"])
+
+        if not params_with_grad:
+            continue
+        group["step"] = torch.as_tensor(group.get("step", 0), dtype=torch.int64, device=params_with_grad[0].device)
+        group["step"].add_(1)
 
         adamw(
             params_with_grad,

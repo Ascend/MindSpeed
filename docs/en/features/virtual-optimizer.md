@@ -1,112 +1,96 @@
 # Virtual Optimizer
 
-## Background and Challenges
+## Background
 
-In large-scale cluster training, increasing pipeline parallelism (PP) imposes significant memory pressure on the first several stages. At the same time, we observe that when gradient accumulation is increased, the overhead of swapping the first-order and second-order momentum in the optimizer section is negligible. Therefore, the device memory of the optimizer section can be swapped to the CPU to save overall network memory. However, the current distributed optimizer logic is complex and coupled with various communication parallelisms (such as overlap-grad-reduce and overlap-param-gather), making it quite complicated to implement a system for swapping optimizer memory.
+Adam maintains first and second moments for every parameter. These optimizer states consume a large part of HBM
+in large-model training, while uneven parameter counts can also create memory imbalance across pipeline stages.
 
 ## Solution
 
-To avoid introducing a complex swap system engineering effort and the additional memory and performance overhead brought by multiple streams, we leverage the native virtual memory capability of the Ascend driver. This allows us to create a tensor whose actual memory resides on the host side but whose memory address can be mapped to the device. This tensor can participate in the computation of most NPU operators (except those involving in-line computation). Based on this, we can implement the swap functionality for optimizer momentum by modifying just a single line of code:
+Virtual optimizer stores Adam's first and second moments (`exp_avg`, `exp_avg_sq`) in Host memory.
+Ascend virtual addressing lets NPU optimizer operators access those tensors directly.
+Parameters, gradients and activations remain in HBM. For a local data-parallel shard containing \(P\) parameters,
+the two FP32 moments occupy approximately \(8P\) bytes. Swapping them frees that amount of HBM and uses corresponding Host memory.
 
-```python
-
-# before
-...
-state['exp_avg'] = torch.zeros_like(p, memory_format=torch.preserve_format)
-state['exp_avg_sq'] = torch.zeros_like(p, memory_format=torch.preserve_format)
-...
-
-# after
-...
-state['exp_avg'] = torch_npu.empty_with_swapped_memory(p.size(), device=p.device)
-state['exp_avg_sq'] = torch_npu.empty_with_swapped_memory(p.size(), device=p.device)
-...
-```
+The operator uses its MTE2/MTE3/Vector pipeline instead of additional streams for explicit moment transfers.
 
 ## Comparison with Swapping
 
-The following diagram provides a comparative illustration:
+![Virtual memory and explicit swapping](../figures/virtual-optimizer_en.png)
 
-![Alt text](../figures/virtual-optimizer_en.png)
+## Use cases
 
-**Advantage Analysis**:
+This feature is useful for large optimizer states, uneven pipeline-stage memory pressure, and gradient accumulation.
+Use Adam with FP32 moments. FP32 models and MCore-managed BF16/FP16 models with FP32 master parameters use this path.
 
-- Virtual memory can save the time of two UB-to-HBM transfers, performing access directly from the hardware execution.
-- Transfers based on virtual memory can leverage the operator's own pipeline mechanism (MTE2/MTE3/Vector), achieving instruction-level parallelism masking with computation and avoiding the additional stream synchronization performance and memory overhead introduced by methods like Swap (e.g., the multiple streams introduced by Swap).
+## Ascend support and dependencies
 
-**Disadvantage**: The allocated host virtual memory cannot perform on-the-fly computation (as there is no hardware on-the-fly computation unit).
+The runtime must provide `torch_npu.empty_with_swapped_memory`, with matching Driver/CANN support for Host mappings
+and optimizer operators. The historical minimum is Driver 25.0.RC1, CANN 8.1.RC1 and the Q2 2025 commercial PTA.
+Select the release-matched Driver, CANN, PTA, MA and TransformerEngineNPU versions from the
+[compatibility table](../release_notes_core.md).
 
 ## Usage
 
-When you need to swap the memory of the optimizer section, there are several scenarios:
+Add one option to the existing training command. Capacity is in GiB (\(2^{30}\) bytes).
 
-1. If you want to swap all first-order and second-order momentums, you can specify `--virtual-optimizer all`.
-2. If you want each PP stage to swap the same amount of memory (for example, you want each stage to swap 2 GB of memory), you can specify `--virtual-optimizer 2.0`.
-3. If you want each PP stage to swap different amounts of memory (assuming there are four PP stages, and you want to swap 6, 5, 4, and 3 GB of memory respectively), you can specify `--virtual-optimizer 6 5 4 3`.
+| Option | Behavior |
+| --- | --- |
+| `--virtual-optimizer all` | A 65 GiB moment budget per PP stage, for swapping all moments in that stage |
+| `--virtual-optimizer 2.0` | A 2 GiB budget for every PP stage |
+| `--virtual-optimizer 6 5 4 3` | Budgets of 6, 5, 4 and 3 GiB for four PP stages |
 
-Recommended Configuration:
+A single value applies to every stage; a list has one value per stage.
+Chained optimizers and model components share the current PP rank's budget.
+Whole moment tensors are allocated in order. Once the budget is exhausted, subsequent moments use ordinary HBM;
+the final whole-tensor allocation can exceed the remaining budget.
+
+The first update reports the actual swapped size:
+
+```text
+[Swap virtual-optimizer Summary: Rank 0] Swap ... MB
+```
+
+A missing API fails argument validation. Allocation failures report their cause and allocate the affected moment in HBM.
+Check both actual swapped size and HBM usage when validating activation of the feature.
+
+Bind CPU work to the NPU's NUMA node before starting training:
 
 ```bash
 export CPU_AFFINITY_CONF=1,lazy_bind:0
 ```
 
-This configuration enables the coarse-grained core binding mode, which binds tasks to the NUMA CPU cores corresponding to the NPU. This effectively avoids cross-NUMA memory access and reduces scheduling overhead, thereby improving computational stability and performance.
+### Saving and restoring state
 
-## Notes
+MindSpeed binds virtual updates to the raw optimizer returned by the MCore factory, including FP32/mixed-precision
+and distributed wrappers, chained optimizers and `(optimizer, init_state_fn)` results.
+Existing moments migrate immediately; lazy moments are allocated during the first update.
+Each active parameter group reuses a device step tensor and advances once per update.
 
-- Only Adam is supported, and it cannot be used together with optimizer CPU offload or precision-aware optimizer.
+Use standard MCore checkpoint options:
 
-- Due to driver limitations, tensors allocated as virtual memory cannot be directly accessed, and therefore cannot be directly printed or saved. When you need to save or print them, you can use the following functions to access tensors in virtual memory. (Note: saving and loading for the optimizer section has already been adapted.)
-
-```python
-def swap_tensor_copy_wrapper(func):
-    def wrapped(*args, **kwargs):
-        dst, src = args[0], args[1]
-        dst_swap, src_swap = is_swap_tensor(dst), is_swap_tensor(src)
-        if dst_swap or src_swap:
-            if dst.device == src.device:
-                dst.fill_(1).mul_(src)
-            elif dst_swap:
-                src_npu = src.to(dst.device)
-                dst.fill_(1).mul_(src_npu)
-            elif src_swap:
-                src_npu = torch.ones_like(src).mul(src)
-                dst.copy_(src_npu)
-            else:
-                raise TypeError
-        else:
-            func(*args, **kwargs) # copy_
-    return wrapped
- 
- 
-def swap_tensor_func_wrapper(org_func, func_type):
-    def wrapped(*args, **kwargs):
-        if is_swap_tensor(args[0]):
-            if func_type == "detach":
-                detach = org_func(*args, **kwargs)
-                setattr(detach, "swap_tensor", True)
-                setattr(detach.data, "swap_tensor", True)
-                return detach
-            src = torch.empty_like(args[0])
-            src.copy_(args[0])
-            if func_type == "cpu":
-                return src.cpu()
-            elif func_type == "npu" or func_type == "clone":
-                return src
-            else:
-                raise ValueError(f"func_type {func_type} not supported")
-        else:
-            return org_func(*args, **kwargs)
-    return wrapped
-
-p = torch.randn(100).npu()
-exp_avg_swap = torch_npu.empty_with_swapped_memory(p.size(), device=p.device)
-setattr(exp_avg_swap, "swap_tensor", True)
-
-torch.Tensor.copy_ = swap_tensor_copy_wrapper(torch.Tensor.copy_)
-torch.Tensor.cpu = swap_tensor_func_wrapper(torch.Tensor.cpu, "cpu")
-exp_avg_cpu = exp_avg_swap.cpu()
-print(f"exp_avg_cpu: {exp_avg_cpu}")
+```bash
+... --virtual-optimizer all --save /path/to/checkpoints --save-interval 1000
+... --virtual-optimizer all --load /path/to/checkpoints
 ```
 
-- This feature depends on the latest Driver (25.0.RC1) / CANN (8.1.RC1) / PTA (2025 Q2 commercial release).
+The raw optimizer's `state_dict()` materializes virtual moments one at a time as ordinary CPU tensors before serialization accesses storage.
+Live states remain swapped; staging one tensor avoids copying the entire moment set into HBM.
+The runtime allocator lives in the process context, while training arguments contain configuration values.
+
+After the raw optimizer finishes restoring dtype/device, `load_state_dict()` restores virtual moments.
+This covers FP32, mixed-precision and raw optimizer loading; distributed parameter loading retains its adapted paths.
+Repeated loads reuse existing swapped storage and budget when shape, dtype and device match.
+For inspection, obtain a normal CPU tensor using `tensor.cpu()` before printing or computing statistics.
+
+## Impact
+
+Moving moments from HBM to Host increases Host memory usage by the swapped amount. Optimizer updates access Host
+through mapped addresses; virtual memory does not support on-the-fly computation. The observed cost depends on state size, gradient accumulation and NUMA placement;
+more accumulation microbatches reduce this cost as a fraction of a full training step.
+Checkpoint export uses ordinary CPU tensors, and loading restores swapped states within the current PP stage's budget.
+
+## Compatibility
+
+Argument validation reports conflicts with optimizer CPU offload, precision-aware optimizer, swap optimizer,
+quant states, quant grads and fused EMA AdamW.
