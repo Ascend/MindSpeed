@@ -6,7 +6,7 @@
 
 在增大gbs、iteration等理论上不影响模型内存的参数后，出现OOM现象，或者在模型预处理数据集的阶段报如下错误：
 
-```shell
+```output
 Traceback (most recent call last):
   File "pretrain_gpt.py", line 121, in <module>
     args_defaults={'tokenizer_type': 'GPT2BPETokenizer'}
@@ -94,7 +94,7 @@ Using ~/.cache/torch_extensions/py38_cpu as PyTorch extensions root...
 
 ### 问题现象
 
-在Megatron-LM 0.7.0版本中，采用mindspeed自定义`--tokenizer-type PretrainedFromHF`，长稳测试一定步数后发现loss抖动异常最终出现grad norm为nan的问题，报错示例如下：
+在Megatron-LM 0.7.0版本中，采用MindSpeed自定义`--tokenizer-type PretrainedFromHF`，长稳测试一定步数后发现Loss抖动异常最终出现grad norm为NaN的问题，报错示例如下：
 
 ```output
 2024-09-18 11:14:247 iteration 427/ 5000  consumed samples: 6832 elapsed time per iteration (
@@ -179,7 +179,7 @@ AssertionError: Rank 13: found NaN in local grad norm in backward pass before da
 
 对于当前MindSpeed的MLA YaRN适配路径，未关闭融合时还可能遇到以下报错：
 
-```text
+```output
 AssertionError: MLA Yarn RoPE does not support RoPE fusion
 ```
 

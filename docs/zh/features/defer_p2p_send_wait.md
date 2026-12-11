@@ -15,7 +15,7 @@ MindSpeed 的 `defer-p2p-send-wait` 将当前发送的等待延后到下一次�
 
 ## 使用方式
 
-`--defer-p2p-send-wait` 默认开启，属于 optimization level 2 特性。
+`--defer-p2p-send-wait` 默认开启，属于`optimization level 2`特性。
 实际生效需要 `optimization_level >= 2`，并满足下文全部适用条件。
 显式添加该参数不会绕过兼容性校验；使用 `--no-defer-p2p-send-wait` 关闭。
 
@@ -72,7 +72,7 @@ MindSpeed 的 `defer-p2p-send-wait` 将当前发送的等待延后到下一次�
 调用原调度，不接管发送。
 
 运行中，未处于受管理的调度、未开启 P2P overlap、没有待发送输出、输出不是
-单个 NPU Tensor，或通信配置使用 batch P2P / 关闭输出伪释放时，该次调用
+单个 NPU Tensor，或通信配置使用 Batch P2P / 关闭输出伪释放时，该次调用
 直接走原通信接口。
 
 自动回退仅处理这些预先可判断的适用条件，不会吞掉原训练配置的错误，也不会
@@ -104,7 +104,7 @@ Work，则清理路径使用设备同步确认存储安全；若等待或清理�
 分别运行默认开启组与显式关闭组：
 
 - 检查最终参数中 `defer_p2p_send_wait` 的值，确认优化实际生效。
-- 对比 loss、梯度或参数更新，确认训练结果符合所用精度的容差。
+- 对比 Loss、梯度或参数更新，确认训练结果符合所用精度的容差。
 - 预热后比较稳态 step time 和吞吐；在时间线中观察前向发送与后续计算的重叠。
 - 同时记录 peak allocated / reserved。延长发送存储的存活时间可能提高局部
   显存占用，不能仅凭等待被延后推断显存下降或吞吐一定提升。

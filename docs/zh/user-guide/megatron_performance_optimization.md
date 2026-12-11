@@ -10,7 +10,7 @@
 
 ### 性能指标定义
 
-性能优化的第一步是理解性能指标。对于一个batch而言，时间主要由以下部分构成：
+性能优化的第一步是理解性能指标。对于一个Batch而言，时间主要由以下部分构成：
 
 ```text
 单batch总时间 = 数据加载时间 + 模型前反向时间 + 优化器时间 + 模型后处理时间 + 通信时间 + 调度时间
@@ -18,7 +18,7 @@
 
 各组成成分介绍如下：
 
-- **数据加载时间**：模型在加载自身所需要的数据（如图片、视频和文本等）的时间，包括将数据从硬件存储设备读取到CPU（Central Processing Unit）中、CPU中数据的预处理（编解码等操作）、CPU数据放到Device上的时间。对于一些需要切分在若干张卡上的模型，数据加载还包括从数据加载卡广播到其他卡上的时间。
+- **数据加载时间**：模型加载自身所需要的数据（如图片、视频和文本等）的时间，包括将数据从硬件存储设备读取到CPU（Central Processing Unit）中、CPU中数据的预处理（编解码等操作）、CPU数据放到Device上的时间。对于一些需要切分在若干张卡上的模型，数据加载还包括从数据加载卡广播到其他卡上的时间。
 - **模型前反向时间**：深度学习模型的前向过程和反向过程的时间，即Forward和Backward过程，包含前向的数据计算和反向的数据微分求导的时间。
 - **优化器时间**：模型参数更新时间。
 - **模型后处理时间**：优化器更新后的时间，包括数据的后处理或者一些必要的同步操作，通常取决于模型特有操作。
@@ -41,7 +41,7 @@
 
 ### 性能数据采集
 
-采集性能数据是分析性能问题、找到性能瓶颈的关键步骤。MindSpeed支持基于昇腾芯片采集profiling数据。
+采集性能数据是分析性能问题、定位性能瓶颈的关键步骤。MindSpeed支持基于昇腾芯片采集profiling数据。
 
 在训练脚本中启用profiling功能，常用参数如下：
 
@@ -151,9 +151,9 @@ Ring Attention借鉴了分块Softmax原理，在不需要获取整个序列的�
 
 此外，不同于Ulysses方案，该方案不需要确保head_size被cp_size整除。
 
-可兼容FlashAttention，目前已默认开启FlashAttention。
+可兼容Flash Attention，目前已默认开启 Flash Attention。
 
-如果想要使得计算和通信可以互相掩盖，理论上需要确保每个计算块分到的序列长度$c \geq F/B$。其中F是每个Device的FLOPS，B是每个Device间的带宽。具体推导过程参见原文。在实践中，需要确保每个计算块分到的序列长度足够大，才能较好掩盖。
+如果想要使得计算和通信可以互相掩盖，理论上需要确保每个计算块分到的序列长度$c \geq F/B$。其中F是每个Device的FLOPS，B是Device间的带宽。具体推导过程参见原文。在实践中，需要确保每个计算块分到的序列长度足够大，才能较好掩盖。
 
 #### 使用方法
 
@@ -164,7 +164,7 @@ Ring Attention借鉴了分块Softmax原理，在不需要获取整个序列的�
 | --use-cp-send-recv-overlap | 开启 ring send/receive overlap，仅适用于p2p或a2a+p2p。 | 是 | 默认为False |
 | --attention-mask-type | 设置Mask计算类型。 | 是 | 默认是causal（倒三角）Mask计算，设置general代表全量计算 |
 | --cp-comm-type | 长序列通信类型，`p2p` 开启 Ring Attention；CP>1 使用 transformer_engine。 | 是 | p2p（默认）、a2a、all_gather、a2a+p2p |
-| --megatron-cp-in-bnsd | 开启后，FlashAttention使用BNSD计算。 | 是 | 默认为False |
+| --megatron-cp-in-bnsd | 开启后，Flash Attention使用BNSD计算。 | 是 | 默认为False |
 | --cp-window-size [int] | 使用原始的Ring Attention算法；当设置为大于`1`时，即使用Double Ring Attention算法，优化原始Ring Attention性能，--cp-window-size即为算法中双层Ring Attention的内层窗口大小，需要确保cp_size能被该参数整除。 | 是 | 默认为1 |
 
 具体使用方式参考如下示例：
@@ -183,7 +183,7 @@ bash tests_extend/system_tests/feature_tests/ring_attention.sh
 
 #### 注意事项
 
-+ 开启Context Parallel时需要同时开启FlashAttention特性，否则特性不支持。
++ 开启Context Parallel时需要同时开启Flash Attention特性，否则特性不支持。
 + 在使用GPT类模型进行训练的场景下，建议`attention-mask-type`设置为`causal`。
 + 在8k的序列长度情况下，由于计算的时间缩短，CP功能分割之后的send receive的时间反而会长于计算时间，造成性能的下降，所以建议配置 seq-length / context-parallel-size > 8k 以获取最佳效果。具体公式参考：S/(Talpha) >= 1/(Wbeta)，其中，S=seq-length / context-parallel-size，T表示芯片的理论算力，alpha表示计算效率，W表示理论通信带宽，beta表示带宽利用率。
 + 内层窗口`--cp-window-size`增大时，通信与计算并发程度更高，但是计算、通信并发时可能由于片上内存带宽抢占，整体效率下降，需要结合实际场景进行调试，例如LLaMA2裁剪模型32k序列长度，CP为16且无其他并行切分时，实测内层窗口大小为2时性能最优。
@@ -205,7 +205,7 @@ Ring Attention的训练场景开启后，使用方式可参考[Ring Attention长
 具体使用方式参考如下示例：
 
 1. 拷贝`MindSpeed`目录下的`tests_extend`文件夹到`Megatron`目录中，并进入`Megatron`目录。
-2. 修改`tests_extend/system_tests/feature_tests/ring_attention.sh`文件中`TOKENIZER_MODEL`和`DATA_PATH`为本地路径， 并设置`--cp-window-size`为2。
+2. 修改`tests_extend/system_tests/feature_tests/ring_attention.sh`文件中`TOKENIZER_MODEL`和`DATA_PATH`为本地路径，并设置`--cp-window-size`为2。
 3. 执行如下命令：
 
 ```shell
@@ -282,7 +282,7 @@ Ring Attention的并行维度不受attention head数限制，因此理论上序�
 
 | 瓶颈类型 | 优化策略 | 适用场景 |
 | --- | --- | --- |
-| 计算瓶颈 | 开启FlashAttention、使用FP8混合精度 | 计算密集型场景 |
+| 计算瓶颈 | 开启Flash Attention、使用FP8混合精度 | 计算密集型场景 |
 | 通信瓶颈 | 调整并行策略、开启通信计算重叠 | 多卡/多节点训练 |
 | 内存瓶颈 | 使用序列并行、激活值卸载 | 长序列训练、大模型训练 |
 | 数据加载瓶颈 | 使用异步数据加载、预取机制 | I/O密集型场景 |

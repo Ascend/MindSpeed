@@ -48,7 +48,7 @@ Megatron-LM
 
 更多信息请参考[MindSpeed Core简介](./docs/zh/introduction.md)。
 
-此外在 MindSpeed Core 加速库的基础之上也提供了大语言模型、多模态模型套件加速库:
+此外在 MindSpeed Core 加速库的基础之上也提供了大语言模型、多模态模型套件加速库：
 
 - 📝 大语言模型库: [MindSpeed LLM](https://gitcode.com/Ascend/MindSpeed-LLM)
 - 🖼️ 多模态模型库: [MindSpeed MM](https://gitcode.com/Ascend/MindSpeed-MM)
@@ -84,7 +84,7 @@ MindSpeed/
 - [Aug 7, 2026]: 🚀 MindSpeed Core 完成Megatron-LM 0.18.0基础适配，架构分层解耦为MA + TENPU + MindSpeed，配合MegatronAdaptor 和 TransformerEngineNPU使用。
 - [Sep 20, 2026]: 🚀 MindSpeed Core 完成Megatron-LM 0.18.0 NPU加速特性适配，新增特性修复新版本的显存及性能问题，具体新增及变更特性参见[兼容性变更](./docs/zh/version_update.md)。
 
-> 注： 当前版本初步支持两种版本的Transformer实现。如需回溯老版本Transformer实现，需要用户配置参数`--transformer-impl local`。
+> 注：当前版本初步支持两种版本的Transformer实现。如需回溯老版本Transformer实现，需要用户配置参数`--transformer-impl local`。
 
 # 社区会议
 
@@ -106,7 +106,7 @@ MindSpeed/
 | Megatron-LM 版本       | core_v0.18.2               |
 | CANN 版本              | 9.2.0                |
 | PyTorch              | 2.10.0               |
-| torch_npu 版本         | 26.2.0               |
+| TorchNPU 版本         | 26.2.0               |
 | Python 版本            | Python3.12.x         |
 
 更多具体说明请参考：[版本配套表](./docs/zh/release_notes_core.md#版本配套说明)。
@@ -115,7 +115,7 @@ MindSpeed/
 
 ---
 
-MindSpeed Core 当前版本基于 MA + TENPU + MindSpeed 三层架构，并按使用场景引入独立的 MindSpeed-Ops 算子包，依赖关系如下：
+MindSpeed Core 当前版本基于 MA + TENPU + MindSpeed 三层架构，并按使用场景引入独立的 MindSpeed Ops 算子包，依赖关系如下：
 
 ```text
 MegatronAdaptor (MA)           ← NPU 基础适配，使 Megatron-LM 能运行
@@ -296,7 +296,7 @@ MindSpeed 特性由七大模块组成，分别为：Megatron特性支持、并�
 
 - 特性的介绍中说明了对应特性的应用场景及使用说明。一般而言，在脚本中加入相关参数即可轻松使用对应特性。🛰️
 
-- MindSpeed 加速特性仅支持mcore，这也是Megatron在v0.6.0版本后主推分支，也是当前版本的默认分支。🛰️
+- MindSpeed 加速特性仅支持Mcore，这也是Megatron在v0.6.0版本后主推分支，也是当前版本的默认分支。🛰️
 
 - 当前大模型训练主要使用bf16数据类型，以下特性若无特殊声明原则上兼容fp16，如使用其它数据类型遇到问题可提交issue，我们会快速响应。🛰️
 
@@ -354,8 +354,8 @@ MindSpeed 特性由七大模块组成，分别为：Megatron特性支持、并�
 
 ---
 
-- [MindSpeed 加速百万级超长序列大模型训练](https://mp.weixin.qq.com/s/8q4MxCkosLn0yoneuxzynw)  🚀🚀
-- [MindSpeed 加速万亿MoE大模型训练](https://mp.weixin.qq.com/s/HQRzYzSUNNMonv5d1AP0OQ)  🚀🚀
+- [MindSpeed 加速百万级超长序列大模型训练](https://mp.weixin.qq.com/s/8q4MxCkosLn0yoneuxzynw) 🚀🚀
+- [MindSpeed 加速万亿MoE大模型训练](https://mp.weixin.qq.com/s/HQRzYzSUNNMonv5d1AP0OQ) 🚀🚀
 - [大模型训练内存优化难？MindSpeed 帮你来支招](https://mp.weixin.qq.com/s/lwjVgM67hwsgtOKp06zYPg) 🚀🚀
 
 # 安全声明
@@ -368,7 +368,7 @@ MindSpeed 特性由七大模块组成，分别为：Megatron特性支持、并�
 
 ---
 
-欢迎贡献 MindSpeed-Core！请查看[贡献指南](./CONTRIBUTING.md)了解如何参与项目贡献。
+欢迎贡献 MindSpeed Core！请查看[贡献指南](./CONTRIBUTING.md)了解如何参与项目贡献。
 
 # 免责声明
 

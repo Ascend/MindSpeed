@@ -1,6 +1,6 @@
 # 模型迁移指南
 
-本文档介绍将Megatron-LM模型迁移至昇腾平台的方法，涵盖模型选取、模型迁移适配、模型训练与模型保存加载等完整流程，适用于具有一定Megatron-LM模型训练基础、需要将GPU上训练的模型迁移到NPU的研究人员、工程师和开发者。
+本文档介绍将Megatron-LM模型迁移至昇腾平台的方法，涵盖模型选取、模型迁移适配、模型训练、模型保存与加载等完整流程，适用于具有一定Megatron-LM模型训练基础、需要将GPU上训练的模型迁移到NPU的研究人员、工程师和开发者。
 
 ## 概述
 
@@ -17,9 +17,9 @@
 
 本手册面向的读者主要是具有一定深度学习基础与编程经验的研究人员、工程师和开发者：
 
-- 了解深度学习的基本概念和技术，能够使用Python编程语言、Megatron-LM框架进行深度学习模型开发和调试；
+- 了解深度学习的基本概念和技术，能够使用Python编程语言、Megatron-LM框架进行深度学习模型开发和调试。
 
-- 对深度学习模型的训练和优化有一定的了解，包括训练任务执行与评估、分布式训练、性能数据采集及分析等；
+- 对深度学习模型的训练和优化有一定的了解，包括训练任务执行与评估、分布式训练、性能数据采集及分析等。
 
 - 对常见的系统性能优化手段有基本认知，例如并行化、编译优化等。
 
@@ -137,7 +137,7 @@ source ${CANN_INSTALL_PATH}/ascend-toolkit/set_env.sh
 
     如果出现`pip install`无法下载依赖，请配置可用的pip源重试。
 
- 4. 在`Megatron-LM`仓库根目录下执行如下命令进行数据预处理，将步骤3生成的json格式的数据集转换成`Megatron-LM`识别的数据集格式。
+ 4. 在`Megatron-LM`仓库根目录下执行如下命令进行数据预处理，将步骤3生成的JSON格式的数据集转换成`Megatron-LM`识别的数据集格式。
 
     ```shell
     mkdir -p ./gpt_pretrain_data
@@ -267,7 +267,7 @@ source ${CANN_INSTALL_PATH}/ascend-toolkit/set_env.sh
 
 **前提条件**
 
-在训练前确保两台服务器之间通信正常，无其它进程干扰。
+在训练前确保两台服务器之间通信正常，无其他进程干扰。
 确保环境一致（包括conda环境、CANN环境等），代码一致，
 均能正常进行单机训练。
 确定选择一台机器作为主节点。
@@ -434,7 +434,7 @@ source ${CANN_INSTALL_PATH}/ascend-toolkit/set_env.sh
 
 ```shell
 CHECKPOINT_PATH=./ckpt
-#脚本中其它内容已经省略，主要展示模型保存的配置
+#脚本中其他内容已经省略，主要展示模型保存的配置
 torchrun $DISTRIBUTED_ARGS pretrain_gpt.py \
     $GPT_ARGS \
     $DATA_ARGS \

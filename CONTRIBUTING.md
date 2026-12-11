@@ -37,7 +37,7 @@
 
 - **禁止默认使能**：新增特性禁止默认使能相关 patch（原生特性适配除外）
 - **Patch 注册**：通过 `MindSpeedPatchesManager.register_patch` 函数注册 patch
-- **Monkey Patch 使用限制**：尽量避免使用 Monkey patch，仅在无其他方案时使用
+- **Monkey Patch 使用限制**：尽量避免使用 Monkey Patch，仅在无其他方案时使用
 
 ### 2.3 代码设计原则
 
@@ -125,7 +125,7 @@
 
 ### 5.4 代码检查
 
-- 遵守编程规范，Code check 屏蔽需逐行检查，禁止批量随意申请屏蔽
+- 遵守编程规范，Codecheck屏蔽需逐行检查，禁止批量随意申请屏蔽
 - 大于 500 行的提交，需要进行代码串讲与评审
 - 严格把关质量，勿犯低级错误，发现问题请尽快解决
 

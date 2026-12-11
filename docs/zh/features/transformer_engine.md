@@ -26,7 +26,7 @@ TransformerEngineNPU 提供昇腾 NPU 上的 TE 接口，MindSpeed 提供 HiF8 /
 - Blockwise Scaling:对tensor进行分块，然后分别计算amax并应用scaling factor对tensor进行量化。
 - MX Scaling: 通过块级共享scale与低位宽元素组合，将浮点向量转化为MX块，实现动态量化。
 
-支持的低精度的数据格式有：
+支持的低精度数据格式有：
 
 - E4M3: 1个符号位，4个指数位，3个尾数位，表示范围为-448到+448。
 - E5M2: 1个符号位，5个指数位，2个尾数位，表示范围为-57344到+57344。

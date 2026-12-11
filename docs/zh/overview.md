@@ -6,10 +6,10 @@ MindSpeed按模型库、加速库、算子库组织各组件，并以PyTorch、C
 
 ## 总体架构
 
-**图 1**  MindSpeed整体架构
+**图 1** MindSpeed整体架构
 ![MindSpeed整体架构](./figures/01_architecture_mindspeed.png)
 
-**表 1**  MindSpeed组件介绍
+**表 1** MindSpeed组件介绍
 
 | 组件 | 定位 | 主要能力 |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ MindSpeed按模型库、加速库、算子库组织各组件，并以PyTorch、C
 | MindSpeed MM | 多模态模型库 | 提供多模态理解、文生图、视频生成等端到端训练流程，内置40+组前沿预置模型示例。 |
 | MindSpeed Bridge | Bridge路线开源模型适配 | 提供新模型引入的provider/bridge/recipe三件套，支持HuggingFace与Megatron双向权重无损转换，并具备核心特性的插件化解耦能力。 |
 | TransformerEngineNPU | Transformer Engine昇腾实现 | 支持E4M3、HiF8等低精度格式及MXFP8等Scaling策略，提供高性能Transformer计算模块，降低低精度训练迁移与性能适配成本。 |
-| MegatronAdapter | Megatron-LM内部昇腾适配 | 提供Megatron-LM / Megatron Core在昇腾NPU上运行所需的基础兼容能力，并通过特性管理与补丁机制适配设备、运行时及框架差异，降低Megatron训练栈迁移至昇腾平台的适配成本。 |
+| MegatronAdaptor | Megatron-LM内部昇腾适配 | 提供Megatron-LM / Megatron Core在昇腾NPU上运行所需的基础兼容能力，并通过特性管理与补丁机制适配设备、运行时及框架差异，降低Megatron训练栈迁移至昇腾平台的适配成本。 |
 | FSDPTurbo | FSDP方案增强加速 | 提供内存复用与混合量化管理，支持与TP、EP、CP等多维并行策略的灵活高效组合。 |
 | MindSpeed Core | Megatron路线昇腾增强加速 | 围绕计算、内存、通信、并行四个维度提供亲和优化，聚焦长序列、MoE、通信计算融合、内存优化及低精度训练等昇腾特色加速能力。 |
 | MindSpeed Ops | 训练融合算子库 | 集成基于Triton-Ascend、TileLang及AclNN的全场景融合算子与架构亲和内核，通过统一API屏蔽底层硬件差异，实现算子的高效分发与性能释放。 |
