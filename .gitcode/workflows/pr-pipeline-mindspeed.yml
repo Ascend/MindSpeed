@@ -114,7 +114,6 @@ stages:
             uses: checkout
             with:
               ref: refs/merge-requests/${{ env.pr_id }}/merge
-              allow-unsafe-pr-checkout: true
           - name: setup-python311
             run: |
               PYTHON311_BIN=$(dirname "$(which python3.11)")
