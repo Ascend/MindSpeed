@@ -15,7 +15,7 @@
 """TeRecipeFeature: TransformerEngine NPU recipe enhancements.
 
 This feature registers:
-  - HiF8/MXFP4/W4A16 recipe choices extension on --fp8-format, --fp8-recipe, --fp4-recipe
+  - HiF8/MXFP4/W4A16 recipe choices extension on --fp8-format, --fp4-recipe
   - HiF8 config CLI arguments (--hif8-input-margin, --hif8-weight-margin, etc.)
   - FP8/FP4 recipe wrapper patches (get_fp8_recipe, get_fp4_recipe)
   - HiF8 step recovery (train_step wrapper with NaN/Inf detection + retry)
@@ -35,9 +35,8 @@ class TeRecipeFeature(MindSpeedFeature):
         super().__init__('te-recipe', optimization_level=0)
 
     def register_args(self, parser):
-        # Extend fp8 / fp8_recipe choices for HiF8 support.
+        # Extend fp8 format choices for HiF8 support.
         self.add_parser_argument_choices_value(parser, "--fp8-format", "hif8")
-        self.add_parser_argument_choices_value(parser, "--fp8-recipe", "hif8_delayed")
         # Extend fp4_recipe choices for MXFP4/W4A16 support.
         self.add_parser_argument_choices_value(parser, "--fp4-recipe", "mxfp4")
         self.add_parser_argument_choices_value(parser, "--fp4-recipe", "w4a16")
