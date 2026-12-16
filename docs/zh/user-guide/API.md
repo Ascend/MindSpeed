@@ -1,5 +1,7 @@
 # API参考
 
+各钩子的调用时序见[核心调用流程](./core_call_flow.md)。
+
 ## MindSpeedFeature基类
 
 - **1. `__init__`**
@@ -63,7 +65,7 @@ def pre_validate_args(self, args):
 def validate_args(self, args: Namespace)
 ```
 
-**作用**：参数校验核心方法，用于对解析完成后的参数进行业务规则校验。
+**作用**：在全部特性的 `post_validate_args` 执行完毕后，检查最终参数是否满足业务规则。
 
 **使用示例：**
 
@@ -79,7 +81,7 @@ def validate_args(self, args):
 def post_validate_args(self, args: Namespace)
 ```
 
-**作用**：该方法在 `validate_args` 之后被调用，用于在绕过原生校验后恢复原有参数值。
+**作用**：在 Megatron 原生校验通过后恢复临时修改的参数。完成全列表的恢复后，管理器再调用特性的 `validate_args`。
 
 **典型场景**：
 
@@ -94,7 +96,7 @@ def post_validate_args(self, args):
 def pre_register_patches(self, patch_manager: MindSpeedPatchesManager, args: Namespace)
 ```
 
-**作用**：在导入Megatron之前注册patch。
+**作用**：在本轮常规补丁之前注册预补丁，由管理器统一应用。
 
 - **7. `register_patches`**
 
