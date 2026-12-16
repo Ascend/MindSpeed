@@ -1,5 +1,7 @@
 # API参考
 
+各钩子的调用时序见[核心调用流程](./core_call_flow.md)。
+
 ## MindSpeedFeature基类
 
 `mindspeed.features_manager.feature.MindSpeedFeature` 继承 MA 的特性基类，使用 MindSpeed 自身的 `patch_manager` 管理补丁归属。特性注册到 MA 的统一 `FeaturesManager` 列表。
@@ -65,7 +67,7 @@ def pre_validate_args(self, args):
 def validate_args(self, args: Namespace)
 ```
 
-**作用**：参数校验核心方法，用于对解析完成后的参数进行业务规则校验。
+**作用**：在全部特性的 `post_validate_args` 执行完毕后，检查最终参数是否满足业务规则。
 
 **使用示例：**
 
@@ -81,7 +83,7 @@ def validate_args(self, args):
 def post_validate_args(self, args: Namespace)
 ```
 
-**作用**：在参数校验后执行依赖最终配置的检查。例如 MoE 前反向重叠在此阶段检查 noop 层的位置。CP 参数归一化应在 `pre_validate_args` 中完成。
+**作用**：在 Megatron 原生校验通过后恢复临时值，或执行依赖原生推导结果的检查。例如 MoE 前反向重叠在此阶段检查 noop 层的位置。此阶段结束后，管理器再调用特性的 `validate_args`。
 
 - **6. `pre_register_patches`**
 
@@ -89,7 +91,7 @@ def post_validate_args(self, args: Namespace)
 def pre_register_patches(self, patch_manager: MindSpeedPatchesManager, args: Namespace)
 ```
 
-**作用**：在导入Megatron之前注册patch。
+**作用**：在本轮常规补丁之前注册预补丁，由管理器统一应用。
 
 - **7. `register_patches`**
 
@@ -99,7 +101,7 @@ def register_patches(self, patch_manager: MindSpeedPatchesManager, args: Namespa
 
 **作用**：注册特性相关的功能patch。
 
-**触发条件**：只有当 `is_need_apply(args)` 返回True时才会被调用。
+**触发条件**：`is_need_apply(args)` 为真且该特性的常规补丁阶段尚未标记为已应用。
 
 **使用示例：**
 
@@ -120,8 +122,8 @@ def is_need_apply(self, args)
 **判断逻辑**：
 
 ```python
-return (self.optimization_level <= args.optimization_level and getattr(args, self.feature_name, None)) \
-    or self.default_patches
+args_level = self._parse_optimization_level(getattr(args, "optimization_level", 2))
+return (self.optimization_level <= args_level and getattr(args, self.feature_name, None)) or self.default_patches
 ```
 
 - **9. `incompatible_check`**
