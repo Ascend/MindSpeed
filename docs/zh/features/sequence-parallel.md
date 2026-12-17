@@ -27,8 +27,8 @@
 
 序列并行依赖张量并行，因此启用序列并行，需在训练脚本中加入以下参数配置：
 
-`--tensor-model-parallel-size  N  # 设置张量模型并行大小，N为单个并行组内的NPU数目`
-`--sequence-parallel      # 开启序列并行`
+`--tensor-model-parallel-size N  # 设置张量模型并行大小，N为单个并行组内的NPU数目`
+`--sequence-parallel # 开启序列并行`
 
 ## 使用效果
 

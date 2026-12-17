@@ -1,6 +1,6 @@
 # DeepSeek Sparse Attention（DSA）
 
-MindSpeed 基于 Megatron-Core 的 DSA 实现，提供 NPU 稀疏注意力、Indexer、KL loss 融合算子、矩阵吸收和 KVAllGather 上下文并行适配。
+MindSpeed 基于 Megatron-Core 的 DSA 实现，提供 NPU 稀疏注意力、Indexer、KL Loss 融合算子、矩阵吸收和 KVAllGather 上下文并行适配。
 
 ## 使用方法
 

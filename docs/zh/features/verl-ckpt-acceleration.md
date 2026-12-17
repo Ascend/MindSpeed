@@ -6,7 +6,7 @@
 
 ## 解决方案
 
-为突破上述问题针对原生megatron和torch的耗时严重的部分校验逻辑做了跳过处理，用户可以通过参数控制是否跳过这部分校验加速load和save ckpt。
+为解决上述问题针对原生megatron和torch的耗时严重的部分校验逻辑做了跳过处理，用户可以通过参数控制是否跳过这部分校验加速load和save ckpt。
 
 ## 使用场景
 
@@ -14,7 +14,7 @@
 
 ## 使用方法
 
-需在训练脚本中加入以下参数，即可开启ckpt load和save加速
+需在训练脚本中加入以下参数，即可开启ckpt load和save加速。
 `+actor_rollout_ref.actor.megatron.override_transformer_config.ckpt_acceleration=True`
 
 ## 使用效果

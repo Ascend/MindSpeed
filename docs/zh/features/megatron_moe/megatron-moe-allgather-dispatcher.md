@@ -15,7 +15,7 @@ local_hidden_states = torch.gather(global_hidden_states, 0, self.global_local_ma
 
 ### 2. 异步通信
 
-在 Allgather dispatcher 分支中，permute 函数开头会分别对 hidden_states、max_ind、max_prob 三个数据做 allgather 通信，这些操作为串行操作，但各计算任务之间并非串行依赖关系。
+在 Allgather dispatcher 分支中，permute 函数开头会分别对 hidden_states、max_ind、max_prob 三个数据做 Allgather 通信，这些操作为串行操作，但各计算任务之间并非串行依赖关系。
 
 ## 解决方案
 
@@ -31,7 +31,7 @@ local_hidden_states = torch.gather(global_hidden_states, 0, self.global_local_ma
 
 **后端限制：** 开启本文通信隐藏优化时，必须设置 `--moe-grouped-gemm --transformer-impl transformer_engine`。
 
-本优化策略适用于部署了Megatron-Core MoE（Mixture of Experts）架构的深度学习模型,
+本优化策略适用于部署了Megatron-Core MoE（Mixture of Experts）架构的深度学习模型，
 并开启 `--moe-token-dispatcher-type allgather`。
 
 ## 使用方法

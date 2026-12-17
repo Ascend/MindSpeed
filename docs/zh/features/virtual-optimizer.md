@@ -2,7 +2,7 @@
 
 ## 背景与挑战
 
-在大集群训练中，PP的增大会对前几个stage造成较大的显存压力；同时我们观察到，在增大梯度累积的情况下，优化器部分的一二阶动量显存swap的开销可忽略不计，因此可通过将优化器部分的显存swap到CPU上来节省整网显存，而当前分布式优化器逻辑复杂，并且与各种通信并行（如overlap-grad-reduce/overlap-param-gather等）相互耦合，因此实现一套Swap优化器显存的系统较为复杂。
+在大集群训练中，PP的增大会对前几个Stage造成较大的显存压力；同时我们观察到，在增大梯度累积的情况下，优化器部分的一二阶动量显存swap的开销可忽略不计，因此可通过将优化器部分的显存swap到CPU上来节省整网显存，而当前分布式优化器逻辑复杂，并且与各种通信并行（如overlap-grad-reduce/overlap-param-gather等）相互耦合，因此实现一套Swap优化器显存的系统较为复杂。
 
 ## 解决方案
 
@@ -41,8 +41,8 @@ state['exp_avg_sq'] = torch_npu.empty_with_swapped_memory(p.size(), device=p.dev
 当需要对优化器部分的显存进行Swap时，有以下几种情况：
 
 1. 希望Swap掉所有的一二阶动量，则可以采用`--virtual-optimizer all`指定。
-2. 希望每一个PP Stage Swap同样大小的显存（如我希望每个Stage swap掉2GB的显存），则可以采用`--virtual-optimizer 2.0`指定。
-3. 希望每一个PP Stage Swap不同的显存（假设有四个PP Stage，我分别希望Swap掉6GB 5GB 4GB 3GB的显存），则可以采用`--virtual-optimizer 6 5 4 3`指定。
+2. 希望每一个PP Stage Swap同样大小的显存（如我希望每个Stage Swap掉2GB的显存），则可以采用`--virtual-optimizer 2.0`指定。
+3. 希望每一个PP Stage Swap不同的显存（假设有四个PP Stage，我分别希望Swap掉6GB、5GB、4GB、3GB的显存），则可以采用`--virtual-optimizer 6 5 4 3`指定。
 
 推荐配置：
 

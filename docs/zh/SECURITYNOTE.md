@@ -11,7 +11,7 @@
 
 ## 运行用户建议
 
-- 基于安全性考虑，建议您在执行任何命令时，避免使用root等管理员类型账户执行，遵循权限最小化原则。
+- 基于安全性考虑，建议用户在执行任何命令时，避免使用root等管理员类型账户执行，遵循权限最小化原则。
 
 ## 文件权限控制
 
@@ -60,18 +60,18 @@
 
 |      类型      |                                           开源代码地址                                           |                            文件名                             |             公网IP地址/公网URL地址/域名/邮箱地址             |                   用途说明                    |
 | :------------: |:------------------------------------------------------------------------------------------:|:----------------------------------------------------------:| :----------------------------------------------------------: |:-----------------------------------------:|
-|  开源引入  |      <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/sharded_moe.py>       |                   mindspeed/moe/gate.py                    |          <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/sharded_moe.py>       |             deepspeed moe源码地址             |
+|  开源引入  |      <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/sharded_moe.py>       |                   mindspeed/moe/gate.py                    |          <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/sharded_moe.py>       |             deepspeed MoE源码地址             |
 |  开源引入  |      <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/sharded_moe.py>       |                   mindspeed/moe/gate.py                    |          <https://arxiv.org/pdf/2006.16668.pdf>       |              开源引入TopKGate类实现              |
 |  开源引入  |     <https://github.com/tensorflow/mesh/blob/master/mesh_tensorflow/transformer/moe.py>      |                   mindspeed/moe/gate.py                    |          <https://arxiv.org/pdf/2202.08906.pdf>       |            开源引入apply_z_loss实现             |
-|  开源引入  |      <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/sharded_moe.py>       |                 mindspeed/moe/moe_layer.py                 |          <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/sharded_moe.py>       |             deepspeed moe源码地址             |
+|  开源引入  |      <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/sharded_moe.py>       |                 mindspeed/moe/moe_layer.py                 |          <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/sharded_moe.py>       |             deepspeed MoE源码地址             |
 |  开源引入  |      <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/sharded_moe.py>       |                 mindspeed/moe/moe_layer.py                 |          <https://arxiv.org/pdf/2006.16668.pdf>       |              开源引入MOELayer类实现              |
-|  开源引入  |         <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/layer.py>          |          mindspeed/moe/mixtral_parallel_mlpbm.py           |    <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/layer.py>    |             deepspeed moe源码地址             |
-|  开源引入  |         <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/layer.py>          |                    mindspeed/moe/moe.py                    |    <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/layer.py>    |             deepspeed moe源码地址             |
-|  开源引入  |      <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/sharded_moe.py>       |                   mindspeed/moe/utils.py                   |    <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/sharded_moe.py>    |             deepspeed moe源码地址             |
+|  开源引入  |         <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/layer.py>          |          mindspeed/moe/mixtral_parallel_mlpbm.py           |    <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/layer.py>    |             deepspeed MoE源码地址             |
+|  开源引入  |         <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/layer.py>          |                    mindspeed/moe/moe.py                    |    <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/layer.py>    |             deepspeed MoE源码地址             |
+|  开源引入  |      <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/sharded_moe.py>       |                   mindspeed/moe/utils.py                   |    <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/sharded_moe.py>    |             deepspeed MoE源码地址             |
 |  开源引入  | <https://github.com/NVIDIA/Megatron-LM/blob/main/megatron/core/transformer/moe/moe_utils.py> |                   mindspeed/moe/utils.py                   |   <https://github.com/NVIDIA/Megatron-LM/blob/main/megatron/core/transformer/moe/moe_utils.py>     |             megatron moe源码地址              |
 |  开源引入  |                       <https://github.com/pytorch/pytorch/pull/40762>                        |                   mindspeed/moe/utils.py                   |    <https://github.com/pytorch/pytorch/pull/40762>    |               alltoall实现源码                |
 |  开源引入  |      <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/sharded_moe.py>       |                   mindspeed/moe/utils.py                   |    <https://arxiv.org/pdf/2006.16668.pdf>    |                einsum论文地址                 |
-|  开源引入  |        <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/experts.py>         |                  mindspeed/moe/experts.py                  |     <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/experts.py>   |             deepspeed moe源码地址             |
+|  开源引入  |        <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/experts.py>         |                  mindspeed/moe/experts.py                  |     <https://github.com/microsoft/DeepSpeed/blob/master/deepspeed/moe/experts.py>   |             deepspeed MoE源码地址             |
 |  开源引入  |                               <https://github.com/HazyResearch/flash-attention>                               |              docs/zh/features/flash-attention.md              |                               <https://arxiv.org/pdf/2205.14135>                               |            flash-attention说明文档            |
 |  开源引入  |                                    <https://github.com/nvidia/megatron-lm>                                    |         docs/zh/features/virtual-pipeline-parallel.md         |               <https://dl.acm.org/doi/10.1145/3458817.3476209>       |       virtual-pipeline-parallel说明文档       |
 |  开源引入  |                            <https://github.com/feifeibear/long-context-attention>                             |          docs/zh/features/hybrid-context-parallel.md          |                               <https://arxiv.org/abs/2405.07719>                               |        hybrid-context-parallel说明文档        |
@@ -96,7 +96,7 @@
 
 ## 公开接口声明
 
-- MindSpeed已更新其接口策略，现在除了对原生megatron在昇腾设备的无缝支持，还新增了针对融合算子的公开接口。用户在使用时，可以直接调用这些新增的融合算子接口，以充分利用MindSpeed在特定计算任务上的优化能力。
+- MindSpeed已更新其接口策略，现在除了对原生Megatron在昇腾设备的无缝支持，还新增了针对融合算子的公开接口。用户在使用时，可以直接调用这些新增的融合算子接口，以充分利用MindSpeed在特定计算任务上的优化能力。
 
 ### 判断函数是否为公开接口
 
@@ -118,7 +118,7 @@
 | 用户通过nltk.download下载语料库            | 用户在代码内部使用nltk.download来实现语料库的下载 | 随机端口     | 文件来源若不可信，在文件加载时可能存在反序列化漏洞，导致文件被篡改。|
 | 用户通过nltk.load加载数据            | 用户在代码内部使用nltk.load加载语料库数据 | 随机端口     | 底层可能调用pickle模块，存在反序列化漏洞，若数据来源不可信，存在潜在安全风险 |
 | 使用`from_pretrained`信任特定代码，使用相关模型的实现 | 调用`from_pretrained`函数，设置`trust_remote_code=True` | 随机端口   | 如果trust_remote_code=True，下载的代码可能包含恶意逻辑或后门，威胁系统安全。但同时已设置local_files_only=True，程序仅会运行本地的文件来规避风险。   |
-| 调用auto_settings进行训练任务时，新增端口           | torchrun拉起训练端口 auto_settings通过此端口指定MindSpeed拉起特定配置采集Profiling信息 | [1024, 65535]内 |业务需要，无风险     |
+| 调用auto_settings进行训练任务时，新增端口           | torchrun拉起训练端口 auto_settings通过此端口指定MindSpeed启动特定配置采集Profiling信息 | [1024, 65535]内 |业务需要，无风险     |
 | 使用MindSpeed master分支进行训练任务时，新增48个端口           | MindSpeed 调用 Megatron 原生函数 `mpu.initialize_model_parallel` 来初始化模型并行组，并通过使用 PyTorch 分布式训练相关的 API 来启动任意任务。| [1024,65535]内  | 网络配置错误可能引发端口冲突或连接问题，影响训练效率。       |
 | 使用MindSpeed core_0.12.1相关分支进行训练任务时，新增48个端口       | MindSpeed 调用 Megatron 原生函数 `mpu.initialize_model_parallel` 来初始化模型并行组，并通过使用 PyTorch 分布式训练相关的 API 来启动任意任务。| [1024,65535]内  | 网络配置错误可能引发端口冲突或连接问题，影响训练效率。       |
 | 使用MindSpeed core_0.9.0分支进行训练任务时，新增48个端口       | MindSpeed 调用 Megatron 原生函数 `mpu.initialize_model_parallel` 来初始化模型并行组，并通过使用 PyTorch 分布式训练相关的 API 来启动任意任务。| [1024,65535]内  | 网络配置错误可能引发端口冲突或连接问题，影响训练效率。       |

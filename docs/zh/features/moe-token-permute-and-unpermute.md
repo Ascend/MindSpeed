@@ -4,9 +4,9 @@
 
 在MoE架构中，MoEAlltoAllTokenDispatcher调度器负责将token令牌分配给各个专家进行处理，并将处理后的结果重新组合回原始的token顺序。这个过程通常涉及到以下步骤：
 Token路由：确定每个token应该由哪个专家处理。这可以通过专家门控机制（gating mechanism）来完成，门控机制为每个token选择最适合的专家。
-数据重排(Permute)：将token按选择的专家进行分组，以便每个专家可以并行处理属于它的token。这通常涉及到对token的重排操作。
+数据重排（Permute）：将token按选择的专家进行分组，以便每个专家可以并行处理属于它的token。这通常涉及到对token的重排操作。
 专家处理：每个专家并行处理属于它的token。
-结果重组(Unpermute)：处理完成后，需要将来自不同专家的结果重组回原始的token顺序。
+结果重组（Unpermute）：处理完成后，需要将来自不同专家的结果重组回原始的token顺序。
 在上述流程中，数据重排和结果重组步骤是性能瓶颈之一。这是因为这两个步骤涉及到大量的数据移动，特别是在使用分布式训练时。
 
 ## 解决方法
@@ -17,7 +17,7 @@ Token路由：确定每个token应该由哪个专家处理。这可以通过专�
 
 **后端限制：** 与 Grouped GEMM 或 MoE 通信隐藏组合时，必须设置 `--transformer-impl transformer_engine`。
 
-1. 启动脚本添加`--moe-permute-fusion` 或  `--use-fused-moe-token-permute-and-unpermute`。两者等价，但推荐优先使用`--moe-permute-fusion`。
+1. 启动脚本添加`--moe-permute-fusion` 或 `--use-fused-moe-token-permute-and-unpermute`。两者等价，但推荐优先使用`--moe-permute-fusion`。
 2. 建议如下配置获得最佳性能，否则某些场景开启该融合算子可能性能劣化。
 设置 `--moe-token-dispatcher-type alltoall --expert-tensor-parallel-size 1`。
 

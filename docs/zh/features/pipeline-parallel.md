@@ -31,7 +31,7 @@
 ## 使用方法
 
 启用流水线并行，需在训练脚本中加入以下参数配置：
-`--pipeline-model-parallel-size  N      # N表示流水线并行的阶段数，即参与并行训练的NPU数量`
+`--pipeline-model-parallel-size N      # N表示流水线并行的阶段数，即参与并行训练的NPU数量`
 用户需根据实际需求进行配置，其缺省值为1。
 
 ## 使用效果

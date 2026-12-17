@@ -1,4 +1,4 @@
-# Flash attention 
+# Flash Attention
 
 ## 背景与挑战
 
@@ -6,7 +6,7 @@
 
 ## 解决方案
 
-为了克服上述挑战，引入了Flash Attention技术。Flash Attention是一种高效的注意力机制，旨在在保持模型性能的同时，显著降低Transformer模型在处理长序列时的计算时间和内存开销。加速注意力的关键在于优化IO访存，即降低片上内存的读/写次数。
+为了克服上述挑战，引入了Flash Attention技术。Flash Attention是一种高效的注意力机制，旨在在保持模型性能的同时，显著降低Transformer模型在处理长序列时的计算时间和内存开销。加速注意力的关键在于优化I/O访存，即降低片上内存的读/写次数。
 
 Flash Attention是一种优化IO访存开销的精确注意力方法，原理如图1所示，通过Tiling切片、重计算、Kernel Fusion等方式来减少高带宽内存（片上内存）和SRAM之间的内存读/写次数。NPU侧提供了相同解决方案，该融合算子的详细接口与使用说明请参见融合算子API清单中的fusion_attention接口。
 

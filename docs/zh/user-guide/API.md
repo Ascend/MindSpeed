@@ -2,7 +2,7 @@
 
 ## MindSpeedFeature基类
 
-`mindspeed.features_manager.feature.MindSpeedFeature` 继承 MA 的特性基类，使用 MindSpeed 自身的 `patch_manager` 管理补丁归属。特性注册到 MA 的统一 `FeaturesManager` 列表。
+`mindspeed.features_manager.feature.MindSpeedFeature` 继承 MegatronAdaptor 的特性基类，使用 MindSpeed 自身的 `patch_manager` 管理补丁归属。特性注册到 MA 的统一 `FeaturesManager` 列表。
 
 - **1. `__init__`**
 

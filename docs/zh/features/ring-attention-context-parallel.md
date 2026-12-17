@@ -2,7 +2,7 @@
 
 ## 背景与挑战
 
-从生成式AI到科研模型，长序列训练正在变得非常重要。 在生成式AI领域，会话式AI、长文档摘要和视频生成等任务都需要在空间和时间层面对长上下文进行推理。 同样，章节和书籍级别的摘要（数万甚至数十万字）在会话式AI和摘要任务中也非常重要。现有的数据、张量和流水线等并行方法无法在序列维度进行切分。当序列维度(S)增长时，训练内存开销会以 $O$($S^2$) 的速度增长。因此需要针对长序列场景进行特定的优化解决长训练场景的训练需求。
+从生成式AI到科研模型，长序列训练正在变得非常重要。在生成式AI领域，会话式AI、长文档摘要和视频生成等任务都需要在空间和时间层面对长上下文进行推理。同样，章节和书籍级别的摘要（数万甚至数十万字）在会话式AI和摘要任务中也非常重要。现有的数据、张量和流水线等并行方法无法在序列维度进行切分。当序列维度(S)增长时，训练内存开销会以 $O$($S^2$) 的速度增长。因此需要针对长序列场景进行特定的优化解决长训练场景的训练需求。
 
 ## 解决方案
 
@@ -20,7 +20,7 @@ Ring Attention借鉴了分块Softmax原理，在不需要获取整个序列的�
 
 **后端限制：** CP>1 必须设置 `--transformer-impl transformer_engine`。
 
-当使用GPT类模型进行训练，同时数据进MoE层时实际序列长度8K以上。
+当使用GPT类模型进行训练且数据需要进入MoE层时，实际序列长度通常在8K以上。
 
 不同于Ulysses方案，该方案不需要确保head_size被cp_size整除。
 
@@ -43,9 +43,9 @@ Ring Attention借鉴了分块Softmax原理，在不需要获取整个序列的�
 | --seq-length [int]                       | 输入序列的长度。                                                                                                                                                     |
 | --use-cp-send-recv-overlap               | 建议开启，开启后支持send receive overlap功能。                                                                                                                            |
 | --attention-mask-type [general/causal]   | 可选，默认 causal（因果掩码）；general 为非因果全量计算。EOD Reset 仅支持 causal。                                                                                                          |
-| --cp-comm-type <b>p2p</b> | 长序列并行算法选项，默认项为`p2p`, 开启Ring Attention。                                                                                     |
+| --cp-comm-type <b>p2p</b> | 长序列并行算法选项，默认项为`p2p`，开启Ring Attention。                                                                                     |
 | --megatron-cp-in-bnsd                    | 开启后，FA使用BNSD计算。                                                          |
-| --cp-window-size [int]                   | 可选，默认为`1`，即使用原始的Ring Attention算法；当设置为大于`1`时，即使用Double Ring Attention算法，优化原始Ring Attention性能，--cp-window-size即为算法中双层Ring Attention的内层窗口大小，该值必须小于 CP 度数且能整除 CP 度数。|
+| --cp-window-size [int]                   | 可选，默认为1，即使用原始的Ring Attention算法；当设置为大于`1`时，即使用Double Ring Attention算法，优化原始Ring Attention性能，--cp-window-size即为算法中双层Ring Attention的内层窗口大小，该值必须小于 CP 度数且能整除 CP 度数。|
 
 TENPU 的 Ring 更新统一调用 `torch_npu.npu_ring_attention_update`，不再提供融合开关或小算子回退。
 
@@ -69,6 +69,6 @@ TENPU 的 Ring 更新统一调用 `torch_npu.npu_ring_attention_update`，不再
 ## 注意事项
 
 1. CP>1 时需设置 `--transformer-impl transformer_engine`，并开启 Flash Attention。EOD Reset 仅支持 causal mask，详见 [EOD Reset](eod-reset.md)。
-2. 在使用GPT类模型进行训练的场景下，建议`attention-mask-type`设置为`causal`。
-3. 在8k的序列长度情况下，由于计算的时间缩短，cp功能分割之后的send receive的时间反而会长于计算时间，造成性能的下降，所以建议配置seq-length / context-parallel-size> 8k以获取最佳效果。具体公式参考：S/(Talpha) >= 1/(Wbeta)，其中，S=seq-length / context-parallel-size， T表示芯片的理论算力，alpha表示计算效率，W表示理论通信带宽，beta表示带宽利用率。
-4. 内层窗口`--cp-window-size`增大时，通信与计算并发程度更高，但是计算、通信并发时可能由于片上内存带宽抢占，整体效率下降，需要结合实际场景进行调试，例如Llama2裁剪模型32k序列长度，cp为16且无其他并行切分时，实测内层窗口大小为2时性能最优。
+2. 在使用GPT类模型进行训练的场景下，建议`--attention-mask-type`设置为`causal`。
+3. 在8k的序列长度情况下，由于计算的时间缩短，CP功能分割之后的send receive的时间反而会长于计算时间，造成性能的下降，所以建议配置seq-length / context-parallel-size> 8k以获取最佳效果。具体公式参考：S/(Talpha) >= 1/(Wbeta)，其中，S=seq-length / context-parallel-size，T表示芯片的理论算力，alpha表示计算效率，W表示理论通信带宽，beta表示带宽利用率。
+4. 内层窗口`--cp-window-size`增大时，通信与计算并发程度更高，但是计算、通信并发时可能由于片上内存带宽抢占，整体效率下降，需要结合实际场景进行调试，例如Llama2裁剪模型32k序列长度，CP为16且无其他并行切分时，实测内层窗口大小为2时性能最优。

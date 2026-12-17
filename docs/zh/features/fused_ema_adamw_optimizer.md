@@ -10,7 +10,7 @@
 
     ema_params = ema_decay * ema_params + (1 - ema_decay) * model_params
 
-```model_params```为模型参数，```ema_decay```为超参数。其中，```ema_decay```可在训练脚本中使用'--ema-decay 数值'来指定，若脚本中未指定，则默认ema_decay为0.9999。<br>
+`model_params`为模型参数，`ema_decay`为超参数。其中，`ema_decay`可在训练脚本中使用“--ema-decay 数值”来指定，若脚本中未指定，则默认ema_decay为0.9999。<br>
 
 ## 使用场景
 

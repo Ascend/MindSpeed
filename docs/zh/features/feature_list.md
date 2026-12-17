@@ -104,7 +104,7 @@
       <td><a href="../features/rms_norm.md">Ascend rms_norm 融合算子</a></td>
     </tr>
     <tr>
-      <td><a href="../features/swiglu.md">Ascend swiglu 融合算子</a></td>
+      <td><a href="../features/swiglu.md">Ascend SwiGLU 融合算子</a></td>
     </tr>
     <tr>
       <td><a href="../features/rotary-embedding.md">Ascend rotary_embedding 融合算子</a></td>

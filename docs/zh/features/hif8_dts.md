@@ -10,7 +10,7 @@ HiF8（Hybrid Float8）是一种动态的低精度浮点数据格式，具备 1 
 
 MindSpeed 为 HiF8 DTS 训练提供了 **Step Recovery** 特性，在框架层对 `train_step` 进行事务化封装：
 
-1. **NaN/Inf 检测**：在 optimizer commit 前检查 loss、grad norm 及 optimizer overflow 标志，判定当前 step 是否有效。
+1. **NaN/Inf 检测**：在 optimizer commit 前检查 Loss、grad norm 及 optimizer overflow 标志，判定当前 step 是否有效。
 2. **全 rank 失败同步**：通过 `all_reduce(MAX)` 在 world group 上同步失败决策和失败原因，确保所有 rank 一致地重试，避免因 pipeline-only rank 的 optimizer all-reduce 未覆盖而导致的拓扑不一致。
 3. **瞬态状态清理**：清除梯度、optimizer overflow 标志及挂起的异步通信，但 **不触碰** 参数更新、optimizer 动量/方差、scheduler 状态、global step 和 consumed-sample 计数器（这些仅在成功 attempt 后提交）。
 4. **HiF8 amax 历史重置**：调用 TransformerEngineNPU 的 `FP8GlobalStateManager.reset_fp8_amax_history()` 接口，清除被污染的 amax 历史，使后续 step 从干净的 scale factor 重新开始。
@@ -67,7 +67,7 @@ HiF8 DTS recipe 提供以下可调参数，用于控制 amax 收集与 scale fac
 
 | 参数 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `--hif8-input-margin` | int | 11 | 输入/激活 tensor 的保护位数，推荐范围 9-11 |
+| `--hif8-input-margin` | int | 11 | 输入/激活 Tensor 的保护位数，推荐范围 9-11 |
 | `--hif8-weight-margin` | int | 12 | 权重 tensor 的保护位数，推荐范围 11-12 |
 | `--hif8-grad-margin` | int | 11 | 梯度 tensor 的保护位数，推荐范围 9-11 |
 | `--hif8-amax-collect-interval` | int | 5 | warmup 阶段长度（迭代数）。在此期间每步收集 amax，推荐范围 5-20 |

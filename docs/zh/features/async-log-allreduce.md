@@ -31,9 +31,9 @@ Async Log Allreduce 特性通过以下方式解决上述挑战：
 
 ## 使用方法
 
-在训练脚本中添加 `--async-log-allreduce`，默认关闭。使用 `pretrain_gpt.py` 的 loss 接口，无须在 `loss_func` 中手动发起日志 all-reduce。
+在训练脚本中添加 `--async-log-allreduce`，默认关闭。使用 `pretrain_gpt.py` 的 Loss 接口，无须在 `loss_func` 中手动发起日志 all-reduce。
 
-自定义 loss 函数的第三个返回值应为指标字典：每项是包含“损失和、token 数”的二元素 Tensor，或已完成归约的标量 Tensor。不同 microbatch 的指标名称和形状必须一致。
+自定义 Loss 函数的第三个返回值应为指标字典：每项是包含“损失和、token 数”的二元素 Tensor，或已完成归约的标量 Tensor。不同 microbatch 的指标名称和形状必须一致。
 
 ## 使用效果
 

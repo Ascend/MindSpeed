@@ -22,7 +22,7 @@ Bucket机制：设立一个临时存储区（Bucket），用于暂存反向传�
 
 ## 使用方法
 
-需在训练脚本中加入以下参数，即可激活异步DDP优化算法。
+需在训练脚本中加入以下参数，即可激活异步DDP优化算法：
 `--use-distributed-optimizer`
 `--overlap-grad-reduce`
 

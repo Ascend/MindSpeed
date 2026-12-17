@@ -10,7 +10,7 @@
 
 [3] TP的首节点通过 `megatron/core/datasets/gpt_dataset.py`-`def _get_ltor_masks_and_position_ids` 生成AttnMask。
 
-[4] TP其他节点，直接生成与首节点相同shape的empty矩阵，通过broadcast获取首节点生成的AttnMask。
+[4] TP其他节点，直接生成与首节点相同shape的empty矩阵，通过Broadcast获取首节点生成的AttnMask。
 
 Tips: 以上操作默认开启，生成的AttnMask全部为下三角形状，可以通过 `--no-create-attention-mask-in-dataloader` 关闭。
 

@@ -4,10 +4,10 @@
 
 | 配置命令                    | 命令含义                                                                                                    |
 |-------------------------|---------------------------------------------------------------------------------------------------------|
-| --profile               | 打开profile开关                                                                                             |
+| --profile               | 打开Profile开关                                                                                             |
 | --profile-step-start    | 配置开始采集步，未配置时默认为10，配置举例：--profile-step-start 30                                                        |
 | --profile-step-end      | 配置结束采集步，必须大于开始步，未配置时默认为12，配置举例：--profile-step-end 35                                                          |
-| --profile-level         | 配置采集等级，未配置时默认为level0，可选配置：level0，level1，level2，配置举例：--profile-level level1                        |
+| --profile-level         | 配置采集等级，未配置时默认为level0，可选配置：level0、level1、level2，配置举例：--profile-level level1                        |
 | --profile-with-cpu      | 打开CPU信息采集开关                                                                                             |
 | --profile-with-stack    | 打开stack信息采集开关                                                                                           |
 | --profile-with-memory   | 打开memory信息采集开关，配置本开关时需打开--profile-with-cpu                                                              |

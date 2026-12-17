@@ -6,29 +6,29 @@
 
 ## 解决方案
 
-为了解决多模态场景下ZeRO3通信域过大带来额外开销过大的问题，采用分层ZeRO，其将优化器状态进行ZeRO1，micro-batch中使用ZeRO3参数进行参数重建；在运行时参数是重建参数的视图，用后销毁完整参数；每次优化器更新前将梯度同步到ZeRO1，更新后将ZeRO1参数同步到ZeRO3。达到和TP+ZeRO1近似的内存节省效果，同时具有较好的通信隐藏。
+为了解决多模态场景下ZeRO3通信域过大带来额外开销过大的问题，采用分层ZeRO，其将优化器状态进行ZeRO1，micro-batch中使用ZeRO3参数进行参数重建；在运行时参数是重建参数的视图，用后销毁完整参数；每次优化器更新前将梯度同步到ZeRO1，更新后将ZeRO1参数同步到ZeRO3，达到和TP+ZeRO1近似的内存节省效果，同时具有较好的通信隐藏。
 
 ### 解决思路
 
 #### 通信组与参数划分
 
-ZeRO1通信组 : 全部dp并行的通信组；
-ZeRO3通信组: 部分dp并行的通信组, ZeRO1的通信组子集；
+ZeRO1通信组: 全部DP并行的通信组。
+ZeRO3通信组: 部分DP并行的通信组，ZeRO1的通信组子集。
 每个设备的LayerZeRO由ZeRO1和ZeRO3部分组成。
 
 #### 参数划分管理
 
-不同的ZeRO3通信组内local rank一致的设备上应保存一致的参数分片；
-所有的ZeRO3分片在dp域内进行划分；
-ZeRO1的参数划分将所有管理的可训练参数拉平为一维张量, 然后均匀划分到ZeRO1通信组设备；
+不同的ZeRO3通信组内local rank一致的设备上应保存一致的参数分片。
+所有的ZeRO3分片在dp域内进行划分。
+ZeRO1的参数划分将所有管理的可训练参数拉平为一维张量，然后均匀划分到ZeRO1通信组设备。
 一个ZeRO1通信组内进行参数与梯度同步。
 
 #### 参数同步与梯度同步
 
 在运行时各个阶段注册hook函数，正确实现运行逻辑：
-参数预取的重建和销毁；
-梯度内存申请和销毁；
-梯度的同步；
+参数预取的重建和销毁。
+梯度内存申请和销毁。
+梯度的同步。
 优化器梯度的同步。
 
 ## 使用场景
@@ -37,7 +37,7 @@ ZeRO1的参数划分将所有管理的可训练参数拉平为一维张量, 然�
 
 ## 使用方法
 
-在mindspeed中分层zero的入口是一个配置文件，通过生成配置文件，传入命令行参数即可使用该特性。
+在MindSpeed中分层ZeRO的入口是一个配置文件，通过生成配置文件，传入命令行参数即可使用该特性。
 
 ```bash
 --layerzero \
@@ -46,7 +46,7 @@ ZeRO1的参数划分将所有管理的可训练参数拉平为一维张量, 然�
 
 config.yml可配置项：
 
-```bash
+```yaml
     zero3_size: int  # ZeRO3通信组的大小，大于0的整数，一般在机内进行ZeRO3
     transformer_layers:  Optional[Iterable[torch.nn.Module]] = None   # 被包装层的class层级name： module.submodule.class
     param_dtype: Optional[Literal["fp16", "bf16", "fp32"]] = "fp16"   # 混合精度相关：运行时参数精度
@@ -60,10 +60,10 @@ config.yml可配置项：
 
 注意事项：
 
-1. 支持TP，CP，PP(1F1B）并行，梯度累积，梯度Offload；
-2. 模型的包装从MegatronModule替换为分层ZeRO，模型的开发中依赖MegatronModule的部分可能会失效；
-3. 对于OpenSoraPlan1.3，需要额外设置ignored_modules，忽视一些模块(nn.Module类型)，避免vae部分和text_encoder部分的参数重建，该配置选项是从model提取对应的模块，只需要给出属性名即可；
-4. CheckPoint序列化使用到了pickle组件，非授权用户不能拥有UnderFS存储目录及上层目录的写权限，否则可能造成CheckPoint被篡改引起pickle反序列化注入的风险。
+1. 支持TP、CP、PP(1F1B)并行、梯度累积、梯度Offload。
+2. 模型的包装从MegatronModule替换为分层ZeRO，模型的开发中依赖MegatronModule的部分可能会失效。
+3. 对于OpenSoraPlan1.3，需要额外设置ignored_modules，忽视一些模块(nn.Module类型)，避免VAE部分和text_encoder部分的参数重建，该配置选项是从model提取对应的模块，只需要给出属性名即可。
+4. Checkpoint序列化使用到了pickle组件，非授权用户不能拥有UnderFS存储目录及上层目录的写权限，否则可能造成CheckPoint被篡改引起pickle反序列化注入的风险。
 
 ## 使用效果
 

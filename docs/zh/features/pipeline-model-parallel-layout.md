@@ -2,7 +2,7 @@
 
 ## 背景与挑战
 
-Megatron的流水线并行（Pipeline Parallelism，PP）和虚拟流水线并行（Virtual Pipeline Parallelism，VPP）默认按 decoder 层数进行均匀切分。对于常规 dense 模型，这种方式通常可以满足训练需求；但在包含 embedding、loss、MTP 或不同计算开销 decoder 层的模型中，均匀切分可能导致不同流水 stage 的计算负载不均衡，进而增加流水线空泡并降低整体吞吐。
+Megatron的流水线并行（Pipeline Parallelism，PP）和虚拟流水线并行（Virtual Pipeline Parallelism，VPP）默认按 decoder 层数进行均匀切分。对于常规 dense 模型，这种方式通常可以满足训练需求；但在包含 embedding、Loss、MTP 或不同计算开销 decoder 层的模型中，均匀切分可能导致不同流水 stage 的计算负载不均衡，进而增加流水线空泡并降低整体吞吐。
 
 例如，在开启MTP或将 embedding、loss 计算纳入流水 stage 时，首尾 stage 可能承担额外计算；在 MoE 模型中，不同 stage 的 decoder 层数也可能需要按模型结构或性能 profiling 结果做非均匀划分。此时，仅依赖 `--num-layers-per-virtual-pipeline-stage` 无法表达每个 stage 的具体层类型和层数。
 

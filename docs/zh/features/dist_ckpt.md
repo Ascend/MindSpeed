@@ -11,7 +11,7 @@
 
 ## 使用场景
 
-支持TP,PP,CP,EP,VPP并行配置场景以及Megatron原生特性使能场景,暂未适配MindSpeed特性使能场景。
+支持TP、PP、CP、EP、VPP并行配置场景以及Megatron原生特性使能场景，暂未适配MindSpeed特性使能场景。
 
 ## 使用方法
 

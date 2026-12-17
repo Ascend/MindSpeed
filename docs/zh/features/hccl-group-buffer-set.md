@@ -17,7 +17,7 @@
 
 * 自动配置
 `--hccl-group-buffer-adaptive`
-**注意:**
+**注意：**
     * 开启该特性后，会自适应设置tp、cp、pp相关通信组大小。
     * 对于ep相关的通信组（例如exp、tp_exp、tp），用户可自行根据当前模型MoE负载不均衡的程度指定系数--hccl-ep-group-buffer-adaptive-factor，从而得到合适的通信域缓冲区，该系数代表当前负载不均衡的程度。例如，设置--hccl-ep-group-buffer-adaptive-factor大小为1，代表的是负载均衡情况下需要开启的buffer大小；设置为n，代表当前缓冲区大小是负载均衡情况下的n倍，n配置过大有可能会导致OOM。
 
@@ -40,4 +40,4 @@ LLaMA系列模型，开启自适应方案，性能不下降的同时可以节约
 
 ## 使用限制
 
-本特性依赖PTA:FrameworkPTAdapter 7.0.RC1.B020（包含该版本）之后的版本。
+本特性依赖TorchNPU:FrameworkPTAdapter 7.0.RC1.B020（包含该版本）及之后的版本。

@@ -12,11 +12,11 @@
 
 #### Python脚本侧实现
 
-将张量进行进一步切分（2/4/8份），通过Python脚本的方式实现每个子tensor之间计算和通信的并行，从而增大计算和通信流的利用率；
+将张量进行进一步切分（2/4/8份），通过Python脚本的方式实现每个子Tensor之间计算和通信的并行，从而增大计算和通信流的利用率。
 
 #### 融合算子实现
 
-基于MTE远端内存访问能力，以融合大Kernel方式在算子实现的内部将计算和通信任务分别拆分成更细粒度的子任务来实现相互的流水掩盖；
+基于MTE远端内存访问能力，以融合大Kernel方式在算子实现的内部将计算和通信任务分别拆分成更细粒度的子任务来实现相互的流水掩盖。
 
 ## 使用场景
 
@@ -26,14 +26,14 @@
 
 对于计算通信融合算子，目前已支持：
 
-1. MATMUL_ALL_REDUCE融合算子（先计算后通信）及其确定性计算；
-2. MATMUL_REDUCE_SCATTER融合算子（先计算后通信）及其确定性计算；
-3. ALL_GATHER_MATMUL, ALL_GATHER_MATMUL_V2融合算子（先通信后计算）（V2版本接口支持ALL_GATHER中间结果获取）；
-4. 量化场景：MATMUL_ALL_REDUCE融合算子支持fp16格式的w8A16伪量化，粒度包含per tensor / per channel / per group；
+1. MATMUL_ALL_REDUCE融合算子（先计算后通信）及其确定性计算。
+2. MATMUL_REDUCE_SCATTER融合算子（先计算后通信）及其确定性计算。
+3. ALL_GATHER_MATMUL, ALL_GATHER_MATMUL_V2融合算子（先通信后计算）（V2版本接口支持ALL_GATHER中间结果获取）。
+4. 量化场景：MATMUL_ALL_REDUCE融合算子支持fp16格式的w8A16伪量化，粒度包含per tensor / per channel / per group。
 
 ## 使用方法
 
-当前计算通信并行有两种实现方法：python脚本使能、融合算子使能，两者选其一即可。两个方式都需要替换原Megatron框架中的ColumnParallelLinear和RowParallelLinear这两个class的forward函数，替换脚本已经根据MindSpeed指定Megatron版本进行编码和适配，位于mindspeed/core/tensor_parallel/lcal_coc/目录下。
+当前计算通信并行有两种实现方法：Python脚本使能、融合算子使能，两者选其一即可。两个方式都需要替换原Megatron框架中的ColumnParallelLinear和RowParallelLinear这两个class的forward函数，替换脚本已经根据MindSpeed指定Megatron版本进行编码和适配，位于mindspeed/core/tensor_parallel/lcal_coc/目录下。
 
 请根据需要选择下列两种场景中的一个进行使用。
 
@@ -52,29 +52,29 @@
 
 ATB安装方法：
 
-- 二进制包安装：安装CANN-NNAL包之后, source /usr/local/Ascend/nnal/atb/set_env.sh
+- 二进制包安装：安装CANN-NNAL包之后，source /usr/local/Ascend/nnal/atb/set_env.sh
 
 ```shell
 --use-ascend-coc
 --coc-fused-kernel # 注意：当前只支持TP=8的场景！
 ```
 
-融合算子的环境变量拥有更高优先级，即当 coc-parallel-num > 1 且 使能coc-fused-kernel时，前者不会生效。
+融合算子的环境变量拥有更高优先级，即当 coc-parallel-num > 1 且使能coc-fused-kernel时，前者不会生效。
 
 ## CFG自定义方法
 
-用户可以自定义mindspeed/core/tensor_parallel/lcal_coc/user_config.py中的coc_cfgs字典，来达到自定义COC的部分配置。
+用户可以自定义mindspeed/core/tensor_parallel/lcal_coc/user_config.py中的coc_cfgs字典，来达到自定义CoC的部分配置。
 
 【只对通过Python脚本使能的计算通信并行实现适用】
-'matmul_soc_friendly'：是否对输入matmul的张量做transpose/padding操作，使其以NPU亲和的shape进入Matmul算子从而获得一定性能提升，默认为True；
-'customized_coc': 自定义指定shape的matmul的COC切分份数，默认为{}。如果需要设置指定shape的matmul的CoC切分份数为1（不开COC）或与coc-parallel-num不同的值，可以按照这个例子设置：
+'matmul_soc_friendly'：是否对输入matmul的张量做transpose/padding操作，使其以NPU亲和的shape进入Matmul算子从而获得一定性能提升，默认为True。
+'customized_coc': 自定义指定shape的matmul的CoC切分份数，默认为{}。如果需要设置指定shape的matmul的CoC切分份数为1（不开COC）或与coc-parallel-num不同的值，可以按照这个例子设置：
 'customized_coc': {"[16384, 5120, 1920]": 8, "[16384, 1920, 5120]": 1}
 
 【只对通过融合算子使能的计算通信并行实现适用】
-'enable_coc_in_column_backward': 是否在ColumnParallelLinear的反向中使用COC（ColumnParallelLinear的反向中本来就有非互相依赖的计算通信并行），默认为False；
+'enable_coc_in_column_backward': 是否在ColumnParallelLinear的反向中使用COC（ColumnParallelLinear的反向中本来就有非互相依赖的计算通信并行），默认为False。
 
 【对脚本实现和融合算子实现都适用】
-'recompute_all_gather': 是否在ColumnParallelLinear的反向中重新计算all gather，默认为True。若为False，则将从前向保存all gather结果到反向，会减少反向计算时间但是会增加训练过程中的峰值内存占用；
+'recompute_all_gather': 是否在ColumnParallelLinear的反向中重新计算all gather，默认为True。若为False，则将从前向保存all gather结果到反向，会减少反向计算时间但是会增加训练过程中的峰值内存占用。
 
 ## COC融合算子使用效果
 
@@ -82,7 +82,7 @@ ATB安装方法：
 
 ## 注意事项
 
-暂不兼容 --use-ascend-mc2 特性 。
+暂不兼容 --use-ascend-mc2 特性。
 
 当前暂未适配MoE模型。
 

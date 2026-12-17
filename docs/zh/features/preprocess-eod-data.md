@@ -13,7 +13,7 @@ MindSpeed提供了数据预处理的工具，支持构建pack模式的预训练�
 
 ### 数据集下载
 
-数据集下载可以基于网页直接下载，也可以基于命令行下载，比如：
+数据集下载可以通过网页直接下载，也可以基于命令行下载，比如：
 
 ```shell
 mkdir dataset
@@ -27,7 +27,7 @@ cd ..
 #### 预训练数据集处理方法
 
 ```shell
-# 请按照您的真实环境 source set_env.sh 环境变量
+# 请按照真实环境 source set_env.sh 环境变量
 source /usr/local/Ascend/ascend-toolkit/set_env.sh
 cd Megatron-LM
 mv ../MindSpeed/tools/preprocess_data.py .
@@ -60,7 +60,7 @@ python ./preprocess_data.py \
     ]
     ```
 
-- `json-keys`：从文件中提取的列名列表，默认为 `text`，可以为 `text`, `input`, `title` 等多个输入，结合具体需求及数据集内容使用，如：
+- `json-keys`：从文件中提取的列名列表，默认为 `text`，可以为 `text`、`input`、`title` 等多个输入，结合具体需求及数据集内容使用，如：
 
     ```shell
     --json-keys text input output
@@ -76,7 +76,7 @@ python ./preprocess_data.py \
 
 预训练数据集处理结果如下：
 
-```shell
+```text
 ./dataset/alpaca_llama2_7b_text_document.bin
 ./dataset/alpaca_llama2_7b_text_document.idx
 ```
