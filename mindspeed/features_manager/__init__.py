@@ -51,6 +51,7 @@ from mindspeed.features_manager.recompute.recompute_method import RecomputeMetho
 from mindspeed.features_manager.tensor_parallel.mc2 import MC2Feature
 from mindspeed.features_manager.tensor_parallel.locl_coc import CoCFeature
 
+from mindspeed.features_manager.moe.deepep_v2 import DeepEPV2Feature
 from mindspeed.features_manager.moe.tp_extend_ep import MoETpExtendEpFeature
 from mindspeed.features_manager.moe.gmm import MoEGmmFeature
 from mindspeed.features_manager.moe.moonep import MoonepFeature
@@ -244,6 +245,7 @@ def add_moe_features(features_list: List[MindSpeedFeature]):
         [
             MoonepFeature(),
             MoEGmmFeature(),
+            DeepEPV2Feature(),
             MoETpExtendEpFeature(),
             MoESharedExpertsFeature(),
             MoEAllGatherOverLapFeature(),

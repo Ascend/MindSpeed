@@ -138,7 +138,7 @@
       <td><a href="../features/async-log-allreduce.md">异步日志全归约 (Async Log Allreduce)</a></td>
     </tr>
     <tr>
-      <td rowspan="9">Mcore MoE特性</td>
+      <td rowspan="10">Mcore MoE特性</td>
       <td><a href="../features/megatron_moe/megatron-moe-gmm.md">Ascend Megatron MoE GMM</a></td>
     </tr>
     <tr>
@@ -164,6 +164,9 @@
     </tr>
     <tr>
       <td><a href="../features/megatron_moe/megatron-moe-fix-router.md">MoE 固定路由</a></td>
+    </tr>
+    <tr>
+      <td>DeepEP V2（实验性）<br><code>--moe-token-dispatcher-type flex</code><br><code>--moe-flex-dispatcher-backend deepepv2</code><br>默认自动识别机型并推导每 rank 的 Buffer 容量，可用 <code>--moe-deepep-v2-machine-type global_clos</code> 和 <code>--moe-deepep-v2-max-tokens-per-rank</code> 覆盖</td>
     </tr>
     <tr>
       <td rowspan="4">关键场景特性</td>

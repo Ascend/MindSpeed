@@ -290,6 +290,8 @@ directories:
     type: upstream
   - path: "./mindspeed/core/transformer/mlp.py"
     type: upstream
+  - path: "./mindspeed/core/transformer/moe/deepep_v2_dispatcher.py"
+    type: upstream
   - path: "./mindspeed/core/transformer/moe/expert_placement/executor.py"
     type: upstream
   - path: "./mindspeed/core/transformer/moe/experts.py"
