@@ -175,28 +175,11 @@ MindSpeed Core适配 Megatron-LM core v0.18.0，解耦 MindSpeed、MegatronAdapt
 
 ## 更新说明
 
-### 新增特性
-
-- 适配Megatron-LM core_r0.18.0版本
-- 解耦MindSpeed、MegatronAdaptor和TransformerEngineNPU
-- 新增get_batch配置缓存特性
-
-### 删除特性
-
-- 删除特性Ascend Double Ring Attention长序列并行
-- 删除特性Ascend混合长序列并行
-- 删除特性Ascend重计算流水线独立调度
-- 删除特性Ascend高维张量并行
-- 删除特性Ascend Megatron MoE TP拓展EP
-- 删除特性专家并行动态负载均衡（数参互寻）
-- 删除特性Ascend PP支持动态形状
-- 删除特性Ascend PP支持多参数传递
-- 删除特性Ascend非对齐线性层
-- 删除特性Ascend非对齐Ulysses长序列并行
-
 ### 接口变更说明
 
-无
+- HiF8 延迟缩放，不再支持 --fp8-recipe hif8_delayed。请将训练脚本中的旧参数替换为 --fp8-format hif8 --fp8-recipe delayed。
+- MXFP8 32×32 二维量化不再支持 --fp8-recipe mxfp8-32x32，请使用 --fp8-recipe mxfp8 --mxfp8-2d-quantization 启用。
+- MoE Grouped GEMM 的权重布局与梯度累加融合独立配置。开启 --gmm-gradient-accumulation-fusion 不再自动启用打包权重，如需使用打包权重，请配置 --te-gmm-mode performance。
 
 ### 已解决问题
 
