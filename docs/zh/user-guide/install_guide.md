@@ -43,13 +43,13 @@
 > [!NOTE]
 >
 > - 使用镜像前，请先确认机器型号。最新镜像支持AArch64及X86_64架构，可通过uname -a命令确认当前环境是否符合要求。
-> - 配套镜像已预装CANN 9.2.0、TorchNPU 26.2.0、MindSpeed Core、Megatron-LM、MegatronAdaptor（MA）和TransformerEngineNPU（TENPU），可根据需要选用。
+> - 配套镜像已预装CANN 9.3.0、TorchNPU 26.3.0、MindSpeed Core、Megatron-LM、MegatronAdaptor（MA）和TransformerEngineNPU（TENPU），可根据需要选用。
 > - 若当前环境与提供的镜像不兼容，请选择[方式二：源码安装](#方式二源码安装)。
 > - 如果需要自定义构建镜像请参见[镜像概述](../../../docker/OVERVIEW.zh.md)。
 
 1. 获取镜像
 
-   最新镜像均配套[MindSpeed Core的26.2.0_core_r0.18.0分支](https://gitcode.com/Ascend/MindSpeed/tree/26.2.0_core_r0.18.0)，请按需[获取镜像](https://www.hiascend.com/developer/ascendhub/detail/ma_tenpu_mindspeed-core)。
+   最新镜像将配套[MindSpeed Core的26.3.0_core_r0.18.0分支](https://gitcode.com/Ascend/MindSpeed/tree/26.3.0_core_r0.18.0)，请按需[获取镜像](https://www.hiascend.com/developer/ascendhub/detail/ma_tenpu_mindspeed-core)。
    <!-- npu="950" id5 -->
    - <term>Ascend 950PR&950DT系列产品</term>：v26.2.0_core_r0.18.0-cann9.2.0-torch_npu2.10.0.post7-950-openeuler24.03-py3.12
 
@@ -143,7 +143,7 @@
    ```shell
    git clone https://gitcode.com/Ascend/MegatronAdaptor.git
    cd MegatronAdaptor
-   git checkout core_r0.18.0
+   git checkout 26.3.0_core_r0.18.0
    cd ..
    pip install -e MegatronAdaptor
    ```
@@ -153,7 +153,7 @@
    ```shell
    git clone https://gitcode.com/Ascend/TransformerEngineNPU.git
    cd TransformerEngineNPU
-   git checkout release_v2.17
+   git checkout 26.3.0_release_v2.17
    pip install -e . --no-build-isolation
    cd ..
    ```
@@ -169,7 +169,7 @@
    ```shell
    git clone https://gitcode.com/Ascend/MindSpeed.git
    cd MindSpeed
-   git checkout core_r0.18.0
+   git checkout 26.3.0_core_r0.18.0
    cd ..
    pip install -e MindSpeed
    ```
@@ -191,7 +191,7 @@
 
    ```shell
    # 注意：triton-ascend 3.2.0 及以下 Triton-Ascend和Triton 不能同时存在。需要先卸载社区 Triton，再安装 Triton-Ascend。
-   pip install triton-ascend==3.6.0 --extra-index-url=https://mirrors.huaweicloud.com/ascend/repos/pypi
+   pip install triton-ascend==3.6.0.post3 --extra-index-url=https://mirrors.huaweicloud.com/ascend/repos/pypi
    ```
 
 ## 卸载MindSpeed
