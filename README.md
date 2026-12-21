@@ -100,9 +100,9 @@ MindSpeed/
 
 | 软件                   | 版本                   |
 |----------------------|----------------------|
-| MindSpeed Core 分支    | 26.2.0_core_r0.18.0  |
+| MindSpeed Core 分支    | 26.3.0_core_r0.18.0  |
 | MegatronAdaptor      | 26.2.0_core_r0.18.0  |
-| TransformerEngineNPU | 26.2.0_release_v2.17 |
+| TransformerEngineNPU | 26.3.0_release_v2.17 |
 | Megatron-LM 版本       | core_v0.18.2               |
 | CANN 版本              | 9.2.0                |
 | PyTorch              | 2.10.0               |
@@ -162,7 +162,7 @@ pip uninstall -y transformer_engine
 # 安装 TENPU
 git clone https://gitcode.com/Ascend/TransformerEngineNPU.git
 cd TransformerEngineNPU
-git checkout 26.2.0_release_v2.17
+git checkout 26.3.0_release_v2.17
 cd ..
 pip install -e TransformerEngineNPU --no-build-isolation
 ```
@@ -176,7 +176,7 @@ pip install -e TransformerEngineNPU --no-build-isolation
 ```shell
 git clone https://gitcode.com/Ascend/MindSpeed.git
 cd MindSpeed
-git checkout 26.2.0_core_r0.18.0
+git checkout 26.3.0_core_r0.18.0
 cd ..
 pip install -e MindSpeed
 ```
