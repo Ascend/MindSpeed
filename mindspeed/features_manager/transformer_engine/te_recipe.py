@@ -49,6 +49,11 @@ class TeRecipeFeature(MindSpeedFeature):
             help='Enable MXFP8 32x32 2D block quantization for weights, used with --fp8-recipe mxfp8.',
         )
         group.add_argument(
+            '--fp8-dot-product-attention',
+            action='store_true',
+            help='Enable HiF8 FlashAttention with the Transformer Engine tensorwise recipe.',
+        )
+        group.add_argument(
             '--qat-scope',
             choices=['all', 'moe-only', 'linear-only', 'close'],
             default='all',
