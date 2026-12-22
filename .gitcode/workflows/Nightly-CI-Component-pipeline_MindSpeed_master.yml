@@ -95,3 +95,6 @@ stages:
         with:
           testcase_config_file: "resources/pytest_mindspeed_core.ini"
           image_label: "${{ env.NIGHTLY_IMAGE }}:${{ jobs.Prepare_image_tag.outputs.image_tag }}"
+          runs_on_type: "pytest"
+          runs_on_scope: "nightly"
+          runs_on_spec: "npu=8"
