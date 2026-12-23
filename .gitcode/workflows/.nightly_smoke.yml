@@ -12,19 +12,14 @@ on:
         required: true
         type: string
         description: "stage_0 本次发布的 Nightly 镜像完整地址"
-
       runs_on_type:
         required: false
         type: string
-        default: "pytest"
+        default: "arch=x86"
       runs_on_scope:
         required: false
         type: string
-        default: "nightly"
-      runs_on_spec:
-        required: false
-        type: string
-        default: "npu=8"
+        default: "k8s=public"
 
 permissions:
   repository: read
@@ -34,7 +29,7 @@ jobs:
   JOB_test_nightly:
     name: nightly_smoke
     select: selected_by_default
-    runs-on: [ self-hosted, "${{ inputs.runs_on_type }}", "${{ inputs.runs_on_scope }}", "${{ inputs.runs_on_spec }}" ]
+    runs-on: [ self-hosted, "${{ inputs.runs_on_type }}", "${{ inputs.runs_on_scope }}" ]
     outputs:
       testcase-obs-url: ${{ steps.run-nightly-smoke.outputs.testcase-obs-url }}
       pipeline-id: ${{ steps.run-nightly-smoke.outputs.pipeline-id }}
