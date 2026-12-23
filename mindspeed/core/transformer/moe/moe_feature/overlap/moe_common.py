@@ -32,7 +32,6 @@ from mindspeed.model.transformer import should_recompute_activation
 from mindspeed.core.tensor_parallel.random import CheckpointWithoutOutput
 from mindspeed.core.fusions.fused_bias_swiglu import fused_swiglu
 
-AG_TP_HIDDEN_STATUS = None
 AG_SHARED_EXPERTS_INPUTS = []
 GEMM_BACKWARD_NEED_TENSORS = None
 RS_GLOBAL_HIDDEN_STATES_GRAD_WITH_HANDLE = None
@@ -164,7 +163,7 @@ def core_mlp_forward_wrapper(fn):
 
         self.layer_number = getattr(self, "layer_number", None)
         is_recompute_activation = not getattr(self, "is_mtp_layer", False) and should_recompute_activation(
-            self.layer_number, vp_stage=getattr(self, "vp_stage", None)
+            self.layer_number, config=self.config, vp_stage=getattr(self, "vp_stage", None)
         )
         if self.config.moe_alltoall_overlap_comm and not isinstance(args[-1], torch.Tensor):
             moe_ctx = args[-1]
@@ -190,7 +189,9 @@ def core_mlp_forward_wrapper(fn):
             if hasattr(self, 'origin_activation_func'):
                 self.activation_func = self.origin_activation_func
             output, output_bias = fn(self, *args, **kwargs)
-        elif moe_zero_memory == "level1" and not only_recompute_activation(self.config, layer_number=self.layer_number):
+        elif moe_zero_memory == "level1" and not only_recompute_activation_by_chunk(
+            self.config, layer_number=self.layer_number
+        ):
             # Only for zm1 in alltoall_seq dispatcher.
             if self.with_shared_expert:
                 self.activation_function = activation_function
@@ -310,18 +311,6 @@ def get_prob_backward_need_tensors():
     return stream, matmul_output_grad, unpermuted_tokens
 
 
-def set_ag_tp_hidden_status(_inputs):
-    global AG_TP_HIDDEN_STATUS
-    AG_TP_HIDDEN_STATUS = _inputs
-
-
-def get_ag_tp_hidden_status():
-    global AG_TP_HIDDEN_STATUS
-    result = AG_TP_HIDDEN_STATUS
-    AG_TP_HIDDEN_STATUS = None
-    return result
-
-
 def set_gemm_backward_need_tensors(_inputs):
     global GEMM_BACKWARD_NEED_TENSORS
     GEMM_BACKWARD_NEED_TENSORS = _inputs
@@ -361,7 +350,14 @@ def get_all2all_experts_output():
     return result
 
 
-def only_recompute_activation(config, layer_number):
+def only_recompute_activation_by_chunk(config, layer_number):
+    """Whether only the activation is recomputed, from the chunk-local layer priority.
+
+    Unlike ``moe_utils.only_recompute_activation`` (``layer_number, config, vp_stage``),
+    which resolves the pipeline offset through Megatron's ``get_transformer_layer_offset``,
+    this variant computes ``((layer - 1) % layers_per_chunk) * vpp + vpp_rank`` itself.
+    The two are not interchangeable; the distinct name keeps them apart after the 0.18 port.
+    """
     vpp_rank = parallel_state.get_virtual_pipeline_model_parallel_rank()
     vpp_size = config.virtual_pipeline_model_parallel_size
     pp_size = config.pipeline_model_parallel_size

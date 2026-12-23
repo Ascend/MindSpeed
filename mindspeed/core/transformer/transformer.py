@@ -212,6 +212,7 @@ def core_mlp_forward_wrapper(fn):
         self.layer_number = getattr(self, "layer_number", None)
         is_recompute_activation = should_recompute_activation(
             self.layer_number,
+            config=self.config,
             vp_stage=getattr(self, "vp_stage", None),
         )
         moe_ctx = None
@@ -244,6 +245,7 @@ def core_mlp_forward_wrapper(fn):
             and not get_args().moe_fb_overlap
             and not only_recompute_activation(
                 self.layer_number,
+                config=self.config,
                 vp_stage=getattr(self, "vp_stage", None),
             )
         ):

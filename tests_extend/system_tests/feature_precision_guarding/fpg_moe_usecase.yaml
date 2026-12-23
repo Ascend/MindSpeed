@@ -1,0 +1,41 @@
+# Copyright (c) 2026, Huawei Technologies Co., Ltd. All rights reserved.
+#
+# Configuration file for MoE feature precision guarding cases.
+#
+# MoE has a separate use case because its baseline differs from the LLaMA case.
+# Add further MoE features under `features` without creating another YAML file.
+
+spec:
+  data_path: /home/dataset/enwiki/my-t5_text_sentence
+  vocab_file: /home/dataset/enwiki/gpt2-vocab.json
+  merge_file: /home/dataset/enwiki/gpt2-merges.txt
+  mbs: 1
+  gbs: 4
+  train_iters: 2000
+  seed: 1234
+  seq_length: 2048
+  npu_per_node: 8
+  tp_size: 2
+  pp_size: 2
+  ep_size: 2
+
+compare_initial_weights: True
+run_baseline: True
+
+precision_criterion:
+  mean_relative_error: 0.02
+  min_compared_steps: 2000
+
+baseline:
+  run:
+    - script_file: pretrain_fpg_moe.sh
+      param:
+        allgather_flag: ''
+
+features:
+  - allgather_overlap_comm:
+      compare_flag: moe_allgather_overlap_comm
+      run:
+        - script_file: pretrain_fpg_moe.sh
+          param:
+            allgather_flag: '--moe-allgather-overlap-comm'

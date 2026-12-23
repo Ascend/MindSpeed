@@ -16,6 +16,8 @@
 from abc import ABC, abstractmethod
 from copy import copy
 from functools import partial
+
+import torch
 from megatron.core import utils
 from megatron.core.transformer.moe.moe_utils import get_default_pg_collection
 from mindspeed.core.transformer.moe.moe_feature.overlap.moe_layer_overlap_all2allseq import MoELayerOverlapAllToAllSeq
@@ -246,7 +248,9 @@ class AllGatherOverlapMoeLayer(BaseMoELayer):
         if pg_collection is None:
             pg_collection = get_default_pg_collection()
         super().__init__(config, layer_number, pg_collection, is_mtp_layer)
-        self.moe_layer_recompute = config.moe_layer_recompute
+        selective = config.recompute_granularity == 'selective'
+        self.moe_layer_recompute = selective and 'moe' in config.recompute_modules
+        self.shared_experts_recompute = selective and 'shared_experts' in config.recompute_modules
 
         # Initialize router
         self.router = TopKRouter(
@@ -304,10 +308,49 @@ class AllGatherOverlapMoeLayer(BaseMoELayer):
                 raise ValueError("use tp_extend_ep not support shared_expert_overlap.")
             # In 0.10.0, the definition of shared_experts has conflict. Rename the MindSpeed version to 'with_shared_expert'.
             self.shared_experts.with_shared_expert = True
+            if self.shared_experts_recompute:
+                # FC1 must gather from its local checkpoint input on both forward and replay.
+                self.shared_experts.linear_fc1.with_shared_expert = False
         self.token_dispatcher.all_tokens_per_expert = None
 
-    def forward(self, hidden_states):
-        return MoELayerOverlapAllGather.apply(hidden_states, self.config, self)
+    def _checkpoint(self, function, hidden_states):
+        from megatron.core import tensor_parallel
+
+        if self.config.fp8 or self.config.fp4:
+            from megatron.core.extensions.transformer_engine import te_checkpoint
+
+            return te_checkpoint(
+                function, False, tensor_parallel.random.get_cuda_rng_tracker, self.pg_collection.tp, hidden_states
+            )
+        return tensor_parallel.checkpoint(function, False, hidden_states)
+
+    def shared_experts_forward(self, hidden_states):
+        if self.shared_experts_recompute:
+            return self._checkpoint(self.shared_experts, hidden_states)
+        return self.shared_experts(hidden_states)
+
+    def forward(self, hidden_states, intermediate_tensors=None, padding_mask=None):
+        if intermediate_tensors is not None or padding_mask is not None:
+            raise NotImplementedError(
+                "moe-allgather-overlap-comm does not support intermediate_tensors or padding_mask"
+            )
+
+        def run_moe(local_input):
+            return MoELayerOverlapAllGather.apply(local_input, self, torch.is_grad_enabled())
+
+        # The custom autograd function receives the layer as a non-Tensor argument.
+        # A trainable MoE still needs an autograd input when the preceding layers are frozen.
+        # Set it before checkpointing so the replay is attached to the same boundary.
+        if (
+            torch.is_grad_enabled()
+            and not hidden_states.requires_grad
+            and any(parameter.requires_grad for parameter in self.parameters())
+        ):
+            hidden_states = hidden_states.detach().requires_grad_()
+
+        if self.training and self.moe_layer_recompute:
+            return self._checkpoint(run_moe, hidden_states)
+        return run_moe(hidden_states)
 
 
 class AlltoAllOverlapMoeLayer(MegatronBaseMoeLayer):

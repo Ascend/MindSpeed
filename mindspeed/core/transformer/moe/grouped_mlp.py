@@ -166,8 +166,16 @@ class GroupedMLP(MegatronModule):
                     self.weight2, config.output_layer_init_method, partition_dim=0, is_expert=True
                 )
 
-        setattr(self.weight1, 'allreduce', not self.expert_parallel)
-        setattr(self.weight2, 'allreduce', not self.expert_parallel)
+        # DDP selects its gradient buffer and optimizer shard group from this flag.
+        # Even at EP=1, a different expert TP size implies a different expert DP group.
+        use_dense_dp = not self.expert_parallel and tp_size == config.tensor_model_parallel_size
+        self.weight1.allreduce = use_dense_dp
+        self.weight2.allreduce = use_dense_dp
+        if tp_size != config.tensor_model_parallel_size:
+            # Optimizers filter by dense TP rank even for EDP-reduced weights.
+            # Also stamp weights constructed with checkpoint initialization deferred.
+            self.weight1.tensor_model_parallel = True
+            self.weight2.tensor_model_parallel = True
 
     @staticmethod
     def _validate_supported_config(config: TransformerConfig):

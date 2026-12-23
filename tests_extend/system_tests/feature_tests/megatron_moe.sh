@@ -1,7 +1,15 @@
 #!/bin/bash
+# MoE AllGather dispatcher overlap ST (--moe-allgather-overlap-comm).
+#
+# See docs/zh/features/megatron_moe/megatron-moe-allgather-overlap-comm.md
+# for the Megatron and MindSpeed requirements for this configuration.
+# Enabling this feature also turns off the default-on moe-npu-fast-ops, so a
+# performance comparison must state that explicitly.
+
+set -eo pipefail
 
 export CUDA_DEVICE_MAX_CONNECTIONS=1
-source "tests_extend/system_tests/env_npu.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../env_npu.sh"
 export STREAMS_PER_DEVICE=32
 
 NPUS_PER_NODE=8
@@ -50,7 +58,7 @@ RECOMPUTE_ARGS="
 "
 
 GPT_ARGS="
-    --transformer-impl local \
+    --transformer-impl transformer_engine \
     --tensor-model-parallel-size ${TP} \
     --pipeline-model-parallel-size ${PP} \
     --num-layers-per-virtual-pipeline-stage 1 \

@@ -163,3 +163,54 @@ def test_moonep_requires_per_expert_weights(gmm_env, mode, fused, explicit_layou
     else:
         result = wrapped(object(), fuse_wgrad_accumulation=fused, single_grouped_weight=explicit_layout)
     assert result == (fused, False)
+
+
+def test_compatible_expert_weights_keep_tp_metadata_when_te_clears_parallel_mode(gmm_env, monkeypatch):
+    """Per-expert compatible weights must be counted on every expert-TP rank."""
+    import megatron.core.utils
+
+    monkeypatch.setattr(megatron.core.utils, "get_pg_size", lambda group: 2)
+
+    def init(self, config, parallel_mode):
+        self.explicit_expert_comm = True
+        self._tp_group = object()
+        self.num_gemms = 2
+        self.weight0 = SimpleNamespace()
+        self.weight1 = SimpleNamespace()
+
+    wrapped = gmm_env.gmm.te_grouped_linear_init_wrapper(init)
+    layer = SimpleNamespace()
+    wrapped(layer, SimpleNamespace(), "column")
+
+    assert layer.weight0.tensor_model_parallel is True
+    assert layer.weight1.tensor_model_parallel is True
+
+
+@pytest.mark.parametrize('mode', ['compatible', 'performance'])
+@pytest.mark.parametrize('expert_tp,expect_expert_buffer', [(1, True), (2, False)])
+def test_ep1_te_expert_parameters_use_the_correct_ddp_buffer(gmm_env, mode, expert_tp, expect_expert_buffer):
+    import torch
+    from megatron.core.distributed.param_and_grad_buffer import group_params_for_buffers
+
+    gmm_env.args.te_gmm_mode = mode
+    config = SimpleNamespace(expert_model_parallel_size=1, tensor_model_parallel_size=2,
+                             expert_tensor_parallel_size=expert_tp)
+
+    def init(self, config, parallel_mode, is_expert):
+        self.num_gemms = 2
+        names = ['weight', 'bias'] if config.moe_single_grouped_weight else ['weight0', 'weight1', 'bias0', 'bias1']
+        for name in names:
+            param = torch.nn.Parameter(torch.ones(1))
+            param.allreduce = True
+            self.register_parameter(name, param)
+
+    layer = torch.nn.Module()
+    gmm_env.gmm.te_grouped_linear_init_wrapper(init)(layer, config, 'column', True)
+    buffers = group_params_for_buffers(list(layer.parameters()), grad_reduce_in_fp32=True)
+    assert len(buffers) == 1
+    assert next(iter(buffers)).is_expert_parallel is expect_expert_buffer
+    if expect_expert_buffer:
+        from megatron.core.tensor_parallel.layers import param_is_not_tensor_parallel_duplicate
+
+        dense_tp_rank_one = SimpleNamespace(rank=lambda: 1)
+        assert all(param_is_not_tensor_parallel_duplicate(param, dense_tp_rank_one) for param in layer.parameters())

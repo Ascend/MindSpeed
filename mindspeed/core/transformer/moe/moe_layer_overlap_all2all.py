@@ -47,6 +47,7 @@ class MoELayerOverlapAll2All(torch.autograd.Function):
         hidden_states.requires_grad = True
         ctx.is_only_recompute_activation = only_recompute_activation(
             moe_layer.layer_number,
+            config=moe_layer.config,
             vp_stage=getattr(moe_layer, "vp_stage", None),
         )
 

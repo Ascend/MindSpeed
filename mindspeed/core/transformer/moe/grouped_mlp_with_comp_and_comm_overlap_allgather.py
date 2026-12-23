@@ -32,11 +32,12 @@ from mindspeed.model.transformer import should_recompute_activation
 
 class GroupedMlpWithCompAndCommOverlapAllGather(torch.autograd.Function):
     @staticmethod
-    def forward(ctx, inputs, weights1, weights2, args):
+    def forward(ctx, inputs, weights1, weights2, args, config=None):
         original_weight1, original_weight2, activation_func, group_list, layer_number = args
         use_gmm = inputs.nelement() != 0
         gmm_cls = get_gmm_op_cls()
         ctx.use_gmm = use_gmm
+        ctx.config = config
         if use_gmm:
             ctx.gmm_ctx_1 = GmmContext()
             mm1_out = gmm_cls.op_forward(ctx.gmm_ctx_1, inputs, weights1, group_list)[0]
@@ -49,7 +50,7 @@ class GroupedMlpWithCompAndCommOverlapAllGather(torch.autograd.Function):
             mm2_out = gmm_cls.op_forward(ctx.gmm_ctx_2, act_out, weights2, group_list)[0]
         else:
             mm2_out = torch.matmul(act_out, weights2)
-        if should_recompute_activation(layer_number):
+        if should_recompute_activation(layer_number, config=ctx.config):
             act_out.untyped_storage().resize_(0)
             ctx.activation_func = activation_func
         ctx.layer_number = layer_number
@@ -73,7 +74,7 @@ class GroupedMlpWithCompAndCommOverlapAllGather(torch.autograd.Function):
             grad_mm2_inputs = gmm_cls.op_dx(ctx.gmm_ctx_2, grad_outs, weights2, group_list)[0]
         else:
             grad_mm2_inputs = torch.matmul(grad_outs, weights2.t())
-        if should_recompute_activation(layer_number):
+        if should_recompute_activation(layer_number, config=ctx.config):
             activation_func = ctx.activation_func
             act_out = activation_func(act_inputs)
             mm2_inputs = act_out
@@ -137,8 +138,8 @@ class GroupedMlpWithCompAndCommOverlapAllGather(torch.autograd.Function):
         mm1_outs_grad.untyped_storage().resize_(0)
 
         set_rs_global_hidden_states_grad_with_handle(rs_global_hidden_states_grad_with_handle)
-        return mm1_inputs_grad, mm1_weights_grad, grad_weights2, None
+        return mm1_inputs_grad, mm1_weights_grad, grad_weights2, None, None
 
 
-def grouped_mlp_with_comp_and_comm_overlap_allgather(inputs, weights1, weights2, args):
-    return GroupedMlpWithCompAndCommOverlapAllGather.apply(inputs, weights1, weights2, args)
+def grouped_mlp_with_comp_and_comm_overlap_allgather(inputs, weights1, weights2, args, config=None):
+    return GroupedMlpWithCompAndCommOverlapAllGather.apply(inputs, weights1, weights2, args, config)

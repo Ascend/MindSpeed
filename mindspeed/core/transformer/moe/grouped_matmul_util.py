@@ -147,26 +147,19 @@ class BaseGMMFunction(torch.autograd.Function):
         raise NotImplementedError
 
     @classmethod
-    def op_gmm_add(cls, x, weight, grad, group_list, weight_param):
+    def op_gmm_add(cls, x, weight, grad, group_list, weight_param, *, defer_dummy_grad=False):
         cls.gmm_add_impl(x, grad, group_list, weight_param, weight.shape)
-        if hasattr(weight_param, "grad_added_to_main_grad"):
-            if getattr(weight_param, "zero_out_wgrad", False):
-                grad_weights = torch.zeros(
-                    weight.shape,
-                    dtype=x.dtype,
-                    device=weight.device,
-                    requires_grad=False,
-                )
-            else:
-                grad_weights = torch.empty(
-                    weight.shape,
-                    dtype=x.dtype,
-                    device=weight.device,
-                    requires_grad=False,
-                )
-            weight_param.grad_added_to_main_grad = True
+        if not hasattr(weight_param, "grad_added_to_main_grad"):
+            return None
+        if defer_dummy_grad:
+            # Both FC weights return gradients from one autograd node. AccumulateGrad
+            # materializes each zero view only when it reaches that parameter's DDP hook.
+            grad_weights = x.new_zeros(()).expand_as(weight)
+        elif getattr(weight_param, "zero_out_wgrad", False):
+            grad_weights = torch.zeros(weight.shape, dtype=x.dtype, device=weight.device)
         else:
-            grad_weights = None
+            grad_weights = torch.empty(weight.shape, dtype=x.dtype, device=weight.device)
+        weight_param.grad_added_to_main_grad = True
         return grad_weights
 
     @classmethod

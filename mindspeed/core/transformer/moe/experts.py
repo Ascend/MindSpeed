@@ -101,6 +101,7 @@ def group_mlp_forward(self, permuted_local_hidden_states, tokens_per_expert, ctx
             w2,
             (self.weight1, self.weight2, self.activation_func, group_list, self.layer_number),
             ctx=ctx,
+            config=self.config,
         )
     else:
         return grouped_mlp_with_comp_and_comm_overlap_allgather(
@@ -108,6 +109,7 @@ def group_mlp_forward(self, permuted_local_hidden_states, tokens_per_expert, ctx
             w1,
             w2,
             (self.weight1, self.weight2, self.activation_func, group_list, self.layer_number),
+            config=self.config,
         )
 
 
@@ -134,7 +136,7 @@ def groupedmlp_init_wrapper(fn):
 def groupedmlp_forward(self, permuted_local_hidden_states, tokens_per_expert, permuted_probs):
     args = get_args()
     is_recompute_activation = (
-        should_recompute_activation(self.layer_number, vp_stage=getattr(self, "vp_stage", None))
+        should_recompute_activation(self.layer_number, config=self.config, vp_stage=getattr(self, "vp_stage", None))
         and not args.moe_alltoall_overlap_comm
         and not args.moe_allgather_overlap_comm
     )

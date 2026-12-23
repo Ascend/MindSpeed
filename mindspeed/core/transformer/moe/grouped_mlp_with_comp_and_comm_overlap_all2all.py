@@ -32,11 +32,12 @@ from mindspeed.model.transformer import should_recompute_activation
 
 class GroupedMlpWithCompAndCommOverlapAll2All(torch.autograd.Function):
     @staticmethod
-    def forward(ctx, inputs, weights1, weights2, args, moe_layer_ctx):
+    def forward(ctx, inputs, weights1, weights2, args, moe_layer_ctx, config=None):
         original_weight1, original_weight2, activation_func, group_list, layer_number = args
         global_args = get_args()
         moe_zero_memory = global_args.moe_zero_memory
         ctx.layer_number = layer_number
+        ctx.config = config
         ctx.moe_zero_memory = moe_zero_memory
         use_gmm = inputs.nelement() != 0
         ctx.use_gmm = use_gmm
@@ -51,7 +52,7 @@ class GroupedMlpWithCompAndCommOverlapAll2All(torch.autograd.Function):
             inputs.untyped_storage().resize_(0)
         act_out, detached_act_inputs = forward_func(activation_func, mm1_out)  # pylint: disable=unbalanced-tuple-unpacking
 
-        is_only_recompute_activation = only_recompute_activation(layer_number)
+        is_only_recompute_activation = only_recompute_activation(layer_number, config=ctx.config)
         if moe_zero_memory == "level1" and not is_only_recompute_activation:
             mm1_out.untyped_storage().resize_(0)
         if use_gmm:
@@ -65,7 +66,7 @@ class GroupedMlpWithCompAndCommOverlapAll2All(torch.autograd.Function):
             moe_layer_ctx.recompute_tensors = (inputs, mm1_out, act_out)
         is_recompute_activation = (
             moe_zero_memory == "level0"
-            or should_recompute_activation(layer_number)
+            or should_recompute_activation(layer_number, config=ctx.config)
             or (moe_zero_memory == "level1" and is_only_recompute_activation)
         )
         if is_recompute_activation:
@@ -89,7 +90,7 @@ class GroupedMlpWithCompAndCommOverlapAll2All(torch.autograd.Function):
         gmm_cls = get_gmm_op_cls()
         layer_number = ctx.layer_number
         moe_zero_memory = ctx.moe_zero_memory
-        is_only_recompute_activation = only_recompute_activation(layer_number)
+        is_only_recompute_activation = only_recompute_activation(layer_number, config=ctx.config)
         if moe_zero_memory != "level0" and not (moe_zero_memory == "level1" and is_only_recompute_activation):
             mm1_inputs, act_inputs, mm2_inputs, weights1, weights2, original_weight1, original_weight2, group_list = (
                 ctx.saved_tensors
@@ -115,7 +116,7 @@ class GroupedMlpWithCompAndCommOverlapAll2All(torch.autograd.Function):
         act_graph = mm2_inputs
         is_recompute_activation = (
             moe_zero_memory == "level0"
-            or should_recompute_activation(layer_number)
+            or should_recompute_activation(layer_number, config=ctx.config)
             or (moe_zero_memory == "level1" and is_only_recompute_activation)
         )
         if is_recompute_activation:
@@ -199,8 +200,8 @@ class GroupedMlpWithCompAndCommOverlapAll2All(torch.autograd.Function):
         else:
             mm1_weights_grad = torch.matmul(mm1_inputs.t(), act_inputs.grad)
         act_inputs.grad.untyped_storage().resize_(0)
-        return mm1_inputs_grad, mm1_weights_grad, grad_weights2, None, None
+        return mm1_inputs_grad, mm1_weights_grad, grad_weights2, None, None, None
 
 
-def grouped_mlp_with_comp_and_comm_overlap_all2all(inputs, weights1, weights2, args, ctx):
-    return GroupedMlpWithCompAndCommOverlapAll2All.apply(inputs, weights1, weights2, args, ctx)
+def grouped_mlp_with_comp_and_comm_overlap_all2all(inputs, weights1, weights2, args, ctx, config=None):
+    return GroupedMlpWithCompAndCommOverlapAll2All.apply(inputs, weights1, weights2, args, ctx, config)

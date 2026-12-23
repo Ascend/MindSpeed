@@ -27,7 +27,7 @@ from mindspeed.core.transformer.moe.moe_feature.overlap.moe_common import (
     backward_func,
     forward_func,
     get_gemm_backward_need_tensors,
-    only_recompute_activation,
+    only_recompute_activation_by_chunk,
     set_all2all_experts_output,
 )
 from mindspeed.model.transformer import should_recompute_activation
@@ -64,7 +64,7 @@ class GroupedMlpWithCompAndCommOverlapAll2All(torch.autograd.Function):
             activation_func_with_probs_detach, (mm1_out, permuted_probs)
         )
 
-        is_only_recompute_activation = only_recompute_activation(config, layer_number)
+        is_only_recompute_activation = only_recompute_activation_by_chunk(config, layer_number)
         if moe_zero_memory == "level1" and not is_only_recompute_activation:
             # In zm1, recompute mm1_out and permuted_probs.
             mm1_out.untyped_storage().resize_(0)
@@ -82,7 +82,7 @@ class GroupedMlpWithCompAndCommOverlapAll2All(torch.autograd.Function):
 
         is_recompute_activation = (
             moe_zero_memory == "level0"
-            or should_recompute_activation(layer_number)
+            or should_recompute_activation(layer_number, config=config)
             or (moe_zero_memory == "level1" and is_only_recompute_activation)
         )
         if is_recompute_activation:
@@ -122,7 +122,7 @@ class GroupedMlpWithCompAndCommOverlapAll2All(torch.autograd.Function):
         config = ctx.config
         layer_number = ctx.layer_number
         moe_zero_memory = ctx.moe_zero_memory
-        is_only_recompute_activation = only_recompute_activation(config, layer_number)
+        is_only_recompute_activation = only_recompute_activation_by_chunk(config, layer_number)
         if moe_zero_memory != "level0" and not (moe_zero_memory == "level1" and is_only_recompute_activation):
             (
                 mm1_inputs,
@@ -171,7 +171,7 @@ class GroupedMlpWithCompAndCommOverlapAll2All(torch.autograd.Function):
         act_graph = mm2_inputs
         is_recompute_activation = (
             moe_zero_memory == "level0"
-            or should_recompute_activation(layer_number)
+            or should_recompute_activation(layer_number, config=config)
             or (moe_zero_memory == "level1" and is_only_recompute_activation)
         )
 

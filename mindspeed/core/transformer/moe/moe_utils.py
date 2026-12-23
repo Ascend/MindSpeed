@@ -161,10 +161,26 @@ def get_all2all_experts_output():
     return result
 
 
-def only_recompute_activation(layer_number, vp_stage=None):
-    args = get_args()
-    recompute_priority = get_recompute_priority(args, layer_number, vp_stage=vp_stage)
-    moe_zero_memory_num_layers = args.moe_zero_memory_num_layers
+def only_recompute_activation(layer_number, config=None, vp_stage=None):
+    """Whether only the activation is recomputed for ``layer_number`` (moe-zero-memory level1).
+
+    ``config`` is the TransformerConfig of the calling module; 0.18's
+    ``get_transformer_layer_offset()`` takes a TransformerConfig rather than the argparse
+    Namespace, so the old ``get_args()`` form cannot work here.
+
+    The overlap modules use a separate variant, ``only_recompute_activation_by_chunk``
+    (``config, layer_number``), which computes the chunk-local priority itself; the two
+    signatures are deliberately not interchangeable.
+    """
+    if config is None:
+        raise RuntimeError(
+            "only_recompute_activation() requires a TransformerConfig: Megatron 0.18's "
+            "`get_transformer_layer_offset()` takes a TransformerConfig, not the argparse "
+            "Namespace (`num_layers_in_first_pipeline_stage` has no CLI argument in 0.18). "
+            "Pass the module's `config`."
+        )
+    recompute_priority = get_recompute_priority(config, layer_number, vp_stage=vp_stage)
+    moe_zero_memory_num_layers = config.moe_zero_memory_num_layers
 
     if moe_zero_memory_num_layers:
         if recompute_priority < moe_zero_memory_num_layers:

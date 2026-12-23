@@ -381,20 +381,36 @@ class MoEAlltoAllSeqOverLapDispatcher:
         return output
 
 
+def _mask_for_masked_select(local_map):
+    """Return a masked_select mask that does not alias local_map.
+
+    With one local expert, local_map.T is already contiguous, so .contiguous()
+    returns a view that shares local_map storage. The expert backward releases
+    that storage before MaskedSelectBackward runs (the probability select was
+    moved before the experts), so the degenerate case must own a copy; other
+    local-expert counts already get one from .contiguous().
+    """
+    mask = local_map.T.contiguous()
+    if mask.untyped_storage().data_ptr() == local_map.untyped_storage().data_ptr():
+        mask = mask.clone()
+    return mask
+
+
 class MoEAllGatherOverLapDispatcher:
     """
     AllGather Based Token dispatcher With Overlap.
     Note that, in core_r0.10.0, the allgather spans the communication domain of TP*EP:
     """
 
-    def __init__(self, num_local_experts, local_expert_indices, config):
+    def __init__(self, num_local_experts, local_expert_indices, config, pg_collection=None):
         """
-        Initialize the AlltoAllSeq token dispatcher.
+        Initialize the AllGather overlap token dispatcher.
 
         Args:
             num_local_experts (int): Number of local experts on the current device.
             local_expert_indices (List[int]): Indices of local experts on the current device.
             config (TransformerConfig): Configuration for the transformer model.
+            pg_collection: Process groups forwarded to ``MoEAllGatherTokenDispatcher``.
         """
 
         self.num_local_experts = num_local_experts
@@ -408,13 +424,30 @@ class MoEAllGatherOverLapDispatcher:
         # self.local_probs: probs of global token assignment to local experts.
         self.local_probs = None
 
+        # Permuted probs cached by `token_permutation` and consumed by `token_unpermutation`.
+        self.permuted_probs = None
+
         # self.global_local_map: 2D tensor. A mask of mapping between global and local tokens where
         # each element is True if it's between the local_expert_indices. Only useful when cross
         # device token permutation is enabled and **AllGahter** is performed.
         self.global_local_map = None
 
         # use MoEAllGatherTokenDispatcher to init
-        super().__init__(num_local_experts, local_expert_indices, config)
+        super().__init__(
+            num_local_experts,
+            local_expert_indices,
+            config,
+            pg_collection=pg_collection,
+        )
+
+        # Set after super().__init__, which replaces the base class value. The staged
+        # path is rejected during argument validation; an empty list is a fallback for
+        # callers that bypass that validation, as this dispatcher never sets routing_map.
+        self.cudagraph_attrs = []
+
+    def _masked_select_probs(self):
+        """Select the routed probabilities through a mask that owns its storage."""
+        return self.local_probs.T.contiguous().masked_select(_mask_for_masked_select(self.local_map))
 
     def token_permutation(
         self,
@@ -422,37 +455,12 @@ class MoEAllGatherOverLapDispatcher:
         global_probs_tuple: tuple,
         global_hidden_states_tuple: tuple,
     ):
-        """
-        Dispatch tokens to local experts using AllGather communication.
-
-        Args:
-            global_routing_map_tuple (tuple): Include routing_map (torch.Tensor) and gr_handle for control async communication.
-                routing_map: 2D tensor [S/TP*B, num_experts], representing token assignment to
-                global experts.
-            global_probs_tuple (tuple): Include global_probs (torch.Tensor) and gp_handle for control async communication.
-                probs: 2D tensor [S/TP*B, num_experts]. Each row of probs contains
-                the probability distribution across `topk` experts for one local token.
-            global_hidden_states_tuple (tuple): Include global_hidden_states (torch.Tensor) and ghs_handle for control async communication.
-                hidden_states: 3D tensor [S/TP, B, H]. Input tokens.
-
-        Returns:
-            Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-                - Permuted token embeddings for local experts.
-                - Number of tokens per expert.
-                - local expert map.
-                - expert tokens reversed map.
-        """
+        """Dispatch tokens to local experts and return permuted inputs and routing metadata."""
         global_routing_map, gr_handle = global_routing_map_tuple
         global_probs, gp_handle = global_probs_tuple
         global_hidden_states, ghs_handle = global_hidden_states_tuple
-        tokens_per_expert = None
-
-        if (self.config.tensor_model_parallel_size > 1) or (self.config.expert_model_parallel_size > 1):
-            with torch.no_grad():
-                gr_handle.wait()
-
-            gp_handle.wait()
-            # masked_select -> reshape
+        gr_handle.wait()
+        gp_handle.wait()
         self.local_probs = global_probs[
             :, self.local_expert_indices[0] : self.local_expert_indices[-1] + 1
         ].contiguous()
@@ -460,11 +468,20 @@ class MoEAllGatherOverLapDispatcher:
             :, self.local_expert_indices[0] : self.local_expert_indices[-1] + 1
         ].contiguous()
         tokens_per_expert = self.local_map.sum(dim=0).long().cpu()
+        # Precompute here while the preceding CPU copy has already drained the pipeline.
+        # Doing this after expert GEMMs are queued would force another full pipeline drain.
+        self.permuted_probs = self._masked_select_probs()
         ghs_handle.wait()
         self.hidden_shape_before_permute = global_hidden_states.shape
 
+        # Stay on the non-fused (argsort) path: 0.18 requires `num_out_tokens` there, and
+        # the paired `unpermute` in `token_unpermutation` cannot use the fused variant
+        # because that one needs the routing map, which this dispatcher never keeps. A
+        # fused permute undone by a non-fused unpermute would not round-trip.
         (permuted_local_hidden_states, _, self.reversed_local_input_permutation_mapping, _, _) = permute(
-            global_hidden_states, self.local_map
+            global_hidden_states,
+            self.local_map,
+            num_out_tokens=tokens_per_expert.sum().item(),
         )
         return (
             permuted_local_hidden_states,
@@ -481,7 +498,11 @@ class MoEAllGatherOverLapDispatcher:
     ):
         # Stage1: unpermute the tokens and bias locally respectively.
 
-        permuted_probs = self.local_probs.T.contiguous().masked_select(self.local_map.T.contiguous())
+        # Fall back for callers that did not run token_permutation first.
+        permuted_probs = self.permuted_probs
+        self.permuted_probs = None
+        if permuted_probs is None:
+            permuted_probs = self._masked_select_probs()
         hidden_states = hidden_states * permuted_probs.unsqueeze(-1)
         unpermuted_local_hidden = unpermute(
             hidden_states,
@@ -506,7 +527,7 @@ class MoEAllGatherOverLapDispatcher:
         if (self.tp_size > 1) or (self.ep_size > 1):
             if self.add_bias:
                 output_bias_total = tensor_parallel.reduce_scatter_to_sequence_parallel_region(
-                    output_bias_total, group=parallel_state.get_expert_tensor_and_model_parallel_group()
+                    output_bias_total, group=self.tp_ep_group
                 )
                 output_bias_total = output_bias_total / self.tp_size
 

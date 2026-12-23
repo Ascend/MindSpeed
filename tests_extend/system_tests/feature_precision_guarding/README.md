@@ -70,8 +70,8 @@ spec:
 **执行说明**
 
 - 入口文件pretrain_gpt_fpg.py， python MindSpeed/tests_extend/system_tests/feature_precision_guarding/pretrain_gpt_fpg.py执行
-- 日志存放在 ./{%YU_%m_%d}logs，日志文件命名规则：{feature_name}-{stage_name}-{state_index}-{timestamp}.log
-- 执行完run实例后会自动和基线对比loss，并将结果写入report.csv文件中
+- 日志存放在 ./{%YU_%m_%d}logs，日志文件命名规则：{feature_name}-{stage_name}-{stage_index}.log
+- 执行完run实例后会自动和基线对比loss，并将结果写入按用例隔离的报告文件（`report-{用例yaml名}.jsonl`，位于当天的logs目录下，内容为逐行 JSON）
 
 ## 特性的精度看护用例添加
 
@@ -122,3 +122,30 @@ tp_size、pp_size必填，已验证TP1PP1的5kstep的loss和TP2PP2平均绝对/�
 ```python
     xtest_pretrain_fpg("fpg_qwen_usecase.yaml")
 ```
+
+MoE用例统一维护在fpg_moe_usecase.yaml中，并使用pretrain_fpg_moe.sh作为运行脚本。
+MoE基线模型和数据集与LLaMA不同，因此不能直接加入fpg_llama_usecase.yaml；后续MoE特性可在
+fpg_moe_usecase.yaml的features列表中继续添加。用例中的precision_criterion会在运行结束后校验
+平均相对误差和可比迭代数，不满足时命令直接失败。
+零 loss 仍按实际差值计算误差；负值、NaN 和 Inf 会使比较失败。训练或预处理脚本非零退出时，
+驱动会立即失败并保留日志，不再生成该次训练的通过报告，即使日志中已打印足够的迭代数。
+
+MoE用例需显式调用，例如：`python pretrain_gpt_fpg.py fpg_moe_usecase.yaml`；不带参数执行 pretrain_gpt_fpg.py 时只运行 fpg_llama_usecase.yaml。
+
+### MoE 同权重精度对照
+
+在 Megatron 的 `pretrain_gpt.py` 所在目录启动驱动，将 `fpg_moe_usecase.yaml` 中的数据、GPT2 词表和 merges 文件改为本机路径。默认用例在 8 卡上运行 baseline 和 overlap 各 2000 步。
+
+```bash
+python /path/to/MindSpeed/tests_extend/system_tests/feature_precision_guarding/pretrain_gpt_fpg.py fpg_moe_usecase.yaml
+```
+
+baseline 在优化器构建前按 rank 和虚拟流水线阶段写出所有初始模型参数。TE 的 compatible、performance 和 MindSpeed 的分组专家布局统一保存为每个本地专家的 FC1、FC2 权重，矩阵维度为 `[out, in]`。每个 feature 都从同一组文件加载并逐块校验参数字节，即使特性开关通过 `extra_args` 传入。驱动使用 Megatron 日志中的 `world_size` 和 `virtual_pipeline_model_parallel_size` 核对所有 rank 和虚拟阶段的 `FPG_INITIAL_WEIGHTS`。同一分片的摘要冲突、分片缺失或多出、两次运行的摘要不同，都会使严格对照失败。训练结束后，每个 rank 的 `FPG_PEAK_MEMORY` 记录全程 allocated 和 reserved 峰值，单位为字节。
+
+MoE 的日志和报告位于 `YYYY_MM_DDlogs/fpg_moe_usecase/`，LLaMA 继续使用 `YYYY_MM_DDlogs/`。权重临时目录建在 MoE 用例的日志目录下，用例结束时自动清理。示例模型约需 50 GiB 可用磁盘。已有同模型和同并行布局的规范权重时，可设置 `FPG_MOE_WEIGHTS_DIR=/path/to/weights`，两侧将直接加载其中的 `rank{rank}_vp{vp}.pt`。同一天重新运行默认用例会创建新的权重临时目录。复用旧 baseline 日志（`run_baseline: False`）时需要指定与其指纹匹配的权重目录。
+
+`compare_initial_weights: True` 启用上述严格对照。两侧每条 loss 记录都必须报告零跳步和零 NaN。驱动遇到异常计数会报告对应的日志和迭代号。此模式要求训练使用已核对的初始参数，因此会拒绝 Megatron 在建模后加载权重的 `--load`、`--pretrained-checkpoint` 和 `--moe-use-upcycling`。未开启同权重对照的旧用例可继续通过 Megatron 原入口加载训练检查点。独立调用 `pretrain_fpg_moe.sh` 时，可用 `FPG_MOE_WEIGHTS_MODE=save` 和 `FPG_MOE_WEIGHTS_DIR=/path/to/weights` 保存一份规范权重，随后用 `FPG_MOE_WEIGHTS_MODE=load` 复用。
+
+严格对照按确切文件名读取本次运行的日志，复用基线时读取同目录的 `baseline-run-00.log`。重跑基线时，驱动先移除上次的可复用日志，等基线的全部脚本成功退出后再发布新日志。如果训练失败或中断，可在 `incomplete-baseline-run-00-*.log` 查看当次训练输出。复用旧版驱动生成的日志前，需从原训练任务确认退出状态为 0。
+
+比较范围包括两份日志共有的所有正数迭代号。AllGather 用例还会核对 Megatron 打印的生效参数 `moe_allgather_overlap_comm`。基线应为 `False`，特性侧应为 `True`，包括通过 `EXTRA_ARGS` 传参或复用基线的运行。其他布尔开关也可以在对应的 `features` 条目下用 `compare_flag` 指定 Megatron 日志中的参数名。

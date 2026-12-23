@@ -227,6 +227,7 @@ class AlltoAllOverLapGmmExpertsImpl(TEGroupedMLP):
                 not getattr(self, "is_mtp_layer", False)
                 and should_recompute_activation(
                     self.layer_number,
+                    config=self.config,
                     vp_stage=getattr(self, "vp_stage", None),
                 )
             )

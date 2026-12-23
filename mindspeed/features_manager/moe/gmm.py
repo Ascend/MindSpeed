@@ -109,6 +109,34 @@ def te_grouped_linear_init_wrapper(fn):
             grouped_weight.partition_dim = 1 if parallel_mode == 'column' else 2
             grouped_weight.partition_stride = 1
 
+        # Different expert and dense TP sizes imply different data-parallel replicas,
+        # including at EP=1. Megatron selects the expert DP buffers via allreduce=False.
+        different_expert_tp = (
+            bound_args.arguments.get('is_expert', False)
+            and config.expert_tensor_parallel_size != config.tensor_model_parallel_size
+        )
+        if different_expert_tp:
+            for param in self.parameters():
+                param.allreduce = False
+                # With ETP=1 no expert parameter is replicated within expert TP.
+                # Count biases as well as weights on every dense TP rank.
+                if config.expert_tensor_parallel_size == 1 or param is grouped_weight:
+                    param.tensor_model_parallel = True
+
+        # Compatible weights are separate parameters. TE can omit their TP metadata
+        # when it clears parallel_mode for explicit expert communication. With different
+        # TP topologies Megatron must also count expert optimizer shards on every dense TP rank.
+        if grouped_weight is None and parallel_mode in ('column', 'row'):
+            from megatron.core.utils import get_pg_size
+
+            if different_expert_tp or (
+                getattr(self, 'explicit_expert_comm', False) and get_pg_size(getattr(self, '_tp_group', None)) > 1
+            ):
+                for index in range(getattr(self, 'num_gemms', 0)):
+                    weight = getattr(self, f'weight{index}', None)
+                    if weight is not None:
+                        weight.tensor_model_parallel = True
+
     return wrapper
 
 
@@ -191,6 +219,19 @@ class MoEGmmFeature(MindSpeedFeature):
 
     def register_patches(self, patch_manager, args):
         if args.moe_grouped_gemm:
+            from mindspeed.core.optimizer.moe_checkpoint import (
+                check_moe_torch_checkpoint_wrapper,
+                moe_optimizer_checkpoint_wrapper,
+            )
+            from mindspeed.patch_utils import is_megatron_training_available
+
+            patch_manager.register_patch(
+                'megatron.core.optimizer.get_megatron_optimizer', moe_optimizer_checkpoint_wrapper
+            )
+            if is_megatron_training_available():
+                patch_manager.register_patch(
+                    'megatron.training.checkpointing._load_base_checkpoint', check_moe_torch_checkpoint_wrapper
+                )
             patch_manager.register_patch(
                 'megatron.core.extensions.transformer_engine.TEGroupedLinear.forward',
                 te_grouped_linear_forward_wrapper,

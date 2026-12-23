@@ -21,7 +21,6 @@ import warnings
 from typing import Any, Callable, List, Optional
 
 import torch
-import torch_npu
 import torch.distributed
 from megatron.core import utils
 from torch.cuda.amp import custom_bwd, custom_fwd
@@ -70,7 +69,6 @@ class ShareExpertLinearWithGradAccumulationAndAsyncCommunication(torch.autograd.
         ctx.grad_output_buffer = grad_output_buffer
         ctx.with_shared_expert = with_shared_expert
         ctx.tp_group = tp_group
-        ctx.need_save = True
         if sequence_parallel:
             if with_shared_expert:
                 from mindspeed.core.transformer.moe.moe_feature.overlap.moe_common import AG_SHARED_EXPERTS_INPUTS
@@ -79,7 +77,6 @@ class ShareExpertLinearWithGradAccumulationAndAsyncCommunication(torch.autograd.
                 if isinstance(ag_shared_experts_inputs, tuple):
                     ag_shared_experts_inputs, handle = ag_shared_experts_inputs
                     handle.wait()
-                    ctx.need_save = False
                 total_input = ag_shared_experts_inputs
             else:
                 world_size = utils.get_pg_size(tp_group)
@@ -112,8 +109,6 @@ class ShareExpertLinearWithGradAccumulationAndAsyncCommunication(torch.autograd.
             wgrad_compute = False
 
         if wgrad_compute:
-            from mindspeed.core.transformer.moe.moe_utils import set_ag_tp_hidden_status
-
             if ctx.sequence_parallel:
                 world_size = utils.get_pg_size(ctx.tp_group)
                 dim_size = list(input.size())
@@ -129,8 +124,6 @@ class ShareExpertLinearWithGradAccumulationAndAsyncCommunication(torch.autograd.
                 total_input = all_gather_buffer
             else:
                 total_input = input
-            if ctx.need_save and '910B' not in torch_npu.npu.get_device_name():
-                set_ag_tp_hidden_status(total_input)
         grad_input = grad_output.matmul(weight)
 
         if all_gather_handle is not None:

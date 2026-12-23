@@ -19,7 +19,7 @@ import warnings
 import torch
 from megatron.core.transformer.module import MegatronModule
 from mindspeed.args_utils import get_full_args as get_args
-from mindspeed.core.memory.recompute.recompute_common import get_recompute_priority
+from mindspeed.core.memory.recompute.recompute_common import should_recompute
 from mindspeed.core.tensor_parallel.checkpoint_manager import get_pipeline_checkpoint_manager
 
 try:
@@ -108,65 +108,43 @@ def get_attention_mask():
     return _GLOBAL_ATTN_MASK
 
 
-def should_recompute(args, layer_number, num_recompute, vp_stage=None):
-    if args.enable_recompute_layers_per_pp_rank:
-        recompute_priority = get_recompute_priority(args, layer_number, vp_stage=vp_stage)
-    else:
-        vpp_size = args.virtual_pipeline_model_parallel_size or 1
-        recompute_priority = get_recompute_priority(args, layer_number, vp_stage=vp_stage) // vpp_size
-    full_recompute_layers = args.recompute_num_layers
+def should_recompute_activation(layer_number, config=None, vp_stage=None):
+    """Whether activation recompute applies to ``layer_number``.
 
-    if full_recompute_layers:
-        if recompute_priority < full_recompute_layers:
-            # Do full recomputation
-            return False
-        elif num_recompute is None:
-            return True
-        elif recompute_priority < full_recompute_layers + num_recompute:
-            return True
-        else:
-            return False
-
-    if num_recompute is None:
-        return True
-    else:
-        return recompute_priority < num_recompute
-
-
-def should_recompute_activation(layer_number, vp_stage=None):
-    args = get_args()
-    if not args.recompute_activation_function or layer_number is None:
+    ``config`` is the TransformerConfig of the calling module. 0.18 needs it to resolve the
+    per-stage layer offset, so the old ``get_args()`` form cannot work here.
+    """
+    if config is None:
+        raise RuntimeError(
+            "should_recompute_activation() requires a TransformerConfig: Megatron 0.18's "
+            "get_transformer_layer_offset() takes a TransformerConfig, not the argparse Namespace: "
+            "the fields it reads there (e.g. num_layers_in_first_pipeline_stage) deliberately have "
+            "no CLI argument in 0.18, so forwarding get_args() raises AttributeError. Pass the "
+            "module's config."
+        )
+    if not config.recompute_activation_function or layer_number is None:
         return False
 
-    if args.recompute_in_bubble or args.recompute_in_advance:
-        pipeline_checkpoint_manager = get_pipeline_checkpoint_manager(args.virtual_pipeline_model_parallel_size)
+    if config.recompute_in_bubble or config.recompute_in_advance:
+        pipeline_checkpoint_manager = get_pipeline_checkpoint_manager(config.virtual_pipeline_model_parallel_size)
         if pipeline_checkpoint_manager.chunk_do_recompute:
             return False
-        elif args.recompute_in_bubble:
+        elif config.recompute_in_bubble:
             return True
 
-    if args.recompute_activation_function_num_layers is not None:
-        if args.recompute_activation_function_num_layers < 0:
+    num_recompute = config.recompute_activation_function_num_layers
+    if num_recompute is not None:
+        if num_recompute < 0:
             raise AssertionError('--recompute-activation-function-num-layers cannot be less than 0.')
-        elif args.recompute_activation_function_num_layers > args.num_layers:
+        elif num_recompute > config.num_layers:
             raise AssertionError(
                 '--recompute-activation-function-num-layers cannot be greater than the number of layers.'
             )
-    return should_recompute(
-        args,
-        layer_number,
-        args.recompute_activation_function_num_layers,
-        vp_stage=vp_stage,
-    )
+    return should_recompute(config, layer_number, num_recompute, vp_stage=vp_stage)
 
 
 def should_recompute_norm(self, vp_stage=None):
-    args = get_args()
-    if not args.recompute_norm or self.layer_number is None:
+    config = self.config
+    if not config.recompute_norm or self.layer_number is None:
         return False
-    return should_recompute(
-        args,
-        self.layer_number,
-        args.recompute_norm_num_layers,
-        vp_stage=vp_stage,
-    )
+    return should_recompute(config, self.layer_number, config.recompute_norm_num_layers, vp_stage=vp_stage)

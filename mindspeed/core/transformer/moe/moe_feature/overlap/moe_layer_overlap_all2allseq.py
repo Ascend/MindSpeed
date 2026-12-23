@@ -22,7 +22,7 @@ from mindspeed.core.transformer.moe.moe_feature.overlap.moe_common import (
     forward_func,
     backward_func,
     AG_SHARED_EXPERTS_INPUTS,
-    only_recompute_activation,
+    only_recompute_activation_by_chunk,
     set_gemm_backward_need_tensors,
     get_all2all_experts_output,
 )
@@ -44,7 +44,7 @@ class MoELayerOverlapAllToAllSeq(torch.autograd.Function):
         ctx.input_shape = hidden_states.shape
         hidden_states = hidden_states.detach()
         hidden_states.requires_grad = True
-        ctx.is_only_recompute_activation = only_recompute_activation(config, moe_layer.layer_number)
+        ctx.is_only_recompute_activation = only_recompute_activation_by_chunk(config, moe_layer.layer_number)
         moe_zero_memory = config.moe_zero_memory
         n_shared_experts = config.n_shared_experts
         ctx.moe_shared_expert_intermediate_size = config.moe_shared_expert_intermediate_size

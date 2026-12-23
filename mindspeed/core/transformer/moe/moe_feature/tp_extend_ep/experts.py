@@ -66,7 +66,7 @@ class TpExtendEpGmmExpertsImpl:
 
     def forward(self, permuted_local_hidden_states, tokens_per_expert, permuted_probs):
         is_recompute_activation = (
-            should_recompute_activation(self.layer_number)
+            should_recompute_activation(self.layer_number, config=self.config)
             and not self.config.moe_alltoall_overlap_comm
             and not self.config.moe_allgather_overlap_comm
         )

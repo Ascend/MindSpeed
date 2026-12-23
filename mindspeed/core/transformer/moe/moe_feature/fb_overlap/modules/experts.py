@@ -151,6 +151,7 @@ class MindSpeedFbOverlapGmmExperts(TEGroupedMLP):
             or args.moe_zero_memory == "level0"
             or should_recompute_activation(
                 self.layer_number,
+                config=self.config,
                 vp_stage=getattr(self, "vp_stage", None),
             )
         )
