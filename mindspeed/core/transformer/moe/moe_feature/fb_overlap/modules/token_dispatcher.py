@@ -14,10 +14,10 @@
 # limitations under the License.
 
 import torch
+from megatron.core.transformer.moe import moe_utils
 from megatron.core.transformer.moe.moe_utils import get_default_pg_collection
 from mindspeed.core.transformer.moe.moe_feature import (
     gather_from_sequence_parallel_region,
-    permute,
     unpermute,
     sort_chunks_by_idxs,
     MoEAlltoAllTokenDispatcher,
@@ -243,7 +243,7 @@ class MindSpeedMOEAlltoAllFbOverlapTokenDispatcher(MoEAlltoAllTokenDispatcher):
                     self.reversed_local_input_permutation_mapping,
                     _,
                     _,
-                ) = permute(
+                ) = moe_utils.permute(
                     hidden_states,
                     routing_map,
                     probs=probs,
@@ -258,7 +258,7 @@ class MindSpeedMOEAlltoAllFbOverlapTokenDispatcher(MoEAlltoAllTokenDispatcher):
                     self.reversed_local_input_permutation_mapping,
                     _,
                     _,
-                ) = permute(
+                ) = moe_utils.permute(
                     hidden_states,
                     routing_map,
                     probs=probs,

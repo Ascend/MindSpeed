@@ -22,7 +22,6 @@ def fast_ops_conflicts(args):
     # These features replace the native staged MoE API. Capacity padding also
     # requires indexed probability selection, not the dropless masked_select.
     flags = (
-        "moe_fb_overlap",
         "moe_alltoall_overlap_comm",
         "moe_allgather_overlap_comm",
         "moe_alltoall_mc2",

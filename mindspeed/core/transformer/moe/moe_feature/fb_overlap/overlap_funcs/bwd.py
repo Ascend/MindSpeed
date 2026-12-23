@@ -15,8 +15,8 @@
 import torch
 
 
+from megatron.core.transformer.moe import moe_utils
 from mindspeed.args_utils import get_full_args
-from mindspeed.core.transformer.moe.moe_feature import permute
 from ..modules.weight_grad_store import WeightGradStore
 from ..modules.utils import run_graph_backward
 
@@ -87,7 +87,7 @@ def transformer_layer_backward_moe(layer_output_grad, layer_graph):
 
             def recomp_token_permutation1(hidden_states, routing_map):
                 hidden_states = hidden_states.view(-1, hidden_states.shape[-1])
-                permutated_local_input_tokens, _, _, _, _ = permute(
+                permutated_local_input_tokens, _, _, _, _ = moe_utils.permute(
                     hidden_states, routing_map, num_out_tokens=dispatcher.num_out_tokens, fused=args.moe_permute_fusion
                 )
                 return permutated_local_input_tokens

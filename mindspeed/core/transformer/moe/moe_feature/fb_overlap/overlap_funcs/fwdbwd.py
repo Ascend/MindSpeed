@@ -20,9 +20,9 @@ from torch import Tensor
 
 from megatron.core.utils import make_viewless_tensor
 from megatron.core import parallel_state
+from megatron.core.transformer.moe import moe_utils
 
 from mindspeed.args_utils import get_full_args
-from mindspeed.core.transformer.moe.moe_feature import permute
 from mindspeed.core.transformer.moe.comm_utils import async_all_to_all
 from mindspeed.core.tensor_parallel.random import CheckpointWithoutOutput
 from ..modules.weight_grad_store import WeightGradStore
@@ -167,7 +167,7 @@ def transformer_layer_forward_dense_backward_moe_overlaping(
 
             def recomp_token_permutation1(hidden_states, routing_map):
                 hidden_states = hidden_states.view(-1, hidden_states.shape[-1])
-                permutated_local_input_tokens, _, _, _, _ = permute(
+                permutated_local_input_tokens, _, _, _, _ = moe_utils.permute(
                     hidden_states,
                     routing_map,
                     num_out_tokens=bwd_dispatcher.num_out_tokens,
@@ -1089,7 +1089,7 @@ def transformer_layer_forward_moe_backward_moe_overlaping(
 
             def recomp_token_permutation1(hidden_states, routing_map):
                 hidden_states = hidden_states.view(-1, hidden_states.shape[-1])
-                permutated_local_input_tokens, _, _, _, _ = permute(
+                permutated_local_input_tokens, _, _, _, _ = moe_utils.permute(
                     hidden_states,
                     routing_map,
                     num_out_tokens=bwd_dispatcher.num_out_tokens,

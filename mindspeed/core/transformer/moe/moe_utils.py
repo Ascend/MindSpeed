@@ -551,26 +551,15 @@ def topk_routing_with_score_function_wrapper(fn):
             dense_output=True,
         )
 
-        num_tokens = logits.shape[0]
         top_indices = get_fixed_router_indices(logits, topk)
 
         if dense_output:
             return probs, top_indices
 
-        if torch.are_deterministic_algorithms_enabled():
-            rows = torch.arange(num_tokens, device=logits.device).unsqueeze(1)
-            routing_probs = torch.zeros_like(logits)
-            routing_probs.index_put_((rows, top_indices), probs, accumulate=False)
-            routing_map = torch.zeros_like(logits, dtype=logits.dtype)
-            routing_map.index_put_(
-                (rows, top_indices),
-                torch.ones_like(probs, dtype=routing_map.dtype),
-                accumulate=False,
-            )
-            routing_map = routing_map.bool()
-        else:
-            routing_probs = torch.zeros_like(logits).scatter(1, top_indices, probs)
-            routing_map = torch.zeros_like(logits).int().scatter(1, top_indices, 1).bool()
+        # Equivalent to index_put_ (top-k indices are unique) and avoids the
+        # AICPU index_put_/index pair under --npu-deterministic.
+        routing_probs = torch.zeros_like(logits).scatter(1, top_indices, probs)
+        routing_map = torch.zeros_like(logits).int().scatter(1, top_indices, 1).bool()
 
         return routing_probs, routing_map
 
