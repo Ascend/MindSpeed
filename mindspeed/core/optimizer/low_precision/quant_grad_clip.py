@@ -56,6 +56,11 @@ def get_grad_norm_fp32(
     norm_type: Union[int, float] = 2,
     grad_stats_parallel_group: Optional[torch.distributed.ProcessGroup] = None,
 ) -> float:
+    """Compute grad norm for both float and quantized grads.
+
+    Quantized grads are dequantized per tensor with ``meta.scale_inv``; partial norms are
+    reduced across ``grad_stats_parallel_group``.
+    """
     if isinstance(grads_for_norm, torch.Tensor):
         grads_for_norm = [grads_for_norm]
 
@@ -76,10 +81,7 @@ def get_grad_norm_fp32(
         if float_grads:
             total_norm = max(float(grad.abs().max()) for grad in float_grads)
         if quant_grads:
-            quant_norm = max(
-                (grad.float() * grad.meta.scale_inv[0]).abs().max()
-                for grad in quant_grads
-            )
+            quant_norm = max((grad.float() * grad.meta.scale_inv[0]).abs().max() for grad in quant_grads)
             total_norm = max(total_norm, quant_norm)
         total_norm_tensor = torch.tensor([float(total_norm)], dtype=torch.float, device='cuda')
         # Take max across all model-parallel GPUs.
@@ -125,6 +127,8 @@ def get_grad_norm_fp32(
 
 
 def clip_grad_by_total_norm_fp32_wrapper(func):
+    """Wrap grad clipping to also scale quantized-grad ``scale_inv`` values."""
+
     @wraps(func)
     def clip_grad_by_total_norm_fp32(
         parameters: Union[List[torch.Tensor], torch.Tensor],
@@ -179,4 +183,5 @@ def clip_grad_by_total_norm_fp32_wrapper(func):
                         clip_coef,
                     )
         return func(parameters, max_norm, total_norm, use_decoupled_grad=use_decoupled_grad)
+
     return clip_grad_by_total_norm_fp32

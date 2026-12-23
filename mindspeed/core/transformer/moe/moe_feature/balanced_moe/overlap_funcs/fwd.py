@@ -39,7 +39,28 @@ def balanced_moe_grouped_mlp(
     hot_experts: GroupedMLP,
     params,
 ):
-    # Execution
+    """
+    Run the local and hot expert grouped-MLP branches for balanced MoE.
+
+    Waits for hot-expert weight broadcast handles, runs the local experts and then
+    the hot experts under autograd, and records finish events so the caller can
+    overlap the next stage.
+
+    Args:
+        local_expert_input: Tokens routed to local experts.
+        local_token_per_expert: Token counts per local expert.
+        local_expert_input_probs: Routing probabilities for local tokens.
+        hot_expert_input: Tokens routed to hot (replicated) experts.
+        hot_token_per_expert: Token counts per hot expert.
+        hot_expert_input_probs: Routing probabilities for hot tokens.
+        local_experts: GroupedMLP module for local experts.
+        hot_experts: GroupedMLP module for hot experts.
+        params: Shared balanced-MoE communication parameters (events and handles).
+
+    Returns:
+        Tuple of (local_output, local_act_ckpt_manager, hot_output,
+        hot_act_ckpt_manager).
+    """
     hot_expert_finish_events = params[3]
     hot_expert_broadcast_handles = params[4]
 
@@ -50,6 +71,7 @@ def balanced_moe_grouped_mlp(
         )
 
     # Hot expert gmm
+    # Wait for hot-expert weight broadcast handles queued during the forward.
     for handles in hot_expert_broadcast_handles:
         for handle in handles:
             handle.wait()
@@ -80,6 +102,30 @@ def transformer_layer_forward_balanced_moe(
     packed_seq_params=None,
     checkpoint=False,
 ):
+    """
+    Run the balanced-MoE transformer-layer forward and record a replayable graph.
+
+    Splits routed tokens into local and hot expert groups, runs both grouped-MLP
+    branches, and returns the layer output together with the graph used by the
+    overlapped backward.
+
+    Args:
+        self: Balanced-MoE transformer layer being executed.
+        hidden_states: Input hidden states of shape [s, b, h].
+        attention_mask: Attention mask for self-attention.
+        context: Encoder hidden states for cross-attention.
+        context_mask: Mask for cross-attention.
+        rotary_pos_emb: Rotary position embeddings.
+        rotary_pos_cos: Cosine part of rotary embeddings in interleaved format.
+        rotary_pos_sin: Sine part of rotary embeddings in interleaved format.
+        attention_bias: Optional attention bias tensor.
+        inference_params: Inference parameters used during generation.
+        packed_seq_params: Packed sequence metadata for THD inputs.
+        checkpoint: Whether the forward runs under activation checkpointing.
+
+    Returns:
+        Tuple of (output, context, recorded layer graph).
+    """
     get_shared_params_for_hot_experts().register_shared_weight(self.mlp.hot_experts)
 
     # the shape of hidden_states is [s, b, h]
@@ -124,6 +170,8 @@ def transformer_layer_forward_balanced_moe(
     dispatcher = self.mlp.token_dispatcher
     detached_mlp_input = detach_tensor(pre_mlp_layernorm_output, checkpoint_forward=checkpoint)
     if use_shared_experts:
+        # Launch shared-expert input all-gather on the overlap stream so it runs
+        # while router and token permutation execute on the current stream.
         with torch.npu.stream(dispatcher.overlap_stream):
             # Shared Experts PreComm.
             self.mlp.shared_experts.pre_forward_comm(detached_mlp_input)
@@ -152,6 +200,7 @@ def transformer_layer_forward_balanced_moe(
     if dispatcher.num_local_experts > 1:
         # launch synchronization here to wait for non-blocking mem copy in preprocess func.
         dispatcher.cuda_sync_point = "no_sync"
+        # Avoid repeated implicit syncs once the required copy has completed.
         torch.npu.current_stream().synchronize()
 
     # Async Perm A2A.
@@ -181,6 +230,7 @@ def transformer_layer_forward_balanced_moe(
     cold_local_hot_input, cold_local_hot_probs = dispatcher.token_permute2(
         detached_perm_a2a_out, detached_perm_prob_a2a_out
     )
+    # perm2 has consumed perm_a2a_out; drop its storage but keep the tensor object.
     perm_a2a_out.untyped_storage().resize_(0)
     remote_hot_tokens_per_expert = dispatcher.padded_num_remote_hot_tokens_npu
     hot_expert_ids = dispatcher.hot_experts.tolist()
@@ -194,6 +244,8 @@ def transformer_layer_forward_balanced_moe(
     for idx, h_id in enumerate(sorted(hot_expert_ids)):
         self.mlp.hot_experts_list[idx] = h_id
 
+    # Broadcast hot-expert weights from their owner ranks; handles are consumed
+    # in balanced_moe_grouped_mlp before the hot experts execute.
     _groupedmlp_hot_expert_params_broadcast(
         self.mlp.experts, self.mlp.hot_experts_list, self.mlp.hot_experts, self.mlp.params
     )
@@ -212,6 +264,8 @@ def transformer_layer_forward_balanced_moe(
         )
     )
     if args.moe_zero_memory == 'level0':
+        # Keep the tensor object for recomputation but release its activation
+        # storage; backward rebuilds it from the saved permute inputs.
         cold_local_hot_input.untyped_storage().resize_(0)
         recompute_needed_tensors = [
             cold_local_hot_input,
@@ -248,6 +302,8 @@ def transformer_layer_forward_balanced_moe(
         with torch.npu.stream(dispatcher.overlap_stream):
             shared_expert_output, share_experts_graph = self.mlp.shared_experts.get_output()
         detached_shared_expert_output = detach_tensor(shared_expert_output, checkpoint_forward=checkpoint)
+        # Ensure the current stream sees the async shared-expert output before
+        # adding it to the route-expert output.
         torch.npu.current_stream().wait_stream(dispatcher.overlap_stream)
         mlp_output = route_expert_output + detached_shared_expert_output
         shared_expert_output.untyped_storage().resize_(0)

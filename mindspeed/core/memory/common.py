@@ -34,6 +34,12 @@ def swap_out_by_size(size):
 
 
 def linear_forward_main_grad_wrapper(forward_func):
+    """Wrap LinearWithGradAccumulationAndAsyncCommunication.forward to keep a handle on the weight.
+
+    ``ctx.weight`` lets the paired backward wrapper use the current weight when the saved
+    one may have been swapped out.
+    """
+
     @wraps(forward_func)
     def linear_forward_main_grad(
         ctx,
@@ -66,6 +72,11 @@ def linear_forward_main_grad_wrapper(forward_func):
 
 
 def linear_backward_main_grad_wrapper(backward_func):
+    """Wrap LinearWithGradAccumulationAndAsyncCommunication.backward to use the current weight.
+
+    Replaces the saved weight in ``saved_tensors`` with ``ctx.weight`` before delegating.
+    """
+
     @wraps(backward_func)
     def linear_backward_main_grad(ctx, grad_output):
         class NewCtx:
@@ -103,7 +114,12 @@ def transformer_block_checkpointed_forward(
     extract_layer_indices=None,
     layer_offset=0,
 ):
-    """Forward method with activation checkpointing."""
+    """Forward with activation checkpointing supporting swap-attention and layer extraction.
+
+    Replaces ``megatron.core.recompute.checkpointed_forward`` for block recompute and
+    swap-attention; when ``extract_layer_indices`` is given, also returns the intermediate
+    hidden states collected at those layer boundaries.
+    """
     if extract_layer_indices is None:
         extract_layer_indices = set()
     intermediate_hidden_states = []

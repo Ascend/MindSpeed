@@ -17,6 +17,12 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class BufferPadFeature(MindSpeedFeature):
+    """Align parameter and gradient bucket starts to a required byte boundary.
+
+    Requires optimization_level >= 2; use 512 on Ascend. Requires a positive alignment and is
+    incompatible with ``--use-layer-wise-distributed-optimizer``.
+    """
+
     def __init__(self):
         super().__init__('param-and-grad-buffer-pad', optimization_level=2)
 
@@ -26,7 +32,7 @@ class BufferPadFeature(MindSpeedFeature):
             '--param-and-grad-buffer-pad',
             type=int,
             default=None,
-            help='Use this argument to ensure that all buckets start at a memory address that is needed-byte. Set 512 for Ascend',
+            help='byte alignment for parameter and gradient bucket starts; set 512 on Ascend (default: None)',
         )
 
     def validate_args(self, args):

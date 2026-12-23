@@ -14,7 +14,7 @@
 
 from functools import wraps
 
-import acl
+import acl  # noqa: F401
 import torch
 import torch.nn
 
@@ -32,7 +32,6 @@ from .adaptive_memory_cache import PolicyCacheManager
 
 
 class AdaptiveMemoryOpt(metaclass=SingletonBase):
-
     @staticmethod
     def reset_all_adapt_mem_hooks():
         if not AdaptiveStepMgr().is_recompute_profiling_step():
@@ -52,10 +51,10 @@ class AdaptiveMemoryOpt(metaclass=SingletonBase):
 
     @staticmethod
     def reset_adapt_mem_modules():
-        RecomputeHook().reset_recompute_modules() # clear recompute modules
-        AdaptiveMemoryProfiling().reset_profiling_all_hooks() # clear profiling all hook
-        AdaptiveMemoryPrefetch().reset_adaptive_prefetch_all_hooks() # clear adaptive prefetch all hook
-        SwapManager().reset_all_for_oom_rescue() # clear all hook and tensor in oom rescue
+        RecomputeHook().reset_recompute_modules()  # clear recompute modules
+        AdaptiveMemoryProfiling().reset_profiling_all_hooks()  # clear profiling all hook
+        AdaptiveMemoryPrefetch().reset_adaptive_prefetch_all_hooks()  # clear adaptive prefetch all hook
+        SwapManager().reset_all_for_oom_rescue()  # clear all hook and tensor in oom rescue
 
     def set_adapt_mem_hook(self, models):
         torch.npu.synchronize()
@@ -97,7 +96,6 @@ class AdaptiveMemoryOpt(metaclass=SingletonBase):
         if AdaptiveStepMgr().is_swap_profiling_step():
             AdaptiveMemoryPrefetch().update_ctx(models, context)
 
-
         if AdaptiveStepMgr().is_swap_profiling_done() and not AdaptiveMemoryPrefetch().is_stable_apply:
             AdaptiveMemoryPrefetch().adaptive_select_module(models, context)
         if not AdaptiveMemoryPrefetch().is_stable_apply:
@@ -116,12 +114,12 @@ class AdaptiveMemoryOpt(metaclass=SingletonBase):
         if adapt_policy_list is not None:
             self.reset_adapt_mem_modules()
             AdaptMemApplyManager().apply_new_adapt_policy(adapt_policy_list, context, models)
-            print_rank_0(f"ADAPTIVE MEMORY OPTIMIZATION apply policy done")
+            print_rank_0("ADAPTIVE MEMORY OPTIMIZATION apply policy done")
 
     def hook_adapt_mem_step(self, step_func, models):
         def custom_adapt_mem_step(*args, **kwargs):
             try:
-                result = step_func(*args, **kwargs)     # cur step is done after calling step_func
+                result = step_func(*args, **kwargs)  # cur step is done after calling step_func
                 if AdaptMemPolicyManager().is_stable_mem_policy() or AdaptiveStepMgr().is_skipping_step():
                     return result
 
@@ -131,7 +129,7 @@ class AdaptiveMemoryOpt(metaclass=SingletonBase):
 
                 return result
             finally:
-                AdaptiveStepMgr().incr_step()           # incr step num after step_func and adapting
+                AdaptiveStepMgr().incr_step()  # incr step num after step_func and adapting
 
         return custom_adapt_mem_step
 
@@ -193,8 +191,10 @@ def update_swap_profiling_step_and_deep_list():
     # update deep_list
     AdaptiveMemoryPrefetch().solve_prefetch_config()
     AdaptiveStepMgr().init_steps(AdaptiveStepMgr().recompute_profiling_steps, swap_profiling_steps)
-    print_rank_0(f"update profiling steps, recompute:{AdaptiveStepMgr().recompute_profiling_steps}, swap:{swap_profiling_steps}, "
-                 f"prefetch_deep_list:{AdaptiveMemoryPrefetch().prefetch_deep_list}, prefetch_hook_interval:{AdaptiveMemoryPrefetch().prefetch_hook_interval}")
+    print_rank_0(
+        f"update profiling steps, recompute:{AdaptiveStepMgr().recompute_profiling_steps}, swap:{swap_profiling_steps}, "
+        f"prefetch_deep_list:{AdaptiveMemoryPrefetch().prefetch_deep_list}, prefetch_hook_interval:{AdaptiveMemoryPrefetch().prefetch_hook_interval}"
+    )
 
 
 def setup_adapt_memory_optimizer_wrapper(setup_model_and_optimizer):
@@ -210,7 +210,7 @@ def setup_adapt_memory_optimizer_wrapper(setup_model_and_optimizer):
 
         AdaptiveMemoryPrefetch().solve_prefetch_config()
 
-        # 加载历史策略
+        # Load historical policies
         PolicyCacheManager().load_cache_file()
 
         return models, optimizer, opt_param_scheduler

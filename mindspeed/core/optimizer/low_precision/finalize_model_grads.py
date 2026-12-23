@@ -14,7 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
+import os  # noqa: F401
 from typing import List
 
 import torch
@@ -56,11 +56,7 @@ def _maybe_adjust_quant_scale(
     torch.distributed.all_reduce(new_scale, op=torch.distributed.ReduceOp.MIN, group=group)
 
     world_size = torch.distributed.get_world_size(group)
-    requires_division = (
-        divide_world
-        and world_size > 1
-        and getattr(meta, "qtype", None) not in (4,)
-    )
+    requires_division = divide_world and world_size > 1 and getattr(meta, "qtype", None) not in (4,)
     if requires_division:
         new_scale = new_scale / world_size
 
@@ -68,6 +64,7 @@ def _maybe_adjust_quant_scale(
 
 
 def _allreduce_word_embedding_grads(model: List[torch.nn.Module], config: TransformerConfig):
+    """All-reduce shared embedding grads across the embedding group with quant scale sync."""
     if (
         parallel_state.is_rank_in_embedding_group(ignore_virtual=True)
         and torch.distributed.get_world_size(parallel_state.get_embedding_group()) > 1
@@ -93,6 +90,7 @@ def _allreduce_word_embedding_grads(model: List[torch.nn.Module], config: Transf
 
 
 def _allreduce_position_embedding_grads(model: List[torch.nn.Module], config: TransformerConfig):
+    """All-reduce position embedding grads across the position embedding group with quant scale sync."""
     if (
         parallel_state.is_rank_in_position_embedding_group()
         and torch.distributed.get_world_size(parallel_state.get_position_embedding_group()) > 1
@@ -134,12 +132,8 @@ def _accumulate_quant_grad(target: torch.Tensor, source: torch.Tensor) -> None:
         return
 
     with torch.no_grad():
-        target_fp32 = (
-            target_meta.dequantization(target.data) if target_meta is not None else target.data.float()
-        )
-        source_fp32 = (
-            source_meta.dequantization(source.data) if source_meta is not None else source.data.float()
-        )
+        target_fp32 = target_meta.dequantization(target.data) if target_meta is not None else target.data.float()
+        source_fp32 = source_meta.dequantization(source.data) if source_meta is not None else source.data.float()
         target_fp32.add_(source_fp32)
         if target_meta is not None:
             target.data.copy_(target_meta.quantization(target_fp32))
@@ -148,9 +142,8 @@ def _accumulate_quant_grad(target: torch.Tensor, source: torch.Tensor) -> None:
 
 
 def _allreduce_layernorm_grads(model: List[torch.nn.Module], config: TransformerConfig):
-    if parallel_state.get_tensor_model_parallel_world_size() > 1 and (
-        config.sequence_parallel or config.qk_layernorm
-    ):
+    """All-reduce qk-layernorm/sequence-parallel grads across TP, syncing quant scales first."""
+    if parallel_state.get_tensor_model_parallel_world_size() > 1 and (config.sequence_parallel or config.qk_layernorm):
         params = []
         grads = []
         grad_attrs = []
@@ -193,7 +186,7 @@ def _allreduce_layernorm_grads(model: List[torch.nn.Module], config: Transformer
                 offset = 0
                 for grad, meta, old_scale in quant_entries:
                     length = meta.scale.numel()
-                    new_scale = concat_scales[offset: offset + length].view_as(meta.scale)
+                    new_scale = concat_scales[offset : offset + length].view_as(meta.scale)
                     _requantize_grad(grad, meta, new_scale, old_scale)
                     offset += length
 
@@ -211,9 +204,8 @@ def _allreduce_layernorm_grads(model: List[torch.nn.Module], config: Transformer
 
 
 def _allreduce_conditional_embedding_grads(model: List[torch.nn.Module], config: TransformerConfig) -> None:
-    if parallel_state.get_pipeline_model_parallel_world_size() <= 1 or not getattr(
-        config, "has_cond_embedder", False
-    ):
+    """All-reduce conditional-embedder grads across PP, accumulating quantized duplicates safely."""
+    if parallel_state.get_pipeline_model_parallel_world_size() <= 1 or not getattr(config, "has_cond_embedder", False):
         return
 
     group = parallel_state.get_pipeline_model_parallel_group()
@@ -282,6 +274,7 @@ def _allreduce_conditional_embedding_grads(model: List[torch.nn.Module], config:
 
 
 def _update_router_expert_bias(model: List[torch.nn.Module], config: TransformerConfig) -> None:
+    """Update MoE router expert bias from local token counts after the optimizer step."""
     if not getattr(config, "moe_router_enable_expert_bias", False):
         return
 

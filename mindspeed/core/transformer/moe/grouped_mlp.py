@@ -80,7 +80,7 @@ class GroupedMLP(MegatronModule):
             utils.get_pg_size(self.ep_group) > 1 if self.ep_group is not None else config.expert_model_parallel_size > 1
         )
 
-        # Activation function — default from config.
+        # Activation function, defaulting to the config value.
         # Subclasses (GmmExpertsImpl, MindSpeedFbOverlapGmmExperts, etc.)
         # typically override this with fused_swiglu or NPU-optimized variants.
         self.activation_func = self.config.activation_func
@@ -382,5 +382,5 @@ class GroupedMLP(MegatronModule):
         return sharded_state_dict
 
     def set_layer_number(self, layer_number: int):
-        """Set the layer number — called by transformer_block init wrappers."""
+        """Set the layer number; called by transformer_block init wrappers."""
         self.layer_number = layer_number

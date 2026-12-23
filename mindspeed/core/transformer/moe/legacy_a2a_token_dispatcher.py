@@ -746,7 +746,7 @@ def alltoall_token_permutation_new(
     save_tensors.append(self.num_global_tokens_per_local_expert_cpu)
     moe_ctx.sort_input_by_local_experts = self.sort_input_by_local_experts
 
-    # token 重排2 input
+    # Input to token permutation 2
     (global_input_tokens), global_input_tokens_detach = forward_func(alltoall_token_permutation2, global_input_tokens)  # pylint: disable=unbalanced-tuple-unpacking
     save_tensors.append(global_input_tokens_detach)
     save_tensors.append(global_input_tokens)

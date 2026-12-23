@@ -17,6 +17,12 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class SwapLayerInputFeature(MindSpeedFeature):
+    """Swap transformer layer input hidden states to host memory to reduce activation memory.
+
+    When ``--moe-fb-overlap`` is enabled, the FB-overlap forward/backward functions are patched as well
+    so the swap chain stays consistent.
+    """
+
     def __init__(self):
         super().__init__('swap-layer-input', 2)
 
@@ -26,7 +32,7 @@ class SwapLayerInputFeature(MindSpeedFeature):
             '--swap-layer-input',
             action='store_true',
             default=False,
-            help='switch to open swap layer input feature. The default is False.',
+            help='swap transformer layer input activations to host memory.',
         )
 
     def register_patches(self, patch_manager, args):

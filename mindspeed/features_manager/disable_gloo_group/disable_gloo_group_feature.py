@@ -16,6 +16,11 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class DisableGlooGroupFeature(MindSpeedFeature):
+    """Use HCCL instead of Gloo for distributed-optimizer state checkpoint communication.
+
+    Disables Gloo process groups and patches DP group getters and parameter hash checks to use HCCL.
+    """
+
     def __init__(self):
         super(DisableGlooGroupFeature, self).__init__('disable-gloo-group')
 
@@ -25,13 +30,14 @@ class DisableGlooGroupFeature(MindSpeedFeature):
             '--disable-gloo-group',
             action='store_true',
             default=False,
-            help='Replace the communication method of the DP group in the distributed optimizer from gloo to hccl.',
+            help='replace the distributed optimizer DP group communication from gloo to hccl',
         )
         group.add_argument(
             '--hccl-slice-size',
             type=int,
             default=10 * 1024 * 1024,
-            help='data slice size on each dp rank in distributed optimizer',
+            help='slice size in elements used per DP rank for HCCL distributed-optimizer transfers '
+            '(default: 10485760 elements)',
         )
 
     def register_patches(self, patch_manager, args):

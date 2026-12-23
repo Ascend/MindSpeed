@@ -59,6 +59,7 @@ class GatedDeltaNet(_MegatronGatedDeltaNet):
     """MindSpeed Gated Delta Net — inherits Megatron-main logic, overrides operators."""
 
     def __init__(self, *args, cp_comm_type=None, **kwargs):
+        """Bind the selected GDN operator backend onto the Megatron module."""
         operators = load_gdn_operators()
         megatron_gdn.HAVE_FLA = True
         megatron_gdn.causal_conv1d = operators.causal_conv1d

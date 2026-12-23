@@ -68,6 +68,36 @@ def transformer_layer_forward_dense_backward_balanced_moe_overlaping(
     bwd_pp_comm_params: P2PCommParams = None,
     checkpoint=False,
 ):
+    """
+    Run a dense layer forward overlapped with the backward of a balanced-MoE layer.
+
+    The dense forward of ``fwd_layer`` is issued while the recorded backward of a
+    balanced-MoE layer (local and hot experts) is replayed.
+
+    Args:
+        fwd_layer: Layer whose forward pass is executed.
+        hidden_states: Input hidden states of shape [s, b, h].
+        attention_mask: Attention mask for the forward self-attention.
+        bwd_layer_output_grad: Gradient w.r.t. the output of the backward layer.
+        bwd_layer_graph: Recorded graph of the layer to backpropagate.
+        bwd_unperm_a2a_handle: Pending async All-to-All handle from the previous layer.
+        next_bwd_layer_graph: Graph of the next layer, used to prepare its backward.
+        context: Encoder hidden states for cross-attention.
+        context_mask: Mask for cross-attention.
+        rotary_pos_emb: Rotary position embeddings.
+        rotary_pos_cos: Cosine part of rotary embeddings in interleaved format.
+        rotary_pos_sin: Sine part of rotary embeddings in interleaved format.
+        attention_bias: Optional attention bias tensor.
+        inference_params: Inference parameters used during generation.
+        packed_seq_params: Packed sequence metadata for THD inputs.
+        pp_comm_params: Pipeline-parallel communication parameters for forward.
+        bwd_pp_comm_params: Pipeline-parallel communication parameters for backward.
+        checkpoint: Whether the forward runs under activation checkpointing.
+
+    Returns:
+        Tuple of (output, context, recorded layer graph, next-layer backward
+        state, pipeline communication output).
+    """
     get_shared_params_for_hot_experts().register_shared_weight(bwd_layer_graph.layer.mlp.hot_experts)
     checkpoint_context = torch.no_grad() if checkpoint else nullcontext()
 
@@ -94,12 +124,16 @@ def transformer_layer_forward_dense_backward_balanced_moe_overlaping(
     a2a_hooked_on_attention = getattr(fwd_layer.self_attention, 'a2a_hooked_on_attention', False)
     bwd_dispatcher = bwd_layer_graph.layer.mlp.token_dispatcher
 
+    # Start async swap-in of saved attention/unperm2 activations now so copies
+    # overlap with the early backward communication below.
     if bwd_layer_graph.unperm2_swap_manager:
         bwd_layer_graph.unperm2_swap_manager.async_swap_in(wait_stream=torch.npu.current_stream())
     if bwd_layer_graph.attn_swap_managers:
         for manager in bwd_layer_graph.attn_swap_managers:
             manager.async_swap_in(wait_stream=torch.npu.current_stream())
 
+    # Launch shared-expert gradient all-gather first; its handle chains into the
+    # token All-to-All below via wait_event.
     last_comm_handle = None
     if use_shared_experts:
         shared_experts_grad = (
@@ -108,6 +142,8 @@ def transformer_layer_forward_dense_backward_balanced_moe_overlaping(
         bwd_shared_experts.pre_backward_comm(shared_experts_grad)
         last_comm_handle = bwd_shared_experts.pre_backward_handle
 
+    # Unperm2 backward belongs to this layer unless the previous layer already
+    # launched it and handed its async handle over.
     if bwd_unperm_a2a_handle is None:
         run_graph_backward(bwd_layer_graph.unperm2_graph, bwd_layer_output_grad, keep_grad=True)
         if tp_size > 1 and a2a_hooked_on_attention:
@@ -132,6 +168,8 @@ def transformer_layer_forward_dense_backward_balanced_moe_overlaping(
         unperm1_out_grad = bwd_layer_output_grad
 
     if args.moe_zero_memory == 'level0':
+        # Rebuild perm1 outputs from the saved pre-MLP input because their
+        # storage was released during forward.
         with torch.no_grad():
             bwd_input_before_perm1 = bwd_layer_graph.pre_mlp_layernorm_graph[0]
             bwd_perm1_out, bwd_perm1_remote_hot_out = recomp_token_permutation1(
@@ -195,6 +233,7 @@ def transformer_layer_forward_dense_backward_balanced_moe_overlaping(
     if is_p2p_comm_needed(fwd_pp_comm_params):
         next_iter_input_tensor, fwd_p2p_handles = p2p_comm_helper(fwd_pp_comm_params, output)
 
+    # Wait for the unperm All-to-All before replaying graphs that consume it.
     _maybe_wait(bwd_unperm_a2a_handle)
     bwd_unperm_a2a_handle = None
     run_graph_backward(bwd_layer_graph.unperm1_graph, unperm1_out_grad)  # pylint: disable=possibly-used-before-assignment
@@ -209,6 +248,8 @@ def transformer_layer_forward_dense_backward_balanced_moe_overlaping(
         bwd_shared_experts.linear_fc2_act_fc1_backward(bwd_layer_graph.shared_experts_graph, keep_grad=True)
         WeightGradStore.end_decouple()
 
+    # Wait for pending hot-expert weight broadcasts before the grouped-MLP
+    # backward reads the same weights.
     hot_expert_broadcast_handles = bwd_layer_graph.params[4]
     if hot_expert_broadcast_handles:
         for handles in hot_expert_broadcast_handles:
@@ -261,6 +302,7 @@ def transformer_layer_forward_dense_backward_balanced_moe_overlaping(
         bwd_cold_local_hot_input.untyped_storage().copy_(recompute_fc1_input.untyped_storage())
         recompute_fc1_input.untyped_storage().resize_(0)
 
+    # Flush deferred expert wgrads now that level0 recompute restored FC1 inputs.
     WeightGradStore.pop(experts_only=True)
 
     _maybe_wait(bwd_perm_a2a_handle)
@@ -285,10 +327,13 @@ def transformer_layer_forward_dense_backward_balanced_moe_overlaping(
     )
     perm1_out_grad.untyped_storage().resize_(0)
 
+    # Wait for the swapped-in unperm2 tensor before the router backward reads it.
     if bwd_layer_graph.unperm2_swap_manager:
         bwd_layer_graph.unperm2_swap_manager.wait_swap_in()
     probs_grad = None
     if swap_unperm2:
+        # Reconstruct the router probability gradient from the restored unperm2
+        # tensor and incoming output grad instead of keeping its full gradient.
         output_grad = bwd_layer_output_grad
         if hasattr(bwd_layer_graph, 'last_layer_input_grad'):
             output_grad = bwd_layer_graph.last_layer_input_grad
@@ -304,6 +349,8 @@ def transformer_layer_forward_dense_backward_balanced_moe_overlaping(
     run_graph_backward(bwd_layer_graph.router_graph, probs_grad)
 
     run_graph_backward(bwd_layer_graph.pre_mlp_layernorm_graph, keep_graph=True)
+    # Defer attention weight gradients so they are flushed together with the
+    # expert weight gradients.
     WeightGradStore.start_decouple()
     if bwd_layer_graph.attn_swap_managers:
         for manager in bwd_layer_graph.attn_swap_managers:
@@ -316,6 +363,8 @@ def transformer_layer_forward_dense_backward_balanced_moe_overlaping(
     )
     WeightGradStore.end_decouple()
 
+    # Start the next MoE layer's unperm2 backward early to overlap it with this
+    # layer's remaining backward work.
     if next_bwd_layer_graph is not None and getattr(next_bwd_layer_graph, 'is_moe_layer', False):
         run_graph_backward(
             next_bwd_layer_graph.unperm2_graph,
@@ -402,6 +451,36 @@ def transformer_layer_forward_balanced_moe_backward_dense_overlaping(
     bwd_pp_comm_params: P2PCommParams = None,
     checkpoint=False,
 ):
+    """
+    Run a balanced-MoE layer forward overlapped with the backward of a dense layer.
+
+    The balanced-MoE forward of ``fwd_layer`` is issued while the recorded
+    backward graph of the dense ``bwd_layer_graph`` is replayed.
+
+    Args:
+        fwd_layer: Layer whose forward pass is executed.
+        hidden_states: Input hidden states of shape [s, b, h].
+        attention_mask: Attention mask for the forward self-attention.
+        bwd_layer_output_grad: Gradient w.r.t. the output of the backward layer.
+        bwd_layer_graph: Recorded graph of the layer to backpropagate.
+        bwd_unperm_a2a_handle: Pending async All-to-All handle from the previous layer.
+        next_bwd_layer_graph: Graph of the next layer, used to prepare its backward.
+        context: Encoder hidden states for cross-attention.
+        context_mask: Mask for cross-attention.
+        rotary_pos_emb: Rotary position embeddings.
+        rotary_pos_cos: Cosine part of rotary embeddings in interleaved format.
+        rotary_pos_sin: Sine part of rotary embeddings in interleaved format.
+        attention_bias: Optional attention bias tensor.
+        inference_params: Inference parameters used during generation.
+        packed_seq_params: Packed sequence metadata for THD inputs.
+        pp_comm_params: Pipeline-parallel communication parameters for forward.
+        bwd_pp_comm_params: Pipeline-parallel communication parameters for backward.
+        checkpoint: Whether the forward runs under activation checkpointing.
+
+    Returns:
+        Tuple of (output, context, recorded layer graph, next-layer backward
+        state, pipeline communication output).
+    """
     if checkpoint:
         checkpoint_context = torch.no_grad()
     else:
@@ -559,6 +638,8 @@ def transformer_layer_forward_balanced_moe_backward_dense_overlaping(
         else:
             unperm_a2a_out, unperm_a2a_handle = fwd_dispatcher.async_combine_comm(unperm1_local_out)
 
+    # Defer attention weight gradients so they are flushed together with the
+    # expert weight gradients.
     WeightGradStore.start_decouple()
     if bwd_layer_graph.attn_swap_managers:
         for manager in bwd_layer_graph.attn_swap_managers:
@@ -705,6 +786,37 @@ def transformer_layer_forward_balanced_moe_backward_balanced_moe_overlaping(
     bwd_pp_comm_params: P2PCommParams = None,
     checkpoint=False,
 ):
+    """
+    Run a balanced-MoE layer forward overlapped with a balanced-MoE backward.
+
+    Both layers split tokens between local and hot expert groups, so the forward
+    dispatch/combine communication is overlapped with the backward of the paired
+    layer while hot-expert broadcast handles are synchronized by the dispatcher.
+
+    Args:
+        fwd_layer: Layer whose forward pass is executed.
+        hidden_states: Input hidden states of shape [s, b, h].
+        attention_mask: Attention mask for the forward self-attention.
+        bwd_layer_output_grad: Gradient w.r.t. the output of the backward layer.
+        bwd_layer_graph: Recorded graph of the layer to backpropagate.
+        bwd_unperm_a2a_handle: Pending async All-to-All handle from the previous layer.
+        next_bwd_layer_graph: Graph of the next layer, used to prepare its backward.
+        context: Encoder hidden states for cross-attention.
+        context_mask: Mask for cross-attention.
+        rotary_pos_emb: Rotary position embeddings.
+        rotary_pos_cos: Cosine part of rotary embeddings in interleaved format.
+        rotary_pos_sin: Sine part of rotary embeddings in interleaved format.
+        attention_bias: Optional attention bias tensor.
+        inference_params: Inference parameters used during generation.
+        packed_seq_params: Packed sequence metadata for THD inputs.
+        pp_comm_params: Pipeline-parallel communication parameters for forward.
+        bwd_pp_comm_params: Pipeline-parallel communication parameters for backward.
+        checkpoint: Whether the forward runs under activation checkpointing.
+
+    Returns:
+        Tuple of (output, context, recorded layer graph, next-layer backward
+        state, pipeline communication output).
+    """
     get_shared_params_for_hot_experts().register_shared_weight(fwd_layer.mlp.hot_experts)
     get_shared_params_for_hot_experts().register_shared_weight(bwd_layer_graph.layer.mlp.hot_experts)
     if checkpoint:
@@ -774,6 +886,8 @@ def transformer_layer_forward_balanced_moe_backward_balanced_moe_overlaping(
         unperm1_out_grad = bwd_layer_output_grad
 
     if args.moe_zero_memory == 'level0':
+        # Rebuild perm1 outputs from the saved pre-MLP input because their
+        # storage was released during forward.
         with torch.no_grad():
             bwd_input_before_perm1 = bwd_layer_graph.pre_mlp_layernorm_graph[0]
             bwd_perm1_out, bwd_perm1_remote_hot_out = recomp_token_permutation1(
@@ -1032,10 +1146,13 @@ def transformer_layer_forward_balanced_moe_backward_balanced_moe_overlaping(
     perm1_out_grad.untyped_storage().resize_(0)
 
     # router backward
+    # Wait for the swapped-in unperm2 tensor before the router backward reads it.
     if bwd_layer_graph.unperm2_swap_manager:
         bwd_layer_graph.unperm2_swap_manager.wait_swap_in()
     probs_grad = None
     if swap_unperm2:
+        # Reconstruct the router probability gradient from the restored unperm2
+        # tensor and incoming output grad instead of keeping its full gradient.
         # dprobs computation
         output_grad = bwd_layer_output_grad
         if hasattr(bwd_layer_graph, 'last_layer_input_grad'):
@@ -1052,6 +1169,8 @@ def transformer_layer_forward_balanced_moe_backward_balanced_moe_overlaping(
     run_graph_backward(bwd_layer_graph.router_graph, probs_grad)
 
     run_graph_backward(bwd_layer_graph.pre_mlp_layernorm_graph, keep_graph=True)
+    # Defer attention weight gradients so they are flushed together with the
+    # expert weight gradients.
     WeightGradStore.start_decouple()
     if bwd_layer_graph.attn_swap_managers:
         for manager in bwd_layer_graph.attn_swap_managers:
@@ -1066,6 +1185,8 @@ def transformer_layer_forward_balanced_moe_backward_balanced_moe_overlaping(
     if tp_size > 1 and a2a_hooked_on_attention:
         unperm_a2a_out, unperm_a2a_handle = get_async_alltoall_outputs()
 
+    # Start the next MoE layer's unperm2 backward early to overlap it with this
+    # layer's remaining backward work.
     if next_bwd_layer_graph is not None and getattr(next_bwd_layer_graph, 'is_moe_layer', False):
         run_graph_backward(
             next_bwd_layer_graph.unperm2_graph,

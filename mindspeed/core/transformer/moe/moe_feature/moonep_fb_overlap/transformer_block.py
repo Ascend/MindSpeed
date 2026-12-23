@@ -29,6 +29,7 @@ from .transformer_layer import moonep_transformer_layer_backward, moonep_transfo
 
 
 def moonep_transformer_block_fb_overlap_init_wrapper(init_fn):
+    """Install MoonEP FB block and layer forward entry points on TransformerBlock instances."""
     initialized = transformer_block_fb_overlap_init_wrapper(init_fn)
 
     @wraps(init_fn)
@@ -186,6 +187,7 @@ def moonep_transformer_block_forward_backward(
 
 
 def moonep_transformer_block_backward(block_output_grad, layer_graphs):
+    """Run MoonEP block backward with session validation, or fall back to original FB."""
     from . import session as fb_session
 
     if fb_session._SESSION is None:
@@ -226,6 +228,7 @@ def _layout_layer_numbers(config, pp_rank, chunk):
 
 
 def validate_moonep_block(block):
+    """Validate one MoonEP FB block's config, boundaries and installed entry points."""
     from .config_validation import validate_recompute_config
     from .modules.utils import validate_overlap_parallel_config
 
@@ -267,6 +270,7 @@ def validate_moonep_block(block):
 
 
 def validate_moonep_pipeline_setup(blocks, pp_rank):
+    """Validate PP/VPP chunk topology, layouts, layer numbering and parameter ownership."""
     blocks = tuple(blocks)
     from megatron.core import parallel_state
     from .modules.utils import validate_overlap_parallel_config
@@ -355,6 +359,7 @@ def _validate_moonep_saved_graph(graph, layer, key, step_plan):
 
 
 def prepare_moonep_block_backward(block_output_grad, layer_graphs):
+    """Validate exact MoonEP backward graphs and resolve the block output cotangent."""
     if not layer_graphs or any(getattr(graph, 'backend', None) not in ('moonep', 'a2a') for graph in layer_graphs):
         raise ValueError("exact MoonEP block graphs required")
     last = layer_graphs[-1]

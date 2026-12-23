@@ -17,6 +17,14 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class ResetAttentionMaskFeature(MindSpeedFeature):
+    """Reset the attention mask per EOD-separated sub-sequence for packed sequences.
+
+    Requires optimization_level >= 2. Context parallelism
+    requires --micro-batch-size 1 and --variable-seq-lengths for causal masks; sequence
+    parallelism also requires --micro-batch-size 1. Incompatible with --sft, and forces
+    --apply-rope-fusion off so RoPE is applied per sub-sequence.
+    """
+
     def __init__(self):
         super().__init__('reset-attention-mask', optimization_level=2)
 
@@ -26,10 +34,9 @@ class ResetAttentionMaskFeature(MindSpeedFeature):
             '--fix-sub-seq-length',
             type=int,
             default=-1,
-            help='Sub-sequence length to process.  - If > 0: Specifies fixed sub-sequence length. '
-            'Each sub-sequence will have this length,  except the last one which will take the '
-            'remaining tokens. - If <= 0 or > seq_length: sub-sequences maintain their original'
-            ' lengths.',
+            help='Fixed sub-sequence length for reset-attention-mask (default: -1). '
+            'If > 0, every sub-sequence has this length except the last one which takes the remaining tokens. '
+            'If <= 0 or > seq_length, sub-sequences keep their original lengths.',
         )
 
     def validate_args(self, args):

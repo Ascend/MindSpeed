@@ -27,6 +27,7 @@ param_group_identifier_keys = ('wd_mult', 'lr_mult', 'is_expert_parallel', 'is_d
 
 
 def add_layer_norm_sp_support(config, instance):
+    """Attach the config and sequence-parallel flags expected by Megatron layer norms."""
     setattr(instance, 'config', config)
     sequence_parallel = False if not hasattr(config, 'sequence_parallel') else config.sequence_parallel
     persist_layer_norm = False if not hasattr(config, 'persist_layer_norm') else config.persist_layer_norm
@@ -37,6 +38,8 @@ def add_layer_norm_sp_support(config, instance):
 
 
 class PTNorm:
+    """Factory replacing Megatron's layer norm classes with TE or 2D-TP variants."""
+
     def __new__(cls, config, hidden_size: int, eps: float = 1e-5, **kwargs):
         if config.normalization == "LayerNorm":
             if getattr(config, "tp_2d", False):

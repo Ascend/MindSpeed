@@ -20,6 +20,7 @@ from mindspeed.core.optimizer.adamw import adamw
 
 
 def virtual_optimizer_replace(optimizer, virtual_allocator, previous_state=None):
+    """Move existing Adam moment states to virtual memory, reusing restored swapped tensors."""
     if not optimizer.state:
         return
     for group in optimizer.param_groups:
@@ -44,6 +45,7 @@ def virtual_optimizer_replace(optimizer, virtual_allocator, previous_state=None)
 
 
 def virtual_optimizer_step_impl(self, closure=None):
+    """Run an AdamW update using states allocated from the virtual allocator."""
     loss = None
     if closure is not None:
         with torch.enable_grad():

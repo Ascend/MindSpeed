@@ -17,14 +17,16 @@ from megatron.core.transformer.cuda_graphs import is_graph_capturing
 
 
 def distributed_data_parallel_init_wrapper(fn):
+    """Initialize the bucket-group order list used by the bucket-order reset pre-hook."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         res = fn(self, *args, **kwargs)
         if self.ddp_config.reset_bucket_group_order:
             self.bucket_group_index_list = []
         return res
-    return wrapper
 
+    return wrapper
 
 
 def _make_forward_pre_hook(self):
@@ -34,9 +36,7 @@ def _make_forward_pre_hook(self):
     """
 
     def hook(module, *unused):
-        assert (
-            self.use_forward_hook
-        ), "Should use pre-hook only when overlap_param_gather is True"
+        assert self.use_forward_hook, "Should use pre-hook only when overlap_param_gather is True"
 
         if is_graph_capturing():
             return
@@ -49,24 +49,24 @@ def _make_forward_pre_hook(self):
                 continue
             assert param.requires_grad
 
-            if self.ddp_config.reset_bucket_group_order and self.param_to_bucket_group[
-                param] not in self.bucket_group_index_list:
+            if (
+                self.ddp_config.reset_bucket_group_order
+                and self.param_to_bucket_group[param] not in self.bucket_group_index_list
+            ):
                 self.bucket_group_index_list.append(self.param_to_bucket_group[param])
                 if len(self.bucket_group_index_list) == len(self.bucket_groups):
                     for i in range(len(self.bucket_group_index_list) - 1):
                         self.bucket_group_index_list[i].next_param_gather_bucket_group = self.bucket_group_index_list[
-                            i + 1]
+                            i + 1
+                        ]
 
             # If aligning param all-gather across pipeline stages, all-gather is dispatched
             # by start_param_sync calls in core/pipeline_parallelism/schedules.py.
             # If overlapping param all-gather with optimizer step, then all-gather has
             # already been dispatched in optimizer step.
             skip_next_bucket_dispatch = (
-                    self.ddp_config.align_param_gather
-                    or self.overlap_param_gather_with_optimizer_step
+                self.ddp_config.align_param_gather or self.overlap_param_gather_with_optimizer_step
             )
-            self.param_to_bucket_group[param].finish_param_sync(
-                skip_next_bucket_dispatch=skip_next_bucket_dispatch
-            )
+            self.param_to_bucket_group[param].finish_param_sync(skip_next_bucket_dispatch=skip_next_bucket_dispatch)
 
     return hook

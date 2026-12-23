@@ -149,6 +149,8 @@ class SharedExpertMLPFbOverlap(SharedExpertMLP):
             self.gate_score = torch.nn.functional.sigmoid(logits)
 
         if self.tp_size > 1:
+            # Pass the current stream when waiting on an event so the event
+            # dependency orders the collective; otherwise use the default stream.
             _, self.cached_fc1_ag_input, self.fc1_input_comm_handle = async_all_gather(
                 input_,
                 self.tp_group,
@@ -299,7 +301,8 @@ class SharedExpertMLPFbOverlap(SharedExpertMLP):
             self.pre_backward_handle.wait()
             self.pre_backward_handle = None
 
-        # create a dummy tensor to catch the backward reduce scatter input grad.
+        # Dummy tensor captures the reduce-scatter input gradient emitted by
+        # NoTPCommContext during graph replay; its shape is restored below.
         self.cached_fc1_input_grad = torch.empty(
             1, device=shared_experts_graph[0].device, dtype=shared_experts_graph[0].dtype
         )

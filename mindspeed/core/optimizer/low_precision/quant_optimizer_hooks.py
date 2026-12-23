@@ -41,6 +41,11 @@ _PATCHED_ADAM_CACHE = {}
 
 @torch.no_grad()
 def prepare_grads_impl(self) -> bool:
+    """``MixedPrecisionOptimizer.prepare_grads`` replacement for quant/low-precision optimizers.
+
+    Copies model grads to main grads, restores fp32 main params when ``reuse_fp32_param`` is
+    enabled, and unscales when a grad scaler exists. Returns whether inf/nan was found.
+    """
     timers = self.config.timers
     if timers is not None:
         timers('optimizer-copy-to-main-grad', log_level=1).start(barrier=self.config.barrier_with_L1_time)
@@ -66,6 +71,9 @@ def prepare_grads_impl(self) -> bool:
 
 @torch.no_grad()
 def step_with_ready_grads_impl(self) -> bool:
+    """``MixedPrecisionOptimizer.step_with_ready_grads`` replacement: step the inner optimizer,
+    then convert fp32 main params back to bf16 (+ residual) when ``reuse_fp32_param`` is set.
+    """
     timers = self.config.timers
     if timers is not None:
         timers('optimizer-inner-step', log_level=1).start(barrier=self.config.barrier_with_L1_time)
@@ -88,6 +96,11 @@ def step_with_ready_grads_impl(self) -> bool:
 
 @torch.no_grad()
 def mixed_precision_optimizer_step_impl(self):
+    """``MixedPrecisionOptimizer.step`` replacement for quant/low-precision optimizers.
+
+    Copies and unscales grads, optionally clips by norm, steps the inner optimizer, then
+    restores model params. Returns ``(success, grad_norm, num_zeros_in_grad)``.
+    """
     timers = self.config.timers
     timers('optimizer-copy-to-main-grad', log_level=1).start(barrier=self.config.barrier_with_L1_time)
     if not getattr(self, 'is_stub_optimizer', False):
@@ -130,6 +143,8 @@ def mixed_precision_optimizer_step_impl(self):
 
 
 def optimizer_config_init_wrapper(init_func):
+    """Wrap ``OptimizerConfig.__init__`` to copy quant-optimizer flags from runtime args."""
+
     @wraps(init_func)
     def optimizer_config_init(*args, **kwargs):
         init_func(*args, **kwargs)
@@ -143,6 +158,8 @@ def optimizer_config_init_wrapper(init_func):
 
 
 def get_megatron_optimizer_func_wrapper(func):
+    """Wrap ``get_megatron_optimizer`` to propagate ``ema_decay`` onto the built optimizer."""
+
     @wraps(func)
     def get_megatron_optimizer_func(*args, **kwargs):
         chained_optimizer = func(*args, **kwargs)
@@ -162,6 +179,11 @@ def get_megatron_optimizer_func_wrapper(func):
 
 
 def optimizer_config_post_init_wrapper(post_init_func):
+    """Wrap ``OptimizerConfig.__post_init__`` to validate quant-optimizer constraints.
+
+    Quant optimizer supports only Adam and rejects optimizer CPU offload.
+    """
+
     @wraps(post_init_func)
     def optimizer_config_post_init(*args, **kwargs):
         self = args[0]
@@ -178,6 +200,8 @@ def optimizer_config_post_init_wrapper(post_init_func):
 
 
 def get_optimizer_builder_wrapper(func):
+    """Wrap ``_get_megatron_optimizer_based_on_param_groups`` to build the quant optimizer."""
+
     @wraps(func)
     def wrapper(*args, **kwargs):
         args_namespace = get_args()
@@ -279,6 +303,10 @@ def _get_patched_adam(original_adam, quant_class):
 
 
 def distributed_optimizer_init_wrapper(init_func):
+    """Wrap ``DistributedOptimizer.__init__`` so its ``Adam`` isinstance checks accept the
+    MindSpeed quant AdamW during construction, restoring the original class afterwards.
+    """
+
     @wraps(init_func)
     def _wrapper(self, optimizer, config, grad_scaler, init_state_fn, *args, **kwargs):
         patched = False
@@ -302,6 +330,7 @@ def distributed_optimizer_init_wrapper(init_func):
             if quant_adamw is not None and isinstance(optimizer, quant_adamw.AdamW):
                 patched_adam = _get_patched_adam(original_adam, quant_adamw.AdamW)
                 if adam_module is not None:
+                    # Must be restored even if __init__ raises.
                     setattr(adam_module, "Adam", patched_adam)
                     patched = True
         try:
@@ -314,6 +343,12 @@ def distributed_optimizer_init_wrapper(init_func):
 
 
 def reuse_fp32_param_init_wrapper(init_func):
+    """Wrap ``Float16OptimizerWithFloat16Params.__init__`` to alias fp32 main-param storage.
+
+    When ``reuse_fp32_param`` is enabled, main params share storage with bf16 model/param/
+    residual buffers and bind the fp32<->bf16 conversion methods for step time.
+    """
+
     @wraps(init_func)
     def reuse_fp32_param_init(*args, **kwargs):
         init_func(*args, **kwargs)
@@ -490,6 +525,8 @@ def optimizer_exp_avg_load_sign(optimizer, fp32_param, int32_tensor):
 
 
 def collect_main_grad_data_for_unscaling_wrapper(func):
+    """Wrap grad collection to also return quantized-grad ``scale_inv`` tensors for unscaling."""
+
     @wraps(func)
     def _collect_main_grad_data_for_unscaling(self):
         base = func(self)
@@ -516,6 +553,7 @@ def collect_main_grad_data_for_unscaling_wrapper(func):
 
 
 def copy_model_grads_to_main_grads(self):
+    """Copy model grads into main grads, attaching ``quant_grad`` when ``--quant-grads`` is on."""
     args_namespace = get_args()
 
     for model_group, main_group in zip(self.float16_groups, self.fp32_from_float16_groups):
@@ -547,6 +585,7 @@ def copy_model_grads_to_main_grads(self):
 
 
 def unscale_main_grads_and_check_for_nan(self):
+    """Unscale main grads (including quant scale_inv) and return whether inf/nan exists."""
     if getattr(self, 'is_stub_optimizer', False):
         main_grads = []
         meta_grads_scale_inv = []
@@ -573,6 +612,7 @@ def unscale_main_grads_and_check_for_nan(self):
 
 
 def get_main_grads_for_grad_norm(self):
+    """Return grads for grad-norm/clipping without eagerly dequantizing quantized grads."""
     params = self.get_parameters()
     grads_for_norm = []
     for param in params:
@@ -593,6 +633,8 @@ def get_main_grads_for_grad_norm(self):
 
 
 def zero_grad_group_helper_wrapper(func):
+    """Wrap grad zeroing to also clear or zero ``quant_grad`` on each parameter."""
+
     @wraps(func)
     def _zero_grad_group_helper(group: List[torch.nn.Parameter], set_to_none: bool, use_decoupled_grad: bool = False):
         func(group, set_to_none, use_decoupled_grad)

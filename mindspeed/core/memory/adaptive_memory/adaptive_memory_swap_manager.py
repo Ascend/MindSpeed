@@ -13,12 +13,12 @@
 # limitations under the License.
 
 from enum import IntEnum
-from typing import List, Tuple
+from typing import List, Tuple  # noqa: F401
 
 import torch
 import torch_npu
 from numpy import mean
-from torch.cuda import Event
+from torch.cuda import Event  # noqa: F401
 
 from mindspeed.utils import print_rank_0
 from .adaptive_memory_tool import SingletonBase, CpuTensorCache
@@ -48,14 +48,13 @@ class SwappableTensor:
         self.first_tensor = False
         self.is_allowed_oom_rescue_swap = False
         self.bro_tensors = None
-        self.cap_tensor = None  # 和此tensor共享底层storage，并占用整个storage的tensor
+        self.cap_tensor = None  # tensor sharing this storage and occupying all of it
         # prefetch
         self.start_pack_event = None
         self.end_pack_event = None
-        self.layer_name = "" # 记录tensor在那个module被挂的hook
-        self.pack_module_name = None # 记录tensor在那个module被pack出去的
+        self.layer_name = ""  # module whose hook owns this tensor
+        self.pack_module_name = None  # module that packed this tensor out
         self.is_firt_same_ptr_tensor = True
-
 
     def launch_d2h(self):
         if self.stat != SwappableTensorStat.DEVICE:
@@ -89,17 +88,15 @@ class SwappableTensor:
                     self.h2d_event.record()
                 self.stat = SwappableTensorStat.H2D
 
-
     def change_stat_to_device(self):
         if self.stat != SwappableTensorStat.H2D:
             return
         self.stat = SwappableTensorStat.DEVICE
 
 
-
 class SwapManager(metaclass=SingletonBase):
     def __init__(self):
-        self.swap_tensors = [] # 存储swap出去的tensor
+        self.swap_tensors = []  # tensors that have been swapped out
         self.cpu_tensors = {}
         self.cpu_tensors_h2d_events = {}
         self.prefetch_hooked_modules = []
@@ -127,7 +124,9 @@ class SwapManager(metaclass=SingletonBase):
         return mean(time_list)
 
     def is_need_adjust_module(self, max_overhead_percentage=0.05):
-        result = (LayerProfilingHook().get_single_layer_time() - self.forward_time) / self.forward_time > max_overhead_percentage
+        result = (
+            LayerProfilingHook().get_single_layer_time() - self.forward_time
+        ) / self.forward_time > max_overhead_percentage
         result = broadcast_obj(result)
         return result
 
@@ -156,7 +155,9 @@ class SwapManager(metaclass=SingletonBase):
             swap_tensor.h2d_event = torch.npu.Event()
         else:
             if swap_tensor.storage_data_ptr not in self.cpu_tensors:
-                self.cpu_tensors[swap_tensor.storage_data_ptr] = CpuTensorCache().get_cpu_tensor(origin_tensor.shape, origin_tensor.dtype)
+                self.cpu_tensors[swap_tensor.storage_data_ptr] = CpuTensorCache().get_cpu_tensor(
+                    origin_tensor.shape, origin_tensor.dtype
+                )
                 self.cpu_tensors_h2d_events[swap_tensor.storage_data_ptr] = torch.npu.Event()
                 swap_tensor.tensor_cpu = self.cpu_tensors[swap_tensor.storage_data_ptr]
                 swap_tensor.h2d_event = self.cpu_tensors_h2d_events[swap_tensor.storage_data_ptr]
@@ -166,11 +167,11 @@ class SwapManager(metaclass=SingletonBase):
                 swap_tensor.stat = SwappableTensorStat.HOST
         swap_tensor.layer_name = self.layer_name
 
-        # 在tensor开始pack的时候插入event
+        # Record an event when the tensor starts packing out
         if AdaptiveStepMgr().is_swap_profiling_step():
             start_pack_event = torch.npu.Event(enable_timing=True)
             start_pack_event.record()
-            swap_tensor.start_pack_event = start_pack_event  # 记录tensor开始swap的时间
+            swap_tensor.start_pack_event = start_pack_event  # start time of the tensor swap
 
         swap_tensor.launch_d2h()
         self.swap_tensors.append(swap_tensor)
@@ -193,6 +194,7 @@ class SwapManager(metaclass=SingletonBase):
             self.layer_name = layer_name
             with torch.autograd.graph.saved_tensors_hooks(self.prefetch_pack, self.prefetch_unpack):
                 return origin_forward(*args, **kwargs)
+
         return custom_forward
 
     def hook_prefetch_forward(self, module, layer_name):
@@ -228,11 +230,13 @@ class SwapManager(metaclass=SingletonBase):
         if is_mark_first_layer:
             FuncLocationMgr().is_first_layer = False
 
-
     def h2d(self, layer_module):
         if not hasattr(layer_module, 'microbatch_swap_tensors_queue'):
             return
-        if len(layer_module.microbatch_swap_tensors_queue) == 0 or len(layer_module.microbatch_swap_tensors_queue[-1]) == 0:
+        if (
+            len(layer_module.microbatch_swap_tensors_queue) == 0
+            or len(layer_module.microbatch_swap_tensors_queue[-1]) == 0
+        ):
             return
         swap_tensors = layer_module.microbatch_swap_tensors_queue.pop(0)
         cpu_tensors = layer_module.microbatch_cpu_tensors_queue.pop(0)
@@ -277,6 +281,7 @@ class SwapManager(metaclass=SingletonBase):
         def custom_forward(*args, **kwargs):
             with torch.autograd.graph.saved_tensors_hooks(self.oom_rescue_pack, self.oom_rescue_unpack):
                 return origin_forward(*args, **kwargs)
+
         return custom_forward
 
     def hook_oom_rescue_forward(self, module):
@@ -292,11 +297,14 @@ class SwapManager(metaclass=SingletonBase):
     def get_storage_cap_tensor(self, wrapped_tensor: SwappableTensor):
         if wrapped_tensor.cap_tensor is not None:
             return wrapped_tensor.cap_tensor
-        storage_tensor = torch.tensor([], dtype=wrapped_tensor.tensor.dtype, device=wrapped_tensor.tensor.device).set_(wrapped_tensor.tensor.storage())
+        storage_tensor = torch.tensor([], dtype=wrapped_tensor.tensor.dtype, device=wrapped_tensor.tensor.device).set_(
+            wrapped_tensor.tensor.storage()
+        )
         wrapped_storage_tensor = SwappableTensor(storage_tensor, self.oom_rescue_stream, is_prefetch=False)
-        wrapped_storage_tensor.tensor_cpu = torch.empty(storage_tensor.shape, dtype=storage_tensor.dtype, pin_memory=True, device='cpu')
+        wrapped_storage_tensor.tensor_cpu = torch.empty(
+            storage_tensor.shape, dtype=storage_tensor.dtype, pin_memory=True, device='cpu'
+        )
         return wrapped_storage_tensor
-
 
     def get_share_storage_tensors(self, wrapped_tensor: SwappableTensor):
         result = set()
@@ -310,7 +318,11 @@ class SwapManager(metaclass=SingletonBase):
         if wrapped_tensor not in self.oom_rescue_device_tensors:
             return 0, 0
         storage_size = wrapped_tensor.storage_size * wrapped_tensor.tensor.element_size()
-        share_storage_tensors = wrapped_tensor.bro_tensors if wrapped_tensor.bro_tensors is not None else self.get_share_storage_tensors(wrapped_tensor)
+        share_storage_tensors = (
+            wrapped_tensor.bro_tensors
+            if wrapped_tensor.bro_tensors is not None
+            else self.get_share_storage_tensors(wrapped_tensor)
+        )
         cap_tensor = self.get_storage_cap_tensor(wrapped_tensor)
         cap_tensor.launch_d2h()
         cap_tensor.stat = SwappableTensorStat.HOST
@@ -332,7 +344,6 @@ class SwapManager(metaclass=SingletonBase):
             wt.stat = SwappableTensorStat.DEVICE
             self.oom_rescue_host_tensors.pop(wt)
             self.oom_rescue_device_tensors[wt] = None
-
 
     def is_exist_tensor_allowed_swap(self):
         for wt in self.oom_rescue_device_tensors:
@@ -367,10 +378,14 @@ class SwapManager(metaclass=SingletonBase):
             swap_num += moved_tensor_count
 
         if swap_size != 0:
-            print_rank_0("swap tensor to CPU, tensor num: %d, release NPU memory size: %d (%fMB)" % (
-            swap_num, swap_size, swap_size / 1024 / 1024))
-            print_rank_0("tensor nums wrap manager for [device: %d, CPU: %d]" % (
-                len(self.oom_rescue_device_tensors), len(self.oom_rescue_host_tensors)))
+            print_rank_0(
+                "swap tensor to CPU, tensor num: %d, release NPU memory size: %d (%fMB)"
+                % (swap_num, swap_size, swap_size / 1024 / 1024)
+            )
+            print_rank_0(
+                "tensor nums wrap manager for [device: %d, CPU: %d]"
+                % (len(self.oom_rescue_device_tensors), len(self.oom_rescue_host_tensors))
+            )
             self.oom_rescue_total_swap_out_size += swap_size
         return True
 
@@ -410,9 +425,11 @@ def transformer_layer_register_pre_backward_hook(module):
 
         def tensor_backward_hook(grad_output):
             SwapManager().h2d(module)
+
         if isinstance(output, tuple):
             output = output[0]
         output.register_hook(tensor_backward_hook)
+
     pre_back_hook = module.register_forward_hook(post_forward_hook)
     SwapManager().post_layer_forward_and_pre_layer_backward_hooks.append(pre_back_hook)
 
@@ -431,9 +448,9 @@ class LayerProfilingHook(metaclass=SingletonBase):
                 start_event.record()
             else:
                 return
+
         hook_handler = module.register_forward_pre_hook(pre_forward_hook)
         self.hook_handles.append(hook_handler)
-
 
     def _layer_register_post_forward_hook(self, module):
         def post_forward_hook(module, args, output):
@@ -443,6 +460,7 @@ class LayerProfilingHook(metaclass=SingletonBase):
                 end_event.record()
             else:
                 return
+
         hook_handler = module.register_forward_hook(post_forward_hook)
         self.hook_handles.append(hook_handler)
 

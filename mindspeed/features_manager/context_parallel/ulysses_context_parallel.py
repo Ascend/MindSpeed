@@ -18,14 +18,25 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class UlyssesContextParallelFeature(MindSpeedFeature):
+    """Legacy Ulysses context-parallel argument and validation support.
+
+    When ``--context-parallel-algo ulysses_cp_algo`` is selected with CP > 1, validates
+    sequence-length and attention-head divisibility and enables flash attention. Registers no
+    runtime patches.
+    """
+
     def __init__(self):
         super().__init__('context-parallel-size')
 
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
 
-        # ulysses context parallel
-        group.add_argument('--ulysses-degree-in-cp', type=int, default=None)
+        group.add_argument(
+            '--ulysses-degree-in-cp',
+            type=int,
+            default=None,
+            help='Ulysses degree inside context parallelism for hybrid CP (default: None)',
+        )
 
     def validate_args(self, args):
         # ulysses context parallel

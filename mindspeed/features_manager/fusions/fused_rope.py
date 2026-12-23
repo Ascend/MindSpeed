@@ -18,6 +18,13 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class FusedRoPEFeature(MindSpeedFeature):
+    """Enable fused NPU RoPE application for standard and TE RoPE paths.
+
+    Enabled by default through ``apply_rope_fusion``; disable with
+    ``--no-rope-fusion``. Megatron still turns fusion off for non-RoPE position
+    embeddings.
+    """
+
     def __init__(self):
         super().__init__("apply-rope-fusion", optimization_level=0)
 
@@ -30,7 +37,7 @@ class FusedRoPEFeature(MindSpeedFeature):
                 action="store_false",
                 dest="apply_rope_fusion",
                 default=True,
-                help="Disable RoPE fusion.",
+                help="Disable RoPE fusion; fusion is enabled by default.",
             )
         if not self._is_arg_registered(parser, "--use-fused-rotary-pos-emb"):
             group.add_argument(

@@ -47,6 +47,8 @@ from mindspeed.core.multi_modal.dist_train.dist_train_config import (
 
 
 def initialize_distributed_wrapper(_initialize_distributed):
+    """Initialize distributed with the sum of all sub-world sizes."""
+
     @wraps(_initialize_distributed)
     def wrapper(*args, **kwargs):
         arg = get_args()
@@ -82,6 +84,8 @@ def get_checkpoint_format(checkpoint_name):
 
 
 def get_checkpoint_name_wrapper(get_checkpoint_name):
+    """Build checkpoint file names tagged with the current sub-model name."""
+
     @wraps(get_checkpoint_name)
     def wrapper(*args, **kwargs):
         return _get_checkpoint_name(*args, **kwargs)
@@ -90,6 +94,7 @@ def get_checkpoint_name_wrapper(get_checkpoint_name):
 
 
 def _get_checkpoint_name(checkpoints_path, iteration, release=False, **kwargs):
+    """Return the checkpoint path for this rank's sub-model, PP and TP ranks."""
     if release:
         directory = 'release'
     else:
@@ -113,6 +118,8 @@ def _get_checkpoint_name(checkpoints_path, iteration, release=False, **kwargs):
 
 
 def get_forward_backward_func_wrapper(get_forward_backward_func):
+    """Use the dist-train pipeline schedule when --dist-train is enabled."""
+
     @wraps(get_forward_backward_func)
     def wrapper(*args, **kwargs):
         if get_args().dist_train:
@@ -123,6 +130,8 @@ def get_forward_backward_func_wrapper(get_forward_backward_func):
 
 
 def p2p_ops_wrapper(p2p_ops):
+    """Route P2P communication to dist-train's cross-sub-world implementation."""
+
     @wraps(p2p_ops)
     def wrapper(*args, **kwargs):
         arguments = get_args()
@@ -223,6 +232,7 @@ def get_tensor_shapes(
     config,
     encoder_decoder_xattn: bool,
 ):
+    """Compute the tensor shapes sent/received by a dist-train stage position."""
     # Determine right tensor sizes (based on position of rank with respect to split
     # rank) and model size.
     # Send two tensors if model is T5 and rank is in decoder stage:
@@ -536,6 +546,7 @@ def _backward_step(*args, **kwargs):
 
 
 def get_send_recv_fun():
+    """Select single-tensor or multi-parameter cross-sub-world send/recv."""
     if is_use_multiparam_send_recv():
         return send_recv_tensor_list
     else:
@@ -543,6 +554,7 @@ def get_send_recv_fun():
 
 
 def post_process_for_recving(recv_tensors: List):
+    """Normalize received tensors into the per-stage input list."""
     if is_use_multiparam_send_recv():
         return [tensors[0] for tensors in recv_tensors]
     else:
@@ -550,6 +562,7 @@ def post_process_for_recving(recv_tensors: List):
 
 
 def send_forward(output_tensors, tensor_shapes, config, send_recv_ops):
+    """Send forward tensors across sub-worlds, or delegate to Megatron P2P."""
     if send_recv_ops['send_forward']:
         send_recv_func = get_send_recv_fun()
         send_recv_func(output_tensors, False, get_dst_ranks())
@@ -558,6 +571,7 @@ def send_forward(output_tensors, tensor_shapes, config, send_recv_ops):
 
 
 def recv_forward(tensor_shapes, config, send_recv_ops):
+    """Receive forward tensors from another sub-world, or delegate to Megatron P2P."""
     if send_recv_ops['recv_forward']:
         send_recv_func = get_send_recv_fun()
         recv_tensors = send_recv_func(None, True, get_dst_ranks())
@@ -568,6 +582,7 @@ def recv_forward(tensor_shapes, config, send_recv_ops):
 
 
 def send_backward(input_tensor_grad, tensor_shapes, config, send_recv_ops):
+    """Send backward gradients across sub-worlds, or delegate to Megatron P2P."""
     if send_recv_ops['send_backward']:
         send_recv_func = get_send_recv_fun()
         send_recv_func(input_tensor_grad, False, get_dst_ranks())
@@ -576,6 +591,7 @@ def send_backward(input_tensor_grad, tensor_shapes, config, send_recv_ops):
 
 
 def send_forward_recv_backward(output_tensor, tensor_shape, config, send_recv_ops):
+    """Send forward activations and receive backward gradients when cross-sub-world."""
     if send_recv_ops['send_forward'] and send_recv_ops['recv_backward']:
         send_recv_func = get_send_recv_fun()
         recv_tensors = send_recv_func(output_tensor, True, get_dst_ranks())
@@ -586,6 +602,7 @@ def send_forward_recv_backward(output_tensor, tensor_shape, config, send_recv_op
 
 
 def send_backward_recv_forward(input_tensor_grad, tensor_shapes, config, send_recv_ops):
+    """Send backward gradients and receive forward activations when cross-sub-world."""
     if send_recv_ops['recv_forward']:
         if not send_recv_ops['send_backward']:  # forward_only model adaption
             input_tensor_grad = [[]]
@@ -598,6 +615,7 @@ def send_backward_recv_forward(input_tensor_grad, tensor_shapes, config, send_re
 
 
 def recv_backward(tensor_shapes, config, send_recv_ops):
+    """Receive backward gradients from another sub-world, or delegate to Megatron P2P."""
     if send_recv_ops['recv_backward']:
         send_recv_func = get_send_recv_fun()
         recv_tensors = send_recv_func(None, True, get_dst_ranks())

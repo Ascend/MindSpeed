@@ -28,9 +28,14 @@ LOG = getLogger(__name__)
 
 
 class NoopLayersFeature(MindSpeedFeature):
-    """Noop layers feature of pipeline parallel training."""
+    """Skip selected transformer layers by building no-op placeholders.
 
-    def __init__(
+    Requires optimization_level >= 2; accepts comma-separated zero-based global layer indices. Skipped
+    layers are excluded from layer construction, FLOP estimation and MoE metric aggregation, and are
+    disabled automatically when ``--automated-pipeline`` is enabled.
+    """
+
+    def __init__(  # pylint: disable=useless-parent-delegation
         self,
         feature_name: str = "noop-layers",
         optimization_level: int = 2,
@@ -42,7 +47,7 @@ class NoopLayersFeature(MindSpeedFeature):
         group.add_argument(
             "--noop-layers",
             type=str,
-            help="Specify the noop layers.",
+            help="comma-separated zero-based global layer indices to replace with no-op layers (default: None)",
         )
 
     def post_validate_args(self, args: Namespace):

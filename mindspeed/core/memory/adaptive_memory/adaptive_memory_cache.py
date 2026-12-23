@@ -250,7 +250,7 @@ class PolicyCacheManager(metaclass=SingletonBase):
         total_ranks = torch.distributed.get_world_size()
         pp = 1 if not get_args().pipeline_model_parallel_size else get_args().pipeline_model_parallel_size
         rank_per_pp = total_ranks // pp
-        # 不同节点的rank0需要存policy 以及 相同节点不同pp stage中的rank0需要存一下policy
+        # The first rank of each node and the first rank of each PP stage save the policy.
         if torch.distributed.get_rank() % cur_device_ranks == 0 or (
             torch.distributed.get_rank() % rank_per_pp == 0 and torch.distributed.get_rank() % cur_device_ranks != 0
         ):

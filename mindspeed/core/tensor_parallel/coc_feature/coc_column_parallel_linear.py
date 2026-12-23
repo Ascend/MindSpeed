@@ -24,6 +24,8 @@ from .user_config import get_value_from_cfg
 
 
 class CoCColumnParallelLinearImpl(torch.nn.Module):
+    """Column-parallel linear implementation with CoC communication-compute overlap."""
+
     def __init__(
         self,
         input_size,
@@ -202,6 +204,7 @@ class CoCColumnParallelLinearImpl(torch.nn.Module):
         runtime_gather_output: Optional[bool] = None,
         **kwargs,
     ):
+        """Column-parallel forward using CoC overlap; falls back to Megatron's forward when disabled."""
         if (
             not self.use_coc
             or (min_comm_config.coc_mode == 0 and not min_comm_config.coc_fused_kernel)

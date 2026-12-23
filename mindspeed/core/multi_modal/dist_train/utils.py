@@ -17,6 +17,7 @@ from mindspeed.core.multi_modal.dist_train.dist_parallel_state import is_in_subw
 
 
 def need_inner_data_parallel():
+    """Whether the ViT sub-world needs an inner data-parallel group."""
     # only support for vit model
     if not is_in_subworld("vit"):
         return False
@@ -31,8 +32,9 @@ def get_global_data_parallel_size():
     global_dp_size = 0
     for config in all_config.values():
         if config.main_dp:
-            global_dp_size = config.world_size // \
-                (config.tensor_model_parallel_size * config.pipeline_model_parallel_size * config.context_parallel_size)
+            global_dp_size = config.world_size // (
+                config.tensor_model_parallel_size * config.pipeline_model_parallel_size * config.context_parallel_size
+            )
     if global_dp_size == 0:
         raise AssertionError("No Main DP")
     return global_dp_size

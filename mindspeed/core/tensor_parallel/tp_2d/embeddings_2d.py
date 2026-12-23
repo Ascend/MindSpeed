@@ -18,11 +18,12 @@ from torch import Tensor
 from mindspeed.core.models.common.embeddings.rotary_pos_embedding import (
     _get_pos_emb_on_this_tp_y_cp_rank_in_ulysses_cp,
     _get_pos_emb_on_this_cp_rank_in_ulysses_cp,
-    _get_pos_emb_on_this_tp_y_cp_rank_in_megatron_cp
+    _get_pos_emb_on_this_tp_y_cp_rank_in_megatron_cp,
 )
 
 
 class RotaryEmbedding(torch.nn.Module):
+    """Rotary embedding that slices position embeddings for tp_y/CP ranks (Ulysses or Megatron CP)."""
 
     def __init__(self, *args, config=None, **kwargs):
         torch.nn.Module.__init__(self)
@@ -38,10 +39,7 @@ class RotaryEmbedding(torch.nn.Module):
         Returns:
             Tensor: Embeddings after applying RoPE.
         """
-        seq = (
-            torch.arange(max_seq_len, device=self.inv_freq.device, dtype=self.inv_freq.dtype)
-            + offset
-        )
+        seq = torch.arange(max_seq_len, device=self.inv_freq.device, dtype=self.inv_freq.dtype) + offset
 
         if self.seq_len_interpolation_factor is not None:
             seq *= 1 / self.seq_len_interpolation_factor
@@ -51,15 +49,13 @@ class RotaryEmbedding(torch.nn.Module):
         if not self.rotary_interleaved:
             emb = torch.cat((freqs, freqs), dim=-1)
         else:
-            emb = torch.stack((freqs.view(-1, 1), freqs.view(-1, 1)), dim=-1).view(
-                freqs.shape[0], -1
-            )
+            emb = torch.stack((freqs.view(-1, 1), freqs.view(-1, 1)), dim=-1).view(freqs.shape[0], -1)
         # emb [seq_length, .., dim]
         emb = emb[:, None, None, :]
 
         tp_y_cp_sz = self.config.tp_y * self.config.context_parallel_size
         if tp_y_cp_sz > 1 and not packed_seq:
-            # slice rotary_pos_emb along sequence dimension and select the parition of the current CP rank
+            # slice rotary_pos_emb along sequence dimension and select the partition of the current CP rank
             if getattr(self.config, 'context_parallel_algo', 'ulysses_cp_algo') == 'ulysses_cp_algo':
                 emb = _get_pos_emb_on_this_tp_y_cp_rank_in_ulysses_cp(emb, 0)
             else:

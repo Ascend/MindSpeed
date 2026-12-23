@@ -20,6 +20,13 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class VirtualOptimizerFeature(MindSpeedFeature):
+    """Offload Adam optimizer states to virtual (swapped) memory.
+
+    Requires torch_npu ``empty_with_swapped_memory`` and only supports the Adam optimizer. Incompatible
+    with fused_ema_adamw, swap-optimizer, quant-states/quant-grads, optimizer CPU offload, and the
+    precision-aware optimizer.
+    """
+
     def __init__(self):
         super().__init__("virtual-optimizer", 2)
 
@@ -39,7 +46,9 @@ class VirtualOptimizerFeature(MindSpeedFeature):
             "--virtual-optimizer",
             type=parse_list_for_virtual_optimizer,
             nargs="+",
-            help="User vritual memory to swap Optimizer. Pass a list of 'all' or values, e.g. 'all' or '1', '2'",
+            help="virtual memory budget in GB for swapping optimizer states (default: disabled); "
+            "one value applies to all PP stages, or one per PP stage when count matches PP size; "
+            "'all' maps to 65.0 GB, e.g. 'all' or '1 2'",
         )
 
     def validate_args(self, args):

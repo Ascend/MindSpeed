@@ -16,12 +16,9 @@ from megatron.core.tensor_parallel.layers import (
     ColumnParallelLinear,
     RowParallelLinear,
     _initialize_affine_weight_cpu,
-    _initialize_affine_weight_gpu
+    _initialize_affine_weight_gpu,
 )
-from megatron.core.parallel_state import (
-    get_tensor_model_parallel_group,
-    get_expert_tensor_and_model_parallel_group
-)
+from megatron.core.parallel_state import get_tensor_model_parallel_group, get_expert_tensor_and_model_parallel_group
 from megatron.core.tensor_parallel.mappings import gather_from_tensor_model_parallel_region
 from megatron.core.tensor_parallel.layers import set_tensor_model_parallel_attributes
 from megatron.core.utils import divide
@@ -47,6 +44,8 @@ def _resolve_tp_group(kwargs):
 
 
 class MindSpeedMC2ColumnParallelLinear(MC2ColumnParallelLinearImpl, ColumnParallelLinear):
+    """ColumnParallelLinear replacement that fuses matmul with MC2 communication."""
+
     def __init__(self, *args, **kwargs):
         kwargs['tp_group'] = _resolve_tp_group(kwargs)
         kwargs['_initialize_affine_weight_cpu'] = _initialize_affine_weight_cpu
@@ -59,6 +58,8 @@ class MindSpeedMC2ColumnParallelLinear(MC2ColumnParallelLinearImpl, ColumnParall
 
 
 class MindSpeedMC2RowParallelLinear(MC2RowParallelLinearImpl, RowParallelLinear):
+    """RowParallelLinear replacement that fuses matmul with MC2 communication."""
+
     def __init__(self, *args, **kwargs):
         kwargs['tp_group'] = _resolve_tp_group(kwargs)
 

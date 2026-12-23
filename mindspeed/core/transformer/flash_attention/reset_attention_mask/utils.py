@@ -138,6 +138,8 @@ def _slice_all_gather_eod_batch(batch, cp_group=None):
 
 
 def get_batch_on_this_cp_rank_wrapper(fn):
+    """Slice the EOD batch for the active CP transport instead of Megatron's default layout."""
+
     signature = inspect.signature(fn)
 
     @wraps(fn)
@@ -332,6 +334,8 @@ def _get_ltor_masks_and_position_ids(
 
 
 def collate_wrapper(fn):
+    """Extract per-sample EOD boundaries from position_ids and store them as batch['actual_seq_len']."""
+
     @wraps(fn)
     def wrapper(samples):
         actual_seq_len = [elem['position_ids'][1] for elem in samples]
@@ -354,6 +358,7 @@ def collate_wrapper(fn):
 
 
 def build_fixed_subseq_actual_seq_len(seq_length, sub_seq_length):
+    """Build cumulative sub-sequence lengths for --fix-sub-seq-length, with a shorter tail."""
     times = math.ceil(seq_length / sub_seq_length)
     actual_seq_len_list = [sub_seq_length * i for i in range(1, times + 1)]
     actual_seq_len_list[-1] = seq_length

@@ -19,6 +19,15 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class RiPipeSchedulesFeature(MindSpeedFeature):
+    """Shared validation and patches for RiPipe recompute schedules.
+
+    Patches activate only when ``--recompute-in-bubble`` or
+    ``--recompute-in-advance`` is set, replacing the interleaved schedule's
+    checkpoint and linear paths to support early recomputation. Incompatible
+    with ``--optimize-send-recv-comm``, ``--ampipe-degree > 1`` and adaptive
+    selective recompute.
+    """
+
     def validate_args(self, args):
         if getattr(args, "adaptive_recompute_device_size", None) is not None:
             adaptive_recompute_enable = args.adaptive_recompute_device_size > 0 or getattr(
@@ -59,13 +68,23 @@ class RiPipeSchedulesFeature(MindSpeedFeature):
 
 
 class RiPipeSchedulesBubbleFeature(RiPipeSchedulesFeature):
+    """Use pipeline bubbles to recompute activations and reduce peak memory.
+
+    Requires interleaved pipeline parallelism, ``--overlap-p2p-comm`` and ``--align-grad-reduce``.
+    Incompatible with ``--adaptive-memory-optimization``, ``--swap-attention``, adaptive selective
+    recompute, and a non-matching ``--recompute-num-layers``. Sets recompute_granularity=full and
+    recompute_method=block (swap attention is rejected).
+    """
+
     def __init__(self):
         super().__init__("recompute-in-bubble")
 
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument(
-            "--recompute-in-bubble", action="store_true", help="use bubble to do recompute to reduce memory."
+            "--recompute-in-bubble",
+            action="store_true",
+            help="use pipeline bubbles to recompute activations and reduce memory",
         )
 
     def validate_args(self, args):
@@ -112,13 +131,23 @@ class RiPipeSchedulesBubbleFeature(RiPipeSchedulesFeature):
 
 
 class RiPipeSchedulesAdvanceFeature(RiPipeSchedulesFeature):
+    """Recompute activations in advance to fill pipeline bubbles.
+
+    Only effective for interleaved pipeline with one layer per virtual stage. Requires
+    ``--recompute-num-layers`` or adaptive memory optimization, enabled ``--align-grad-reduce``, and a
+    non-uniform recompute method. Incompatible with ``--optimize-send-recv-comm``, ``--ampipe-degree >
+    1`` and adaptive selective recompute.
+    """
+
     def __init__(self):
         super().__init__("recompute-in-advance")
 
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument(
-            '--recompute-in-advance', action='store_true', help='recompute early to reduce bubble and improve training.'
+            '--recompute-in-advance',
+            action='store_true',
+            help='start recompute early to reduce pipeline bubble and improve throughput',
         )
 
     def validate_args(self, args):

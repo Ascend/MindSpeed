@@ -137,6 +137,29 @@ def forward_backward_pipelining_with_interleaving(
     collect_non_loss_data: bool = False,
     first_val_step: bool = None,
 ):
+    """
+    Run the interleaved 1F1B pipeline schedule with multiple parameter shapes.
+
+    Follows Megatron-LM's interleaved schedule, but pipeline tensor shapes come
+    from ``args.pipeline_tensor_shapes`` and communication helpers are wrapped so
+    stages with heterogeneous layer parameters can exchange per-chunk shapes.
+
+    Args:
+        forward_step_func: Function that runs one forward step and returns
+            ``(output_tensor, num_tokens)``.
+        data_iterator: Iterator (or list of iterators, one per model chunk).
+        model: Model chunk list.
+        num_microbatches: Number of microbatches in the global batch.
+        seq_length: Sequence length.
+        micro_batch_size: Micro batch size.
+        decoder_seq_length: Sequence length for the decoder (defaults to seq_length).
+        forward_only: Whether to skip the backward passes (evaluation).
+        collect_non_loss_data: Whether to collect non-loss outputs.
+        first_val_step: Whether this is the first validation step.
+
+    Returns:
+        List of forward data collected from every microbatch.
+    """
     assert isinstance(model, list), "interleaved pipeline parallelism expected model chunking"
     assert all(isinstance(chunk, torch.nn.Module) for chunk in model), "invalid model chunking"
     assert isinstance(data_iterator, list), (

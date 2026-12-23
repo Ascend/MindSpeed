@@ -50,6 +50,7 @@ _SAVED_ACTIVATION_COPY_LEDGER = {
 
 
 def register_manager(manager) -> None:
+    """Track a MoonEP manager weakly so setup can validate all local layers."""
     _MANAGERS.append(weakref.ref(manager))
 
 
@@ -132,6 +133,7 @@ def _validate_manifest_across_group(manifest, *, group, device, rank_count):
 
 
 def ensure_admission() -> None:
+    """Reject use after a native failure or before process resources are initialized."""
     if _FATAL_ERROR is not None:
         raise RuntimeError(f"MoonEP admission is closed after a native failure: {_FATAL_ERROR}")
     if _BUFFER is None:
@@ -139,6 +141,7 @@ def ensure_admission() -> None:
 
 
 def fail_stop(error, *resources) -> None:
+    """Latch the first native failure and keep resources alive for safe deferred teardown."""
     global _FATAL_ERROR
     if _FATAL_ERROR is None:
         _FATAL_ERROR = error
@@ -238,6 +241,7 @@ def _reap_completions(*, drained=False):
 
 
 def end_experts_backward(plan, *pins):
+    """Release saved expert inputs and either defer or record completion of a backward plan."""
     stream = caller_stream(flush=True)
     if not _DEFER_EXPERTS_BACKWARD:
         # The overlapping DDP consumer still needs physical gradient readiness.
@@ -327,11 +331,13 @@ def _registered_layout(buffer, virtual_experts, buffer_c):
 
 
 def get_moonep_buffer():
+    """Return the initialized MoonEP buffer after admission checks."""
     ensure_admission()
     return _BUFFER
 
 
 def strict_zero_copy_enabled() -> bool:
+    """Return whether strict activation zero-copy mode was requested at initialization."""
     return _STRICT_ZERO_COPY
 
 
@@ -373,6 +379,7 @@ def independent_activation_alias(tensor):
 
 
 def activation_edge(edge, tensor) -> None:
+    """Validate strict zero-copy aliasing or account for a logical activation copy."""
     if edge not in _COPY_LEDGER:
         raise ValueError(f"unknown MoonEP activation edge: {edge}")
     carrier = get_moonep_buffer()._ctx["hidden_buf_local"]
@@ -431,14 +438,17 @@ def save_expert_input(tensor):
 
 
 def copy_ledger():
+    """Snapshot activation transport copy counters per edge."""
     return {edge: dict(entry) for edge, entry in _COPY_LEDGER.items()}
 
 
 def metadata_copy_ledger():
+    """Snapshot route metadata copy counters."""
     return {name: dict(entry) for name, entry in _METADATA_COPY_LEDGER.items()}
 
 
 def saved_activation_copy_ledger():
+    """Snapshot saved-activation copy counters."""
     return {name: dict(entry) for name, entry in _SAVED_ACTIVATION_COPY_LEDGER.items()}
 
 
@@ -596,6 +606,7 @@ def initialize_moonep():
 
 
 def checkpoint_drain() -> None:
+    """Reject active plans, then drain peer work and completions before checkpointing."""
     if _FATAL_ERROR is not None:
         raise RuntimeError("MoonEP checkpoint refused after failure") from _FATAL_ERROR
     if _BUFFER is None:
@@ -609,6 +620,11 @@ def checkpoint_drain() -> None:
 
 
 def close_moonep() -> None:
+    """Finalize the one-shot SHMEM session once no exact plans are active.
+
+    On a latched native failure, teardown is refused and peer-reachable backing
+    is intentionally retained.
+    """
     global _BUFFER, _STRICT_ZERO_COPY, _FINALIZED, _DEFER_EXPERTS_BACKWARD
     global _GMM_BACKEND
 

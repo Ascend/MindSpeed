@@ -94,6 +94,12 @@ def step_with_ready_grads(self) -> bool:
 
 # distrib
 def reuse_fp32_param_distrib_optimizer_init_wrapper(init_func):
+    """Wrap ``DistributedOptimizer.__init__`` to alias fp32 main params onto bf16 buffers.
+
+    When ``--reuse-fp32-param`` is enabled, bind the storage-reuse helpers and override
+    parameter-state get/load and fp32<->bf16 conversion methods on the instance.
+    """
+
     @wraps(init_func)
     def reuse_fp32_param_distrib_optimizer_init(*args, **kwargs):
         init_func(*args, **kwargs)
@@ -223,6 +229,8 @@ def reuse_buffer_dis(self, data_parallel_world_size):
 
 
 def optimizer_config_init_wrapper(init_func):
+    """Wrap ``OptimizerConfig.__init__`` to read ``--reuse-fp32-param`` from runtime args."""
+
     @wraps(init_func)
     def optimizer_config_init(*args, **kwargs):
         init_func(*args, **kwargs)
@@ -234,6 +242,12 @@ def optimizer_config_init_wrapper(init_func):
 
 
 def reuse_fp32_param_init_wrapper(init_func):
+    """Wrap ``Float16OptimizerWithFloat16Params.__init__`` to alias fp32 main-param storage.
+
+    Allocates bf16/residual/int32 buffers and makes fp32 main params alias their storage,
+    then binds the conversion methods used around the optimizer step.
+    """
+
     @wraps(init_func)
     def reuse_fp32_param_init(*args, **kwargs):
         init_func(*args, **kwargs)
@@ -297,6 +311,12 @@ def reuse_fp32_param_init_wrapper(init_func):
 
 
 def reuse_fp32_param_param_and_grad_buffer_init_wrapper(init_func):
+    """Wrap ``_ParamAndGradBuffer.__init__`` to round bucket sizes up to even.
+
+    Storage reuse aliases fp32 main params onto 2x bf16 buffers, so bucket sizes must be even
+    when ``--reuse-fp32-param`` is used with the distributed optimizer.
+    """
+
     @wraps(init_func)
     def reuse_fp32_param_param_and_grad_buffer_init(*args, **kwargs):
         global_args = get_args()
@@ -306,6 +326,7 @@ def reuse_fp32_param_param_and_grad_buffer_init_wrapper(init_func):
             def ceil_even(x):
                 return math_ceil(math_ceil(x) / 2) * 2
 
+            # Temporarily patch math.ceil for the duration of buffer initialization.
             math.ceil = ceil_even
         init_func(*args, **kwargs)
         if global_args.reuse_fp32_param and global_args.use_distributed_optimizer:

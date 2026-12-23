@@ -194,10 +194,14 @@ def alltoall_overlap_ddp_init_wrapper(fn):
 
 
 class MoEAlltoAllOverLapFeature(MindSpeedFeature):
-    '''
-    MoE Layer AllToAll or alltoall_seq OverLap spec.
-    This spec supports "alltoall" and "alltoall_seq" dispatcher.
-    '''
+    """Overlap AlltoAll MoE communication with compute.
+
+    Requires the ``alltoall`` or ``alltoall_seq`` dispatcher and EP > 1. Requires
+    ``--moe-grouped-gemm``; alltoall_seq additionally requires ``--moe-permutation-async-comm``.
+    Incompatible with ``--use-ascend-mc2``; the alltoall path owns the TE expert delayed-wgrad schedule
+    and cannot be combined with ``--delay-wgrad-compute``,
+    ``--overlap-dispatch-backward-with-experts-wgrad`` or ``--overlap-moe-expert-parallel-comm``.
+    """
 
     def __init__(self):
         super().__init__('moe-alltoall-overlap-comm', 2)
@@ -208,8 +212,7 @@ class MoEAlltoAllOverLapFeature(MindSpeedFeature):
             '--moe-alltoall-overlap-comm',
             action='store_true',
             default=False,
-            help='Use async communication&swap to overlap compute in alltoall or alltoall_seq. In alltoall dispatcher, \
-                           if with share_expert, will open `--moe-shared-expert-overlap` automatically.',
+            help='Overlap AlltoAll MoE communication with compute for alltoall/alltoall_seq. Enables --moe-shared-expert-overlap automatically for alltoall with shared experts.',
         )
 
     def validate_args(self, args):

@@ -18,6 +18,7 @@ from mindspeed.core.tensor_parallel.tp_2d.rms_norm_2d import RMSNorm2D
 
 
 def get_norm_tp_2d(config, hidden_size=None, eps=None, **kwargs):
+    """Build the 2D-TP-aware LayerNorm or RMSNorm by name."""
     normalization = getattr(config, 'normalization')
     apply_layernorm_1p = getattr(config, 'apply_layernorm_1p', False)
     hidden_size = hidden_size if hidden_size is not None else config.hidden_size

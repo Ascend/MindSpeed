@@ -17,6 +17,8 @@ from mindspeed.args_utils import get_full_args as get_args
 
 
 def distributed_data_parallel_config_init_wrapper(fn):
+    """Propagate --reset-bucket-group-order from runtime args to the DDP config instance."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         fn(*args, **kwargs)

@@ -12,16 +12,23 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from argparse import ArgumentParser
 
 from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class LlavaModel(MindSpeedFeature):
+    """Mark LLaVA language and vision TransformerConfigs so MindSpeed patches recognize them.
+
+    Always active; wraps ``LLaVAModel.__init__`` to set ``is_llava`` on both
+    configs before Megatron initializes the model.
+    """
 
     def __init__(self):
         super().__init__('llava-multimodal', 0)
 
     def register_patches(self, patch_manager, args):
         from mindspeed.core.models.multimodal.llava_model import llava_init_wrapper
-        patch_manager.register_patch('megatron.core.models.multimodal.llava_model.LLaVAModel.__init__', llava_init_wrapper)
+
+        patch_manager.register_patch(
+            'megatron.core.models.multimodal.llava_model.LLaVAModel.__init__', llava_init_wrapper
+        )

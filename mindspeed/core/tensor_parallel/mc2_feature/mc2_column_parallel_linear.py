@@ -177,6 +177,7 @@ class MC2ColumnParallelLinearImpl(torch.nn.Module):
         runtime_gather_output: Optional[bool] = None,
         **kwargs,
     ):
+        """Column-parallel forward fused with MC2 all-gather and matmul."""
         if weight is None:
             if self.weight is None:
                 raise RuntimeError(
@@ -209,9 +210,7 @@ class MC2ColumnParallelLinearImpl(torch.nn.Module):
         if gather_output:
             # All-gather across the partitions.
             assert not self.sequence_parallel
-            output = self.gather_from_tensor_model_parallel_region(
-                output, group=self.parallel_group
-            )
+            output = self.gather_from_tensor_model_parallel_region(output, group=self.parallel_group)
         else:
             output = output
         output_bias = self.bias if self.skip_bias_add else None

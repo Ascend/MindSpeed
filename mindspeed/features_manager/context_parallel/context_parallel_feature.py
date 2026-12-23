@@ -19,6 +19,15 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class ContextParallelFeature(MindSpeedFeature):
+    """Configure context parallelism and validate supported TENPU CP routes.
+
+    Active when ``--context-parallel-size > 1``. Translates deprecated MindSpeed
+    ``--context-parallel-algo`` values to Megatron ``--cp-comm-type``, rejects
+    retired adaptive CP and unsupported CP capability combinations, and validates ring
+    window/overlap and ALiBi constraints. Patches TEDotProductAttention init to
+    forward MindSpeed double-ring and ALiBi options to TENPU.
+    """
+
     _CP_ALGO_TO_COMM_TYPE = {
         "megatron_cp_algo": "p2p",
         "ulysses_cp_algo": "a2a",
@@ -60,12 +69,12 @@ class ContextParallelFeature(MindSpeedFeature):
             type=str,
             default="causal",
             choices=["causal", "general"],
-            help="context parallel attention mask type",
+            help="context parallel attention mask type (default: causal)",
         )
         group.add_argument(
             "--use-cp-send-recv-overlap",
             action="store_true",
-            help="use this flag to enable cp send-recv-overlap.",
+            help="overlap CP send/recv with computation",
         )
         group.add_argument(
             "--use-fused-ring-attention-update",
@@ -78,9 +87,15 @@ class ContextParallelFeature(MindSpeedFeature):
         group.add_argument(
             "--megatron-cp-in-bnsd",
             action="store_true",
-            help="Megatron CP in BNSD layout.",
+            help="use Megatron CP in BNSD layout",
         )
-        group.add_argument("--cp-window-size", type=int, default=1)
+        group.add_argument(
+            "--cp-window-size",
+            type=int,
+            default=1,
+            help="ring window size for p2p CP (p2p or a2a+p2p); must be in [1, ring CP size) "
+            "and divide the ring CP size (default: 1)",
+        )
 
     @classmethod
     def _sync_context_parallel_algo_to_cp_comm_type(cls, args):

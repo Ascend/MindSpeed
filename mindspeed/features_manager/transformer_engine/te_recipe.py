@@ -29,7 +29,15 @@ logger = logging.getLogger("mindspeed.te_recipe")
 
 
 class TeRecipeFeature(MindSpeedFeature):
-    """TransformerEngine NPU recipe enhancements (HiF8, MXFP4, W4A16, step recovery)."""
+    """TransformerEngine NPU recipe enhancements (HiF8, MXFP4, W4A16, step recovery).
+
+    Enabled unconditionally at optimization_level 0: it extends --fp8-format with hif8
+    and --fp4-recipe with mxfp4/w4a16, patches the FP8/FP4 recipe factories and wraps
+    train_step for HiF8 NaN/Inf recovery (disabled by --no-hif8-step-recovery). HiF8
+    accepts only tensorwise or delayed scaling; w4a16 requires --fp4-format e2m1,
+    --transformer-impl transformer_engine, no --fp4-param-gather and no --qat-scheme;
+    --mxfp8-2d-quantization requires --fp8-recipe mxfp8.
+    """
 
     def __init__(self):
         super().__init__('te-recipe', optimization_level=0)

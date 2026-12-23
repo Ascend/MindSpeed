@@ -211,6 +211,8 @@ def p2p_communicate_eod_wrapper(fn):
 
 
 def gpt_forward_wrapper(fn):
+    """Publish EOD position_ids and build THD packed_seq_params before GPTModel.forward."""
+
     signature = inspect.signature(fn)
 
     @wraps(fn)
@@ -316,9 +318,8 @@ def apply_rotary_pos_emb_thd(
         Tensor: Shape [t, h, d]. The input tensor after applying RoPE.
     """
 
-    # 从全局变量 _POSITION_IDS 获取 position_ids（EOD 边界重置），
-    # 解除对 cu_seqlens 参数的依赖，使 Megatron 原生 MLA 的
-    # get_query_key_value_tensors 正常工作。
+    # Read EOD-reset position_ids from the global _POSITION_IDS buffer instead of
+    # cu_seqlens so Megatron's native MLA get_query_key_value_tensors keeps working.
     position_ids = get_position_ids()
     if position_ids is None:
         raise AssertionError('reset-attention-mask needs position_ids for THD EOD RoPE path.')

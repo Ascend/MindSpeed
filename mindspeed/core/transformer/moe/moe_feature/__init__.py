@@ -12,6 +12,13 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+"""MindSpeed MoE feature package.
+
+Collects vendor-specific MoE extensions (token permutation, communication
+overlap, expert load balancing, and grouped GEMM integration) that are patched
+onto Megatron-LM MoE layers. Subpackages expose patch entry points consumed by
+``mindspeed/features_manager`` so each optimization can be toggled by args.
+"""
 
 # ruff: noqa
 from megatron.core import parallel_state, tensor_parallel, InferenceParams

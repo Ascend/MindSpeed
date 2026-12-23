@@ -22,6 +22,8 @@ from mindspeed.core.transformer.flash_attention.alibi.alibi_utils import get_slo
 
 
 class Alibi:
+    """Process-wide lazy singleton holding shared ALiBi state."""
+
     _instance = None
     alibi = None
     matmul_result = None
@@ -37,6 +39,8 @@ class Alibi:
 
 
 class AlibiForFusionAttnSingleton:
+    """Cache ALiBi bias tensors and slopes for fused attention across layers."""
+
     _alibi_tensor_args = None
     _alibi_tensor = None
 
@@ -45,48 +49,27 @@ class AlibiForFusionAttnSingleton:
 
     @classmethod
     def get_alibi_tensor_for_fusion_attn(
-        cls, 
-        max_seq_len, 
-        num_attention_heads, 
-        dtype, 
-        neg_diagonal_opposite=False,
-        last_k=1024
+        cls, max_seq_len, num_attention_heads, dtype, neg_diagonal_opposite=False, last_k=1024
     ):
-        if (
-            cls._alibi_tensor is None or 
-            cls._alibi_tensor_args != (
-                max_seq_len, num_attention_heads, 
-                neg_diagonal_opposite, last_k
-            )
+        if cls._alibi_tensor is None or cls._alibi_tensor_args != (
+            max_seq_len,
+            num_attention_heads,
+            neg_diagonal_opposite,
+            last_k,
         ):
             if last_k > max_seq_len:
                 last_k = max_seq_len
 
-            tp_world_size = (
-                parallel_state.get_tensor_model_parallel_world_size()
-            )
+            tp_world_size = parallel_state.get_tensor_model_parallel_world_size()
             current_head_num = num_attention_heads // tp_world_size
-            slopes = (
-                AlibiForFusionAttnSingleton.get_alibi_slopes_for_fusion_attn(
-                    num_attention_heads
-                )
-            )
+            slopes = AlibiForFusionAttnSingleton.get_alibi_slopes_for_fusion_attn(num_attention_heads)
 
             position_point = torch.arange(max_seq_len) - max_seq_len + 1
-            diag = torch.diag(
-                torch.diag(position_point)
-            ).unsqueeze(0).unsqueeze(0)
+            diag = torch.diag(torch.diag(position_point)).unsqueeze(0).unsqueeze(0)
 
-            position_point = (
-                position_point.unsqueeze(0).unsqueeze(0).expand(
-                    current_head_num, last_k, -1
-                )
-            )
-            position_point = (
-                position_point - 
-                diag.transpose(-1, -2)[:, -last_k:, :].expand(
-                    current_head_num, last_k, max_seq_len
-                )
+            position_point = position_point.unsqueeze(0).unsqueeze(0).expand(current_head_num, last_k, -1)
+            position_point = position_point - diag.transpose(-1, -2)[:, -last_k:, :].expand(
+                current_head_num, last_k, max_seq_len
             )
 
             alibi = slopes.unsqueeze(1).unsqueeze(1) * position_point.npu()
@@ -102,32 +85,21 @@ class AlibiForFusionAttnSingleton:
                 alibi = alibi.to(torch.bfloat16)
 
             cls._alibi_tensor = alibi
-            cls._alibi_tensor_args = (
-                max_seq_len, num_attention_heads,
-                neg_diagonal_opposite, last_k
-            )
+            cls._alibi_tensor_args = (max_seq_len, num_attention_heads, neg_diagonal_opposite, last_k)
 
         return cls._alibi_tensor
 
     @classmethod
     def get_alibi_slopes_for_fusion_attn(cls, n):
-        if (
-            cls._alibi_slopes is None or 
-            cls._alibi_slopes_headnum != n
-        ):
+        if cls._alibi_slopes is None or cls._alibi_slopes_headnum != n:
             slopes = get_slopes(n)
 
-            tp_world_size = (
-                parallel_state.get_tensor_model_parallel_world_size()
-            )
+            tp_world_size = parallel_state.get_tensor_model_parallel_world_size()
             tp_index = parallel_state.get_tensor_model_parallel_rank()
 
             current_head_num = n // tp_world_size
             slopes = torch.Tensor(
-                slopes[
-                    tp_index * current_head_num: 
-                    tp_index * current_head_num + current_head_num
-                ]
+                slopes[tp_index * current_head_num : tp_index * current_head_num + current_head_num]
             ).npu()
 
             cls._alibi_slopes = slopes

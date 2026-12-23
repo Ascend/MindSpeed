@@ -25,7 +25,15 @@ from mindspeed.features_manager.moe.moonep import _register_moonep_core_patches
 
 
 class MoonEPFwdBwdOverlapFeature(MindSpeedFeature):
-    """Validate joint-only requirements and register replacement/extension patches."""
+    """Combine MoonEP transport with MoE forward/backward overlap.
+
+    Enabled when MoonEP is selected and ``--moe-fb-overlap`` is set; owns all
+    patch registrations in that joint mode so the standalone FB-overlap and
+    MoonEP patch sets do not stack. Requires PP=1 or a virtual pipeline with
+    the regular 1f1b schedule, CP=1 and FP32 gradient accumulation; rejects
+    unsupported dropout, CUDA graph, CPU offloading, MTP, noop layers, swap
+    attention, recompute and FSDP configurations.
+    """
 
     def __init__(self):
         super().__init__('moonep-fb-overlap')

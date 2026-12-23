@@ -91,6 +91,30 @@ def _chunk_gated_delta_rule_fwd(
     chunk_indices_out,
     chunk_size,
 ):
+    """
+    Chunked gated delta-rule forward pass using NPU kernels.
+
+    Computes chunk-local cumulative gates, the unit-lower-triangular solve, and
+    the recurrent state scan, optionally returning the final state for training.
+
+    Args:
+        q: Query tensor.
+        k: Key tensor.
+        v: Value tensor.
+        g: Log-decay gates.
+        beta: Beta gates.
+        scale: Query scaling factor.
+        initial_state: Optional initial recurrent state.
+        output_final_state: Whether to return the final recurrent state.
+        cu_seqlens: Cumulative sequence lengths for packed inputs.
+        cu_seqlens_list: Python list form of ``cu_seqlens``.
+        chunk_indices: Chunk index pairs for the main chunk size.
+        chunk_indices_out: Chunk index pairs keyed by chunk size.
+        chunk_size: Chunk size used by the kernels.
+
+    Returns:
+        Tuple of (g_cum, output, A, final_state).
+    """
     g_cum = chunk_local_cumsum(
         g,
         chunk_size=chunk_size,
@@ -181,6 +205,32 @@ def _chunk_gated_delta_rule_bwd(
     chunk_indices_out,
     chunk_size,
 ):
+    """
+    Chunked gated delta-rule backward pass using NPU kernels.
+
+    Recomputes the forward intermediates (w, u, h) and propagates gradients to
+    q, k, v, g, beta, and the initial state.
+
+    Args:
+        q: Query tensor.
+        k: Key tensor.
+        v: Value tensor.
+        g: Log-decay gates.
+        beta: Beta gates.
+        A: Unit-lower-triangular matrix from the forward pass.
+        scale: Query scaling factor.
+        _initial_state: Initial recurrent state from the forward pass.
+        do: Gradient of the forward output.
+        _dht: Gradient of the final recurrent state.
+        cu_seqlens: Cumulative sequence lengths for packed inputs.
+        cu_seqlens_list: Python list form of ``cu_seqlens``.
+        chunk_indices: Chunk index pairs for the main chunk size.
+        chunk_indices_out: Chunk index pairs keyed by chunk size.
+        chunk_size: Chunk size used by the kernels.
+
+    Returns:
+        Tuple of gradients w.r.t. q, k, v, g, and beta.
+    """
     q_h = q.transpose(1, 2).contiguous()
     k_h = k.transpose(1, 2).contiguous()
     v_h = v.transpose(1, 2).contiguous()

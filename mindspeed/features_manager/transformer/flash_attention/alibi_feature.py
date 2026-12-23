@@ -13,78 +13,63 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from logging import getLogger
+from logging import getLogger  # noqa: F401
 from argparse import ArgumentParser
 
 from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class AlibiFeature(MindSpeedFeature):
-    """
-    Attention positional embedding.
-    To enable this feature, the reference is as follows .
+    """ALiBi positional bias with NPU fused attention support.
 
-    Usage:
-      "--position-embedding-type alibi"
-      "--alibi-fusion-attn-type 0 or 2"
-      "[--alibi-diagonal-opposite]"
+    Requires --position-embedding-type alibi and optimization_level >= 2. ALiBi patches are
+    registered only when context parallelism is disabled.
     """
 
     def __init__(self):
-        super().__init__(
-            'position-embedding-type',
-            optimization_level=2
-        )
+        super().__init__('position-embedding-type', optimization_level=2)
 
     def is_need_apply(self, args):
         pse = getattr(args, self.feature_name, None)
         need_apply = False
         if pse == 'alibi':
             need_apply = True
-        return (
-                self.optimization_level <= args.optimization_level and
-                need_apply
-            ) or self.default_patches
+        return (self.optimization_level <= args.optimization_level and need_apply) or self.default_patches
 
     def register_args(self, parser: ArgumentParser):
-        self.add_parser_argument_choices_value(
-            parser,
-            "--position-embedding-type",
-            'alibi'
-        )
+        self.add_parser_argument_choices_value(parser, "--position-embedding-type", 'alibi')
 
         group = parser.add_argument_group(title='alibi')
         group.add_argument(
             '--square-alibi-mask',
             action='store_true',
             default=False,
-            help='attention mask of alibi is squared'
+            help='Use relative query-key positions for the ALiBi bias instead of absolute key positions.',
         )
         group.add_argument(
             '--fill-neg-inf',
             action='store_true',
             default=False,
-            help='fill alibi with negative inf'
+            help='Return the causal ALiBi mask with future positions set to -inf.',
         )
 
         group.add_argument(
             '--alibi-fusion-attn-type',
             type=int,
-            help='alibi pse type, support for 0,2'
+            help='ALiBi fused attention implementation: 0 or 2 (default: None, uses the non-fused path); '
+            'setting it also enables --use-fusion-attn-v2.',
         )
         group.add_argument(
             '--alibi-diagonal-opposite',
             action='store_true',
             default=False,
-            help='make alibi diagonal opposite'
+            help='Keep the signed ALiBi bias on both sides of the diagonal instead of forcing it negative.',
         )
-        
+
     def validate_args(self, args):
         if args.alibi_fusion_attn_type is not None:
             if args.alibi_fusion_attn_type not in [0, 2]:
-                raise AssertionError(
-                    '--alibi-fusion-attn-type only support for `0, 2`'
-                )
+                raise AssertionError('--alibi-fusion-attn-type only support for `0, 2`')
             # alibi is only support FA2
             if args.alibi_fusion_attn_type in [0, 2]:
                 args.use_fusion_attn_v2 = True
@@ -92,7 +77,7 @@ class AlibiFeature(MindSpeedFeature):
     def register_patches(self, patch_manager, args):
         if int(getattr(args, 'context_parallel_size', 1)) == 1:
             from mindspeed.core.transformer.flash_attention.alibi.adaptor import MindSpeedDotProductAttention
+
             patch_manager.register_patch(
-                'megatron.core.transformer.dot_product_attention.DotProductAttention',
-                MindSpeedDotProductAttention
-        )
+                'megatron.core.transformer.dot_product_attention.DotProductAttention', MindSpeedDotProductAttention
+            )

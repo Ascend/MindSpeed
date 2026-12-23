@@ -21,15 +21,15 @@ from mindspeed.ops.npu_ring_attention_update import npu_ring_attention_update
 from mindspeed.core.context_parallel import get_args
 
 
-# SBH -> TND
 def sbh_to_tnd(x, n):
+    """Reshape ``[s, b, n * d]`` (SBH) to ``[b * s, n, d]`` (TND)."""
     s, b, h = x.shape
     d, t = h // n, int(b * s)
     return x.transpose(0, 1).view(t, h).view(t, n, d)
 
 
-# TND -> SBH
 def tnd_to_sbh(x, b):
+    """Reshape ``[b * s, n, d]`` (TND) back to ``[s, b, n * d]`` (SBH)."""
     t, n, d = x.shape
     s, h = t // b, int(n * d)
     return x.view(b, s, n, d).transpose(0, 1).view(s, b, h)
@@ -37,6 +37,7 @@ def tnd_to_sbh(x, b):
 
 @lru_cache(maxsize=8)
 def get_selection_indices_for_tnd_softmax_update(t, n, sub_seq_len):
+    """Cache indices selecting the previous-window softmax stats in TND order."""
     full_indices = list(range(t * n))
     indices = []
     seq_start = 0
@@ -51,6 +52,7 @@ def get_selection_indices_for_tnd_softmax_update(t, n, sub_seq_len):
 
 
 def flatten_softmax(x, sub_seq_len):
+    """Reorder TND softmax stats into flattened per-subsequence order."""
     orig_shape = x.shape
     section_len = [s * orig_shape[1] for s in sub_seq_len]
     splits = x.view(-1, orig_shape[-1]).split(section_len, dim=0)
@@ -60,6 +62,7 @@ def flatten_softmax(x, sub_seq_len):
 
 
 def unflatten_softmax(x, sub_seq_len):
+    """Inverse of :func:`flatten_softmax`."""
     orig_shape = x.shape
     section_len = [s * orig_shape[1] for s in sub_seq_len]
     splits = x.view(-1, orig_shape[-1]).split(section_len, dim=0)
@@ -78,6 +81,7 @@ def forward_update_without_fused(
     actual_seq_qlen=None,
     layout='SBH',
 ):
+    """Merge ring-attention partials on the framework path without fused NPU ops."""
     if layout == 'TND':
         cur_softmax_max = flatten_softmax(cur_softmax_max, actual_seq_qlen)
         cur_softmax_sum = flatten_softmax(cur_softmax_sum, actual_seq_qlen)
@@ -122,6 +126,8 @@ def forward_update_without_fused(
 
 
 class RingP2P:
+    """Ring topology helper for exchanging K/V blocks between ring CP ranks."""
+
     def __init__(self, ring_global_ranks, group, group_for_send_recv_overlap=None, is_backward=False) -> None:
         self.group = group
         self.group_for_send_recv_overlap = group
@@ -142,12 +148,10 @@ class RingP2P:
     def async_send_recv(self, orig_send_tensor, orig_recv_tensor, shapes=None):
         send_tensor, recv_tensor = orig_send_tensor, orig_recv_tensor
 
-        # list-based K/V 传输（enable_mla 分支）
-        # 此分支为 MindSpeed 自实现 Ring CP 的 MLA 适配，用于处理 MLA 中 K/V 维度不同
-        # （qk_head_dim vs v_head_dim）无法直接 cat(K, V) 传输的问题。
-        # 适用场景：TE 模式 + EOD/Unaligned + MLA + Ring CP。
-        # TE 模式 + 纯 Ring CP（无独有组合）已下线，走 TENPU 原生 RingCPStrategy，
-        # 不经过此代码路径。详见 rfc_cp_adaptation_reduction.md §3.3.5。
+        # List-based K/V transfer handles MLA, where K and V have different head
+        # dimensions (qk_head_dim vs v_head_dim) and cannot be concatenated.
+        # Only the TE + EOD/Unaligned + MLA + Ring CP path reaches this code;
+        # pure TE Ring CP uses TENPU's native RingCPStrategy.
         enable_mla = isinstance(orig_send_tensor, (list, tuple))
         if enable_mla:
             if shapes is not None:
@@ -261,9 +265,7 @@ def forward_update(
     if hasattr(_args, 'use_fused_ring_attention_update') and _args.use_fused_ring_attention_update:
 
         def accumulate_list(input_list):
-            """
-            借助numpy库将列表转换为numpy数组进行元素累加，再转换回列表并在开头添加0
-            """
+            """Compute cumulative endpoints with a leading 0 via numpy."""
             np_array = np.array(input_list)
             cumsum_result = np.cumsum(np_array)
             return torch.tensor([0] + list(cumsum_result), dtype=torch.int64).to(prev_attn_out.device)
@@ -296,6 +298,7 @@ def forward_update(
 def tnd_out_update(
     q_block_id, kv_block_id, cur_attn_outs, global_attn_outs, q_index, softmax_indices, cur_sub_out_seq_len
 ):
+    """Merge ring partials for one Q/KV block pair in TND layout."""
     cur_attn_out, cur_softmax_max, cur_softmax_sum = cur_attn_outs[0], cur_attn_outs[1], cur_attn_outs[2]
     attn_out, softmax_max, softmax_sum, rng_states = global_attn_outs
 
@@ -347,6 +350,7 @@ def tnd_out_update(
 
 
 def causal_out_update(q_block_id, kv_block_id, cur_attn_outs, global_attn_outs):
+    """Merge ring partials for causal masks in SBH layout."""
     cur_attn_out, cur_softmax_max, cur_softmax_sum = cur_attn_outs[0], cur_attn_outs[1], cur_attn_outs[2]
     attn_out, softmax_max, softmax_sum, rng_states = global_attn_outs
     layout = 'SBH'
@@ -402,6 +406,7 @@ def causal_out_update(q_block_id, kv_block_id, cur_attn_outs, global_attn_outs):
 
 
 def general_out_update(q_block_id, kv_block_id, cur_attn_outs, global_attn_outs):
+    """Merge ring partials for general masks in SBH layout."""
     cur_attn_out, cur_softmax_max, cur_softmax_sum = cur_attn_outs[0], cur_attn_outs[1], cur_attn_outs[2]
     attn_out, softmax_max, softmax_sum, rng_states = global_attn_outs
     layout = 'SBH'
@@ -420,15 +425,18 @@ def general_out_update(q_block_id, kv_block_id, cur_attn_outs, global_attn_outs)
 
 
 def round_up(x, n):
+    """Round each element of ``x`` up to the nearest multiple of ``n``."""
     return (x + n - 1) // n * n
 
 
 def divisible(tensor, divisor):
+    """Whether every element of ``tensor`` is divisible by ``divisor``."""
     rem = tensor % divisor
     return torch.all(rem == 0).item()
 
 
 def pad_data(actual_seq_len, batch, cp_size, tp_size):
+    """Pad each EOD document in ``batch`` to ``lcm(2, tp_size) * cp_size``."""
     from math import lcm
 
     pad_to = lcm(2, tp_size) * cp_size

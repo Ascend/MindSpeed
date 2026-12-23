@@ -73,6 +73,7 @@ PG_NAME_TO_PARALLEL_TYPE = {
 
 
 def resolve_parallel_type(pg_name):
+    """Map a Megatron/MindSpeed process-group name to its QoS parallel type."""
     if pg_name is None:
         return None
     return PG_NAME_TO_PARALLEL_TYPE.get(pg_name)

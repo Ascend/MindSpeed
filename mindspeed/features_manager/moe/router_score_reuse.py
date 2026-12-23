@@ -18,7 +18,10 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class MoERouterScoreReuseFeature(MindSpeedFeature):
-    """Remove duplicate router score work while preserving Megatron semantics."""
+    """Reuse router scores and Top-K results across dispatch and auxiliary loss.
+
+    Removes duplicate router score computation while preserving Megatron semantics.
+    """
 
     def __init__(self):
         super().__init__("moe-router-score-reuse", 2)

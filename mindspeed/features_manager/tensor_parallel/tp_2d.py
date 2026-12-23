@@ -18,6 +18,14 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class TP2dFeature(MindSpeedFeature):
+    """2D tensor parallelism that replaces Megatron's 1D TP.
+
+    Requires tensor_model_parallel_size = tp_x * tp_y and CP algorithm megatron_cp_algo or
+    ulysses_cp_algo; megatron_cp_algo requires --use-flash-attn, otherwise CP falls back to
+    ulysses_cp_algo. Incompatible with --sequence-parallel, --use-fused-rmsnorm, --use-nanopipe,
+    --use-ascend-coc and MoE (expert_model_parallel_size > 1).
+    """
+
     def __init__(self):
         super().__init__('tp-2d')
 
@@ -27,27 +35,37 @@ class TP2dFeature(MindSpeedFeature):
             '--tp-2d',
             action='store_true',
             default=False,
-            help='use use-2d-tp to replace megatron-style tensor parallel',
+            help='Enable 2D tensor parallelism instead of Megatron 1D tensor parallel.',
         )
-        group.add_argument('--tp-x', type=int, default=1, help='the fist dim tensor parallel size for Linear')
-        group.add_argument('--tp-y', type=int, default=1, help='the second dim tensor parallel size for Linear')
+        group.add_argument(
+            '--tp-x',
+            type=int,
+            default=1,
+            help='First-dimension tensor parallel size for linear layers (default: 1).',
+        )
+        group.add_argument(
+            '--tp-y',
+            type=int,
+            default=1,
+            help='Second-dimension tensor parallel size for linear layers (default: 1).',
+        )
         group.add_argument(
             '--enable-overlap-ag-with-matmul',
             action='store_true',
             default=False,
-            help='use enable-overlap-ag-with-matmul to overlap all-gather with matmul',
+            help='Overlap all-gather with matmul in forward.',
         )
         group.add_argument(
             '--enable-overlap-matmul-with-rs',
             action='store_true',
             default=False,
-            help='use enable-overlap-matmul-with-rs to overlap matmul with reduce-scatter',
+            help='Overlap matmul with reduce-scatter in forward.',
         )
         group.add_argument(
             '--enable-backward-overlap-ag-with-matmul',
             action='store_true',
             default=False,
-            help='use enable-backward-overlap-ag-with-matmul to overlap all-gather with matmul in backward',
+            help='Overlap all-gather with matmul in backward.',
         )
 
     def validate_args(self, args):

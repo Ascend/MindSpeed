@@ -11,7 +11,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
 from typing import Optional, Callable, List
 from logging import getLogger
 
@@ -44,8 +43,8 @@ def _ensure_var_is_not_initialized(var, name):
     """Make sure the input variable is not None."""
     if var is not None:
         raise AssertionError('{} is already initialized.'.format(name))
-        
-        
+
+
 def get_nccl_options(pg_name, nccl_comm_cfgs):
     """Set the NCCL process group options.
 
@@ -66,30 +65,31 @@ def get_nccl_options(pg_name, nccl_comm_cfgs):
 
 
 def initialize_model_parallel_impl(
-        tensor_model_parallel_size: int = 1,
-        pipeline_model_parallel_size: int = 1,
-        virtual_pipeline_model_parallel_size: Optional[int] = None,
-        pipeline_model_parallel_split_rank: Optional[int] = None,
-        pipeline_model_parallel_comm_backend: Optional[str] = None,
-        use_sharp: bool = False,
-        context_parallel_size: int = 1,
-        hierarchical_context_parallel_sizes: Optional[List[int]] = None,
-        expert_model_parallel_size: int = 1,
-        num_distributed_optimizer_instances: int = 1,
-        expert_tensor_parallel_size: Optional[int] = None,
-        nccl_communicator_config_path: Optional[str] = None,
-        distributed_timeout_minutes: int = 30,
-        order: str = "tp-cp-ep-dp-pp",
-        encoder_tensor_model_parallel_size: int = 0,
-        encoder_pipeline_model_parallel_size: Optional[int] = 0,
-        get_embedding_ranks: Optional[Callable[[List[int], Optional[int]], List[int]]] = None,
-        get_position_embedding_ranks: Optional[Callable[[List[int], Optional[int]], List[int]]] = None,
-        create_gloo_process_groups: bool = True,
-        config=None
+    tensor_model_parallel_size: int = 1,
+    pipeline_model_parallel_size: int = 1,
+    virtual_pipeline_model_parallel_size: Optional[int] = None,
+    pipeline_model_parallel_split_rank: Optional[int] = None,
+    pipeline_model_parallel_comm_backend: Optional[str] = None,
+    use_sharp: bool = False,
+    context_parallel_size: int = 1,
+    hierarchical_context_parallel_sizes: Optional[List[int]] = None,
+    expert_model_parallel_size: int = 1,
+    num_distributed_optimizer_instances: int = 1,
+    expert_tensor_parallel_size: Optional[int] = None,
+    nccl_communicator_config_path: Optional[str] = None,
+    distributed_timeout_minutes: int = 30,
+    order: str = "tp-cp-ep-dp-pp",
+    encoder_tensor_model_parallel_size: int = 0,
+    encoder_pipeline_model_parallel_size: Optional[int] = 0,
+    get_embedding_ranks: Optional[Callable[[List[int], Optional[int]], List[int]]] = None,
+    get_position_embedding_ranks: Optional[Callable[[List[int], Optional[int]], List[int]]] = None,
+    create_gloo_process_groups: bool = True,
+    config=None,
 ):
+    """Initialize the 2D-TP tp_x/tp_y groups and the tp_y+CP union group when tp_2d is enabled."""
     world_size = torch.distributed.get_world_size()
     data_parallel_size = world_size // (
-            tensor_model_parallel_size * pipeline_model_parallel_size * context_parallel_size
+        tensor_model_parallel_size * pipeline_model_parallel_size * context_parallel_size
     )
     if data_parallel_size * context_parallel_size % expert_model_parallel_size != 0:
         raise RuntimeError(
@@ -100,6 +100,7 @@ def initialize_model_parallel_impl(
     nccl_comm_cfgs = {}
     if nccl_communicator_config_path is not None:
         import yaml
+
         with open(nccl_communicator_config_path, "r") as stream:
             nccl_comm_cfgs = yaml.safe_load(stream)
 
@@ -108,7 +109,7 @@ def initialize_model_parallel_impl(
         tensor_model_parallel_size=tensor_model_parallel_size,
         nd1_dim1_size=config.tp_x,
         nd2_dim1_size=config.tp_y,
-        config=config
+        config=config,
     )
     if config.tp_2d:
         tp_y_cp_group = TensorParallelYUnionCP(
@@ -123,7 +124,7 @@ def initialize_model_parallel_impl(
             ),
             pg_name="tp-y-cp",
             overlap_gp_name="tp-y-cp-overlap",
-            nccl_comm_cfgs=nccl_comm_cfgs
+            nccl_comm_cfgs=nccl_comm_cfgs,
         )
         print(f'tp_y_cp_group.global_ranks={tp_y_cp_group.global_ranks} for rank {torch.distributed.get_rank()}')
 
@@ -170,7 +171,8 @@ def get_tensor_model_parallel_group_for_nd1_dim1_rank():
     global _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM1_RANK
     if _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM1_RANK is None:
         _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM1_RANK = torch.distributed.get_rank(
-            group=get_tensor_model_parallel_group_for_nd1_dim1())
+            group=get_tensor_model_parallel_group_for_nd1_dim1()
+        )
 
     return _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM1_RANK
 
@@ -179,7 +181,8 @@ def get_tensor_model_parallel_group_for_nd1_dim2_rank():
     global _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM2_RANK
     if _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM2_RANK is None:
         _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM2_RANK = torch.distributed.get_rank(
-            group=get_tensor_model_parallel_group_for_nd1_dim2())
+            group=get_tensor_model_parallel_group_for_nd1_dim2()
+        )
 
     return _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM2_RANK
 
@@ -188,7 +191,8 @@ def get_tensor_model_parallel_group_for_nd1_dim1_world_size():
     global _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM1_WORLD_SIZE
     if _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM1_WORLD_SIZE is None:
         _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM1_WORLD_SIZE = torch.distributed.get_world_size(
-            group=get_tensor_model_parallel_group_for_nd1_dim1())
+            group=get_tensor_model_parallel_group_for_nd1_dim1()
+        )
 
     return _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM1_WORLD_SIZE
 
@@ -197,7 +201,8 @@ def get_tensor_model_parallel_group_for_nd1_dim2_world_size():
     global _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM2_WORLD_SIZE
     if _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM2_WORLD_SIZE is None:
         _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM2_WORLD_SIZE = torch.distributed.get_world_size(
-            group=get_tensor_model_parallel_group_for_nd1_dim2())
+            group=get_tensor_model_parallel_group_for_nd1_dim2()
+        )
 
     return _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM2_WORLD_SIZE
 
@@ -212,32 +217,23 @@ def get_tensor_model_parallel_world_size_for_nd1_dim1():
 
 
 def initialize_ndmm_parallel_group(
-        nccl_comm_cfgs: dict,
-        tensor_model_parallel_size: int = 1,
-        nd1_dim1_size: int = 1,
-        nd2_dim1_size: int = 1,
-        config=None
+    nccl_comm_cfgs: dict,
+    tensor_model_parallel_size: int = 1,
+    nd1_dim1_size: int = 1,
+    nd2_dim1_size: int = 1,
+    config=None,
 ) -> None:
-
     global _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM1
-    _ensure_var_is_not_initialized(
-        _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM1, 'nd1_dim1'
-    )
+    _ensure_var_is_not_initialized(_TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM1, 'nd1_dim1')
 
     global _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM2
-    _ensure_var_is_not_initialized(
-        _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM2, 'nd1_dim2'
-    )
+    _ensure_var_is_not_initialized(_TENSOR_MODEL_PARALLEL_GROUP_FOR_ND1_DIM2, 'nd1_dim2')
 
     global _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND2_DIM1
-    _ensure_var_is_not_initialized(
-        _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND2_DIM1, 'nd2_dim1'
-    )
+    _ensure_var_is_not_initialized(_TENSOR_MODEL_PARALLEL_GROUP_FOR_ND2_DIM1, 'nd2_dim1')
 
     global _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND2_DIM2
-    _ensure_var_is_not_initialized(
-        _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND2_DIM2, 'nd2_dim2'
-    )
+    _ensure_var_is_not_initialized(_TENSOR_MODEL_PARALLEL_GROUP_FOR_ND2_DIM2, 'nd2_dim2')
 
     global _TP_X_PARALLEL_RING_RANKS
     _ensure_var_is_not_initialized(_TP_X_PARALLEL_RING_RANKS, 'tp_x_ring_ranks')
@@ -252,14 +248,10 @@ def initialize_ndmm_parallel_group(
     _ensure_var_is_not_initialized(_TP_Y_SD_RCV_OVERLAP_GROUP, 'tp_y_overlap_ranks')
 
     if tensor_model_parallel_size % nd1_dim1_size != 0:
-        raise RuntimeError(
-            "tensor_model_parallel_size can't divisible by nd1_dim1_size"
-        )
+        raise RuntimeError("tensor_model_parallel_size can't divisible by nd1_dim1_size")
 
     if tensor_model_parallel_size % nd2_dim1_size != 0:
-        raise RuntimeError(
-            "tensor_model_parallel_size can't divisible by nd2_dim1_size"
-        )
+        raise RuntimeError("tensor_model_parallel_size can't divisible by nd2_dim1_size")
 
     rank = torch.distributed.get_rank()
     world_size: int = torch.distributed.get_world_size()
@@ -273,12 +265,10 @@ def initialize_ndmm_parallel_group(
         for j in range(tensor_model_parallel_size // nd1_dim1_size):
             ranks = range(
                 i * tensor_model_parallel_size + j * nd1_dim1_size,
-                i * tensor_model_parallel_size + (j + 1) * nd1_dim1_size
+                i * tensor_model_parallel_size + (j + 1) * nd1_dim1_size,
             )
             tp_nd1_dim1_groups.append(list(ranks))
-            group = torch.distributed.new_group(
-                ranks, pg_options=get_nccl_options('nd1_dim1', nccl_comm_cfgs)
-            )
+            group = torch.distributed.new_group(ranks, pg_options=get_nccl_options('nd1_dim1', nccl_comm_cfgs))
             if config.enable_overlap_ag_with_matmul or config.enable_backward_overlap_ag_with_matmul:
                 tp_x_ag_overlap_group = torch.distributed.new_group(
                     ranks, pg_options=get_nccl_options('ag_x_sd_rcv_overlap', nccl_comm_cfgs)
@@ -292,15 +282,9 @@ def initialize_ndmm_parallel_group(
 
         nd1_dim2_size = tensor_model_parallel_size // nd1_dim1_size
         for j in range(tensor_model_parallel_size // nd1_dim2_size):
-            ranks = range(
-                i * tensor_model_parallel_size + j,
-                (i + 1) * tensor_model_parallel_size,
-                nd1_dim1_size
-            )
+            ranks = range(i * tensor_model_parallel_size + j, (i + 1) * tensor_model_parallel_size, nd1_dim1_size)
             tp_nd1_dim2_groups.append(list(ranks))
-            group = torch.distributed.new_group(
-                ranks, pg_options=get_nccl_options('nd1_dim2', nccl_comm_cfgs)
-            )
+            group = torch.distributed.new_group(ranks, pg_options=get_nccl_options('nd1_dim2', nccl_comm_cfgs))
             if config.enable_overlap_ag_with_matmul or config.enable_backward_overlap_ag_with_matmul:
                 tp_y_ag_overlap_group = torch.distributed.new_group(
                     ranks, pg_options=get_nccl_options('ag_y_sd_rcv_overlap', nccl_comm_cfgs)
@@ -315,25 +299,17 @@ def initialize_ndmm_parallel_group(
         for j in range(tensor_model_parallel_size // nd2_dim1_size):
             ranks = range(
                 i * tensor_model_parallel_size + j * nd2_dim1_size,
-                i * tensor_model_parallel_size + (j + 1) * nd2_dim1_size
+                i * tensor_model_parallel_size + (j + 1) * nd2_dim1_size,
             )
             tp_nd2_dim1_groups.append(list(ranks))
-            group = torch.distributed.new_group(
-                ranks, pg_options=get_nccl_options('nd2_dim1', nccl_comm_cfgs)
-            )
+            group = torch.distributed.new_group(ranks, pg_options=get_nccl_options('nd2_dim1', nccl_comm_cfgs))
             if rank in ranks:
                 _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND2_DIM1 = group
 
         nd2_dim2_size = tensor_model_parallel_size // nd2_dim1_size
         for j in range(tensor_model_parallel_size // nd2_dim2_size):
-            ranks = range(
-                i * tensor_model_parallel_size + j,
-                (i + 1) * tensor_model_parallel_size,
-                nd2_dim1_size
-            )
+            ranks = range(i * tensor_model_parallel_size + j, (i + 1) * tensor_model_parallel_size, nd2_dim1_size)
             tp_nd2_dim2_groups.append(list(ranks))
-            group = torch.distributed.new_group(
-                ranks, pg_options=get_nccl_options('nd2_dim2', nccl_comm_cfgs)
-            )
+            group = torch.distributed.new_group(ranks, pg_options=get_nccl_options('nd2_dim2', nccl_comm_cfgs))
             if rank in ranks:
                 _TENSOR_MODEL_PARALLEL_GROUP_FOR_ND2_DIM2 = group

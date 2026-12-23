@@ -18,13 +18,34 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class DualpipeVFeature(MindSpeedFeature):
+    """Run DualPipeV, the bidirectional pipeline schedule.
+
+    Enabled by ``--schedules-method dualpipev``. Requires
+    ``--untie-embeddings-and-output-weights``, at least
+    ``2 * pipeline_model_parallel_size`` layers, and at least
+    ``2 * pipeline_model_parallel_size - 1`` microbatches per step. Incompatible
+    with FSDP, ``--overlap-grad-reduce``, ``--swap-attention``, context
+    parallelism, virtual pipeline parallelism, ``--tp-2d`` and multi-parameter
+    pipeline parallelism.
+    """
+
     def __init__(self):
         super().__init__('schedules-method')
 
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
-        group.add_argument('--schedules-method', type=str, default=None, choices=['dualpipev'])
-        group.add_argument('--dualpipev-dw-detach', action='store_true', help='detach dw in cooldown to reduce bubble')
+        group.add_argument(
+            '--schedules-method',
+            type=str,
+            default=None,
+            choices=['dualpipev'],
+            help='pipeline schedule method to use; only dualpipev is supported (default: None)',
+        )
+        group.add_argument(
+            '--dualpipev-dw-detach',
+            action='store_true',
+            help='detach weight-gradient tensors during cooldown to reduce pipeline bubble',
+        )
 
     def validate_args(self, args):
         if args.schedules_method == "dualpipev":

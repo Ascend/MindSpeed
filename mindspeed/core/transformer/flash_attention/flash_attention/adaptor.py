@@ -13,14 +13,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import math
+import math  # noqa: F401
 from typing import Optional
 
 from torch import Tensor
 import torch_npu
 
-from megatron.core.transformer.dot_product_attention import DotProductAttention as MegatronDotProductAttention
-from megatron.core.transformer.transformer_config import TransformerConfig
+from megatron.core.transformer.dot_product_attention import (  # noqa: F401
+    DotProductAttention as MegatronDotProductAttention,
+)
+from megatron.core.transformer.transformer_config import TransformerConfig  # noqa: F401
 from megatron.core.transformer.enums import AttnMaskType
 from megatron.core.packed_seq_params import PackedSeqParams
 
@@ -40,17 +42,22 @@ def dot_product_attention_forward_impl(
     attention_bias: Tensor = None,
     packed_seq_params: Optional[PackedSeqParams] = None,
 ):
-    assert attention_bias is None, \
-        "Attention bias is not supported for DotProductAttention."
+    """Replace DotProductAttention.forward with the NPU fused-attention kernel.
+
+    Supports THD packed sequences (TND layout) and SBH layout; attention_bias is not
+    supported. no_mask forces sparse_mode 0, otherwise config.sparse_mode is used.
+    """
+    assert attention_bias is None, "Attention bias is not supported for DotProductAttention."
 
     if packed_seq_params is None:
-        seq_length, bsz, n_head, head_dim = (
-            query.shape[0], query.shape[1], query.shape[2], query.shape[3]
+        seq_length, bsz, n_head, head_dim = (  # noqa: F841
+            query.shape[0],
+            query.shape[1],
+            query.shape[2],
+            query.shape[3],
         )
     else:
-        seq_length, n_head, head_dim = (
-            query.shape[0], query.shape[1], query.shape[2]
-        )
+        seq_length, n_head, head_dim = (query.shape[0], query.shape[1], query.shape[2])  # noqa: F841
 
     sparse_mode = self.config.sparse_mode
     if attn_mask_type == AttnMaskType.no_mask:
@@ -58,7 +65,7 @@ def dot_product_attention_forward_impl(
 
     scale = self.softmax_scale
 
-    if packed_seq_params is not None: # TND
+    if packed_seq_params is not None:  # TND
         if isinstance(packed_seq_params.cu_seqlens_q, list):
             actual_seq_qlen = packed_seq_params.cu_seqlens_q
             actual_seq_kvlen = packed_seq_params.cu_seqlens_kv
@@ -66,19 +73,16 @@ def dot_product_attention_forward_impl(
             actual_seq_qlen = packed_seq_params.cu_seqlens_q.tolist()
             actual_seq_kvlen = packed_seq_params.cu_seqlens_kv.tolist()
         shape_order = 'TND'
-    else: # SBH
+    else:  # SBH
         actual_seq_qlen = None
         actual_seq_kvlen = None
-        query, key, value = (
-            [
-                rearrange(x, 's b h d -> s b (h d)')
-                for x in [query, key, value]
-            ]
-        )
+        query, key, value = [rearrange(x, 's b h d -> s b (h d)') for x in [query, key, value]]
         shape_order = 'SBH'
 
     output = torch_npu.npu_fusion_attention(
-        query, key, value,
+        query,
+        key,
+        value,
         n_head,
         shape_order,
         pse=None,
@@ -91,7 +95,7 @@ def dot_product_attention_forward_impl(
         inner_precise=0,
         sparse_mode=sparse_mode,
         actual_seq_qlen=actual_seq_qlen,
-        actual_seq_kvlen=actual_seq_kvlen
+        actual_seq_kvlen=actual_seq_kvlen,
     )[0]
 
     return output

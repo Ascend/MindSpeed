@@ -12,12 +12,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from argparse import ArgumentParser
+
+from argparse import ArgumentParser  # noqa: F401
 
 from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class ReplaceIndexPutFeature(MindSpeedFeature):
+    """Replace VocabParallelEmbedding.forward with an NPU-friendly implementation.
+
+    Applied whenever optimization_level >= 2; there is no separate CLI switch.
+    """
 
     def __init__(self):
         super().__init__('vocab-parallel', optimization_level=2)
@@ -28,5 +33,8 @@ class ReplaceIndexPutFeature(MindSpeedFeature):
 
     def register_patches(self, patch_manager, args):
         from mindspeed.core.tensor_parallel.vocab_parallel.adaptor import mindspeed_vocab_parallel_embedding_forward
-        patch_manager.register_patch('megatron.core.tensor_parallel.layers.VocabParallelEmbedding.forward',
-                                     mindspeed_vocab_parallel_embedding_forward)
+
+        patch_manager.register_patch(
+            'megatron.core.tensor_parallel.layers.VocabParallelEmbedding.forward',
+            mindspeed_vocab_parallel_embedding_forward,
+        )

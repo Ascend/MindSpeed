@@ -18,10 +18,12 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class MoEAllGatherOverLapFeature(MindSpeedFeature):
-    '''
-    MoE Layer AllGather OverLap spec.
-    This spec supports "allgather" dispatcher.
-    '''
+    """Overlap AllGather MoE communication with compute.
+
+    Requires the ``allgather`` token dispatcher. Requires ``--moe-permutation-async-comm`` and
+    ``--moe-grouped-gemm``; incompatible with ``--use-ascend-mc2`` and with selective activation
+    recompute when a hybrid layer pattern is used.
+    """
 
     def __init__(self):
         super().__init__('moe-allgather-overlap-comm', 2)
@@ -32,7 +34,7 @@ class MoEAllGatherOverLapFeature(MindSpeedFeature):
             '--moe-allgather-overlap-comm',
             action='store_true',
             default=False,
-            help='Use async communication&swap to overlap compute in allgather.',
+            help='Overlap AllGather MoE communication with compute.',
         )
 
     def validate_args(self, args):

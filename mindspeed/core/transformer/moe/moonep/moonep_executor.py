@@ -435,6 +435,7 @@ def _autograd_types():
 
 
 def dispatch_apply(hidden, probs, indices, counts, manager):
+    """Run MoonEP dispatch autograd and register the resulting activation edge."""
     from . import moonep_runtime
 
     dispatch_backward_expected, expert_backward_expected = _backward_expectations(
@@ -459,10 +460,13 @@ def dispatch_apply(hidden, probs, indices, counts, manager):
 
 
 def combine_apply(expert_output, manager, plan):
+    """Combine expert outputs through MoonEP's combine autograd."""
     return _autograd_types()[1].apply(expert_output, plan, manager)
 
 
 def moonep_grouped_mlp_forward_wrapper(forward):
+    """Replace grouped expert forward with MoonEP's exact-plan expert computation."""
+
     @wraps(forward)
     def wrapper(experts, hidden, tokens_per_expert, probs, *args, **kwargs):
         manager_ref = getattr(experts, "_mindspeed_moonep_manager_ref", None)

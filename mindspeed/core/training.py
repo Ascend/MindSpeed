@@ -77,6 +77,7 @@ TRAVERSED_COUNT = 0
 
 
 def generated_flops_counter():
+    """Create the torch_npu FLOPs counter used for throughput/FLOPs logging."""
     from torch_npu.utils.flops_count import FlopsCounter
 
     global FLOPS_COUNTER
@@ -84,6 +85,7 @@ def generated_flops_counter():
 
 
 def get_flops_counter():
+    """Return the lazily created FLOPs counter."""
     global FLOPS_COUNTER
     if FLOPS_COUNTER is None:
         generated_flops_counter()
@@ -91,6 +93,7 @@ def get_flops_counter():
 
 
 def set_count(count):
+    """Cache the recorded and traversed FLOP counts."""
     global RECORDED_COUNT
     global TRAVERSED_COUNT
     RECORDED_COUNT = count[0]
@@ -98,6 +101,7 @@ def set_count(count):
 
 
 def get_count():
+    """Return cached FLOP counts, querying the device counter on first use."""
     global RECORDED_COUNT
     global TRAVERSED_COUNT
     if RECORDED_COUNT == 0 and TRAVERSED_COUNT == 0:
@@ -108,6 +112,8 @@ def get_count():
 
 
 def train_decorator(train):
+    """Wrap training with the optional torch_npu profiler schedule."""
+
     @wraps(train)
     def wrapper(*args, **kwargs):
         args_ = get_args()
@@ -162,6 +168,8 @@ def train_decorator(train):
 
 
 def train_step_decorator(train_step):
+    """Wrap ``train_step`` to control per-step profiling and FLOP counting."""
+
     @wraps(train_step)
     def wrapper(*args, **kwargs):
         nonlocal train_step
@@ -429,6 +437,8 @@ def training_log(
 
 
 def pretrain_decorator(pretrain):
+    """Wrap ``pretrain`` to run auto settings and automated pipeline profiling."""
+
     @wraps(pretrain)
     def wrapper(*args, **kwargs):
         global POLICY
@@ -548,6 +558,8 @@ def pretrain_decorator(pretrain):
 
 
 def setup_model_and_optimizer_decorator(setup_model_and_optimizer):
+    """Broadcast auto-settings pipeline policy before building the model/optimizer."""
+
     @wraps(setup_model_and_optimizer)
     def wrapper(*args, **kwargs):
         global POLICY

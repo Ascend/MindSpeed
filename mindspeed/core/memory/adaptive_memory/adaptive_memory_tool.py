@@ -12,14 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from enum import Enum, IntEnum
+from enum import Enum, IntEnum  # noqa: F401
 from typing import Set, Dict
 import importlib
 import io
 import pickle
 import torch
 from megatron.core import parallel_state as ps
-from mindspeed.utils import print_rank_0
+from mindspeed.utils import print_rank_0  # noqa: F401
 
 BYTES_PER_MB = 1024 * 1024
 
@@ -48,35 +48,35 @@ class SingletonBase(type):
 
 
 class ContextKey(SingletonBase):
-    NAME = "name" # module name
-    DEEP = "deep" # module depth
-    PREFIX_NAME = "prefix_name" # module parent name
-    MODULE = "module" # module field
-    SUBMODULES = "submodules" # children modules
-    INPUT = "input" # input args total size
-    MEMORY = "memory" # current module's activation memory + input + output
-    OUTPUT = "output" # output total size
-    FORWARD_CNT = "forward_cnt" # forward called times
-    PRE_TOTAL_TIME = "pre_total_time" # forward called total time
-    AVG_TIME = "avg_time" # forward called avg time
-    ALLOWED_ADAPT = "allowed_adapt" # allowed adapted modules, user init and set name at startup
-    IS_FUNCTION = "is_function" # mark module if it is a torch.autograd.Function
-    IS_MODULE_LIST = "is_module_list" # mark module if it is a torch.nn.ModuleList
-    IS_ADAPT_LAYER = "is_adapt_layer" # mark self or parent if self is ALLOWED_ADAPT
-    USED_MEM = "used_mem" # model memory consumption, as allocated memory
-    DEVICE_MEMORY = "device_memory" # device total memory
+    NAME = "name"  # module name
+    DEEP = "deep"  # module depth
+    PREFIX_NAME = "prefix_name"  # module parent name
+    MODULE = "module"  # module field
+    SUBMODULES = "submodules"  # children modules
+    INPUT = "input"  # input args total size
+    MEMORY = "memory"  # current module's activation memory + input + output
+    OUTPUT = "output"  # output total size
+    FORWARD_CNT = "forward_cnt"  # forward called times
+    PRE_TOTAL_TIME = "pre_total_time"  # forward called total time
+    AVG_TIME = "avg_time"  # forward called avg time
+    ALLOWED_ADAPT = "allowed_adapt"  # allowed adapted modules, user init and set name at startup
+    IS_FUNCTION = "is_function"  # mark module if it is a torch.autograd.Function
+    IS_MODULE_LIST = "is_module_list"  # mark module if it is a torch.nn.ModuleList
+    IS_ADAPT_LAYER = "is_adapt_layer"  # mark self or parent if self is ALLOWED_ADAPT
+    USED_MEM = "used_mem"  # model memory consumption, as allocated memory
+    DEVICE_MEMORY = "device_memory"  # device total memory
     # adaptive
-    MODULE_FORWARD_TOTAL_TIME = "module_forward_total_time" # module forward called total time
-    MODULE_FORWARD_AVG_TIME = "module_forward_avg_time" # module forward called avg time
-    MODULE_FORWARD_CNT = "module_forward_cnt" # module forward called times
-    MODULE_SWAP_TOTAL_TIME = "module_swap_total_time" # module forward called total swap time
-    MODULE_SWAP_AVG_TIME = "module_swap_avg_time" # module forward called avg swap time
-    MODULE_SWAP_CNT = "module_swap_cnt" # module forward called swap times
-    MODULE_SWAP_TOTAL_MEMORY = "module_swap_total_memory" # module forward swap total memory
-    MODULE_SWAP_AVG_MEMORY = "module_swap_avg_memory" # module forward swap avg memory
-    IS_SWAP = "is_swap" # mark module if it is swap
-    IS_LAYER0_OF_MODULE0 = "is_layer0_of_module0" # mark module if it is layer0 of module0
-    IS_MODLUE_OF_LAYER0 = "is_modlue_of_layer0" # mark module if it belongs to layer0 of module0
+    MODULE_FORWARD_TOTAL_TIME = "module_forward_total_time"  # module forward called total time
+    MODULE_FORWARD_AVG_TIME = "module_forward_avg_time"  # module forward called avg time
+    MODULE_FORWARD_CNT = "module_forward_cnt"  # module forward called times
+    MODULE_SWAP_TOTAL_TIME = "module_swap_total_time"  # module forward called total swap time
+    MODULE_SWAP_AVG_TIME = "module_swap_avg_time"  # module forward called avg swap time
+    MODULE_SWAP_CNT = "module_swap_cnt"  # module forward called swap times
+    MODULE_SWAP_TOTAL_MEMORY = "module_swap_total_memory"  # module forward swap total memory
+    MODULE_SWAP_AVG_MEMORY = "module_swap_avg_memory"  # module forward swap avg memory
+    IS_SWAP = "is_swap"  # mark module if it is swap
+    IS_LAYER0_OF_MODULE0 = "is_layer0_of_module0"  # mark module if it is layer0 of module0
+    IS_MODLUE_OF_LAYER0 = "is_modlue_of_layer0"  # mark module if it belongs to layer0 of module0
 
 
 class FuncLocationMgr(metaclass=SingletonBase):
@@ -106,7 +106,7 @@ class FuncLocationMgr(metaclass=SingletonBase):
         if not self._function_child:
             direct_child = ""
         else:
-            first_child = self._function_child[len(parent):]
+            first_child = self._function_child[len(parent) :]
             direct_child = first_child.split(".")[1]
         self._function_child = None
         self._function_in_stack = False
@@ -136,7 +136,7 @@ class AdaptiveStepMgr(metaclass=SingletonBase):
     def incr_step(self):
         self.cur_step += 1
 
-    def is_skipping_step(self):  # 两处调用，profiling时决定是否下发event，step里是否return
+    def is_skipping_step(self):  # profiling uses this to decide event recording; step uses it to skip execution
         return self.cur_step <= self.skip_steps
 
     def is_recompute_profiling_step(self):
@@ -156,14 +156,14 @@ class AdaptiveStepMgr(metaclass=SingletonBase):
     def is_layer_profiling_done(self):
         return self.cur_step >= self.skip_steps + self.recompute_profiling_steps + self.layer_profiling_steps
 
-    def is_all_profiling_done(self):    # note: this called in step_func, should use > instead of >=
+    def is_all_profiling_done(self):  # note: this called in step_func, should use > instead of >=
         return self.cur_step > self.pre_steps
 
     def is_swap_profiling_step(self):
         pre_steps = self.skip_steps + self.recompute_profiling_steps + self.layer_profiling_steps
         return pre_steps < self.cur_step <= self.pre_steps
 
-    def is_swap_profiling_done(self):   # note: this called after step_func, should use >= instead of >
+    def is_swap_profiling_done(self):  # note: this called after step_func, should use >= instead of >
         return self.cur_step >= self.pre_steps
 
 

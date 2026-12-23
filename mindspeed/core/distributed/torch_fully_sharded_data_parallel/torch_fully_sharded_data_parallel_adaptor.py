@@ -80,6 +80,8 @@ def _get_class_type(name: str) -> type:
 
 @dataclasses.dataclass
 class Fsdp2Config:
+    """YAML-backed FSDP2 sharding, mixed-precision, offload and prefetch options."""
+
     sharding_size: Optional[int] = None
     sub_modules_to_wrap: Optional[Iterable[torch.nn.Module]] = None
     reshard_after_forward: Union[bool, int] = True
@@ -160,6 +162,7 @@ class Fsdp2Config:
 
 
 def get_fsdp2_mixed_precision_policy(fsdp2_config: dict):
+    """Pop flattened ``mp_policy_*`` keys into ``fsdp2_config['mp_policy']`` as a ``MixedPrecisionPolicy``."""
     mp_policy_param_dtype = fsdp2_config.pop('mp_policy_param_dtype', None)
     mp_policy_reduce_dtype = fsdp2_config.pop('mp_policy_reduce_dtype', None)
     mp_policy_output_dtype = fsdp2_config.pop('mp_policy_output_dtype', None)
@@ -232,6 +235,12 @@ def torch_fully_sharded_data_parallel_init(
     sub_modules_to_wrap: Optional[Set[torch.nn.Module]] = None,
     process_group: Optional[ProcessGroup] = None,
 ):
+    """Initialize Megatron's Torch FSDP2 wrapper using the NPU device mesh.
+
+    Replaces the upstream initializer to build a 1D (pure sharding) or 2D
+    (replicate x shard) NPU ``DeviceMesh``, apply the optional ``fsdp2_config_path``
+    YAML, and preserve parameter/Float8Tensor attributes across ``fully_shard``.
+    """
     if sub_modules_to_wrap is None:
         sub_modules_to_wrap = {
             TransformerLayer,

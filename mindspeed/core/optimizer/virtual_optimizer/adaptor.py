@@ -35,6 +35,7 @@ _ALLOCATOR_CONTEXT = None
 
 
 def virtual_optimizer_step(self, closure=None):
+    """``AdamW.step`` replacement that updates params with optimizer states in virtual memory."""
     if not hasattr(self, "virtual_allocator"):
         self.virtual_allocator = get_global_virtual_allocator()
     self.print_swap_flag = not hasattr(self, "print_swap_flag")
@@ -161,6 +162,8 @@ def get_optimizer_state_saver_wrapper(state_dict):
 
 
 def replace_swap_tensor_wrapper(fn):
+    """Wrap optimizer state-load methods to rebind virtual optimizer after loading."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         res = fn(self, *args, **kwargs)

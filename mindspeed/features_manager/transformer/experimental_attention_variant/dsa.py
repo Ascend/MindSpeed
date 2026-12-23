@@ -16,6 +16,17 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class DeepSeekSparseAttention(MindSpeedFeature):
+    """DeepSeek sparse attention (DSA) NPU acceleration.
+
+    Requires --experimental-attention-variant dsa; NPU fused paths are opt-in through
+    --use-fused-sparse-flash-attention (P1), --use-fused-lightning-indexer (P2),
+    --use-fused-lightning-indexer-kl-loss (P3), --apply-rope-in-complex (P4) and --use-dsa-absorb (P5).
+    Requires --qk-layernorm. Fused P2 and P3 are only supported as part of the complete P1+P2+P3 bundle,
+    P3 requires --num-attention-heads in {32, 64, 128}, P1-only cannot run with context parallelism, DSA
+    CP requires --context-parallel-algo kvallgather_cp_algo, and DSA is incompatible with
+    --eod-mask-loss.
+    """
+
     def __init__(self):
         super().__init__('experimental_attention_variant', optimization_level=2)
 
@@ -32,20 +43,30 @@ class DeepSeekSparseAttention(MindSpeedFeature):
 
     def register_args(self, parser):
         group = parser.add_argument_group(title='experimental-attention-variant')
-        group.add_argument("--use-dsa-absorb", action='store_true', help="Enable matrix absorption in DSA.")
         group.add_argument(
-            "--use-fused-lightning-indexer", action='store_true', help="Enable fused lightning indexer in DSA."
+            "--use-dsa-absorb",
+            action='store_true',
+            help="Enable training-time matrix absorption in DSA.",
         )
         group.add_argument(
-            "--use-fused-sparse-flash-attention", action='store_true', help="Enable sparse flashattention in DSA."
+            "--use-fused-lightning-indexer",
+            action='store_true',
+            help="Enable the fused lightning indexer (P2); requires P1 and P3.",
+        )
+        group.add_argument(
+            "--use-fused-sparse-flash-attention",
+            action='store_true',
+            help="Enable fused sparse flash attention (P1).",
         )
         group.add_argument(
             "--use-fused-lightning-indexer-kl-loss",
             action='store_true',
-            help="Enable sparse lightning indexer kl loss in DSA.",
+            help="Enable the fused lightning indexer KL loss (P3); requires P1 and P2.",
         )
         group.add_argument(
-            "--apply-rope-in-complex", action='store_true', help="Apply complex computation of rope in DSA."
+            "--apply-rope-in-complex",
+            action='store_true',
+            help="Apply DSA indexer RoPE in the complex domain instead of the fused RoPE path.",
         )
 
     def validate_args(self, args):

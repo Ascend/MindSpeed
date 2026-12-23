@@ -35,6 +35,7 @@ except ImportError:
 def self_attention_2d_init(
     self, config, submodules, layer_number, attn_mask_type, _initialize_affine_weight_gpu=None, **kwargs
 ):
+    """Build the 2D-TP QKV and projection layers for SelfAttention."""
     if config.tp_2d:
         attn_heads_split_num = get_tensor_model_parallel_world_size_for_nd1_dim1()
         self.num_attention_heads_per_partition = divide(self.config.num_attention_heads, attn_heads_split_num)
@@ -89,6 +90,7 @@ def attention_init_impl(
     pp_layer_offset=None,
     name=None,
 ):
+    """Initialize Attention layers using 2D-TP partition sizes and global groups."""
     self.config = config
     self.layer_number = layer_number
     self.attn_mask_type = attn_mask_type

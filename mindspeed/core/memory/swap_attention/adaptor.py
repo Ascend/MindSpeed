@@ -23,6 +23,8 @@ from mindspeed.core.memory.swap_attention.swap_attention_apply import AdaptiveRe
 
 
 def setup_model_and_optimizer_wrapper(setup_model_and_optimizer):
+    """Wrap ``setup_model_and_optimizer`` to install adaptive recompute/swap hooks on the models."""
+
     @wraps(setup_model_and_optimizer)
     def wrapper(*args, **kargs):
         models, optimizer, opt_param_scheduler = setup_model_and_optimizer(*args, **kargs)
@@ -46,6 +48,7 @@ def setup_model_and_optimizer_wrapper(setup_model_and_optimizer):
 
 
 def allowed_recomputing_swap_module_wrapper(allowed_recomputing_module):
+    """Register a module type as eligible for adaptive recompute and swap."""
     recomputing = AdaptiveRecomputeSwap()
     recomputing.add_allowed_recomputing_module(allowed_recomputing_module)
 

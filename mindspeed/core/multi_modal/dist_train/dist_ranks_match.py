@@ -15,19 +15,18 @@ from itertools import accumulate
 import torch.distributed as dist
 from mindspeed.core.multi_modal.dist_train import dist_train_config as config
 
-"""
-key:int:    cur rank
-value:list: dst ranks
-"""
+# key: current rank; value: list of destination ranks.
 _MODEL_COMM_RANKS = {}
 
 
 def generate_model_comm_ranks(pp_ranks_prev: [[]], tp_ranks_prev: [[]], pp_ranks_last: [[]], tp_ranks_last: [[]]):
+    """Record the peer ranks between consecutive sub-models in the pipeline."""
     global _MODEL_COMM_RANKS
     if _MODEL_COMM_RANKS and config.get_all_config_size() != 2:
         # If the size is 2, this method is expected to be invoked only once.
-        raise RuntimeError(f'Get config size ({config.get_all_config_size()}) is not equal to 2, '
-                           f'and _MODEL_COMM_RANKS is initialized.')
+        raise RuntimeError(
+            f'Get config size ({config.get_all_config_size()}) is not equal to 2, and _MODEL_COMM_RANKS is initialized.'
+        )
     tp_ranks_prev_ = []
     tp_ranks_last_ = []
 
@@ -55,11 +54,7 @@ def generate_model_comm_ranks(pp_ranks_prev: [[]], tp_ranks_prev: [[]], pp_ranks
     index_for_last = [0] + list(accumulate(lens_last))
     ranks_dict_prev = {}
     for i, prev_ranks in enumerate(tp_ranks_prev_):
-        last_ranks = [
-            rank
-            for lst in tp_ranks_last_[index_for_last[i]: index_for_last[i + 1]]
-            for rank in lst
-        ]
+        last_ranks = [rank for lst in tp_ranks_last_[index_for_last[i] : index_for_last[i + 1]] for rank in lst]
         num_take_last = lens_last[i]  # The actual number of data sets taken from tp_ranks_last_ in this round.
         num_unit_last = len(tp_ranks_last_[0])
 
@@ -74,18 +69,16 @@ def generate_model_comm_ranks(pp_ranks_prev: [[]], tp_ranks_prev: [[]], pp_ranks
         per_ranks = get_size_list(len(last_ranks), len(prev_ranks), num_unit_last)
         index_for_prev = [0] + list(accumulate(per_ranks))
         for j, rank_ in enumerate(prev_ranks):
-            ranks_dict_prev[rank_] = last_ranks[index_for_prev[j]: index_for_prev[j + 1]]
+            ranks_dict_prev[rank_] = last_ranks[index_for_prev[j] : index_for_prev[j + 1]]
 
-        print(f"rank={dist.get_rank()}, num_take_last: {num_take_last}, num_unit_last: {num_unit_last}, "
-              f"prev: {prev_ranks}, last: {last_ranks}")
+        print(
+            f"rank={dist.get_rank()}, num_take_last: {num_take_last}, num_unit_last: {num_unit_last}, "
+            f"prev: {prev_ranks}, last: {last_ranks}"
+        )
 
     # Conversely, establish the corresponding relationships again;
     # currently, this is only compatible with scenarios where the model is divided into two parts.
-    ranks_dict_last = {
-        last: [prev]
-        for prev in ranks_dict_prev
-        for last in ranks_dict_prev.get(prev, None)
-    }
+    ranks_dict_last = {last: [prev] for prev in ranks_dict_prev for last in ranks_dict_prev.get(prev, None)}
     if None in ranks_dict_last.keys():
         raise KeyError('Found unexpected keys in `ranks_dict_last`')
 
@@ -96,6 +89,7 @@ def generate_model_comm_ranks(pp_ranks_prev: [[]], tp_ranks_prev: [[]], pp_ranks
 
 
 def get_dst_ranks(rank=None):
+    """Return the destination ranks for the given (or current) rank."""
     global _MODEL_COMM_RANKS
     if rank is None:
         rank = dist.get_rank()
@@ -104,6 +98,7 @@ def get_dst_ranks(rank=None):
 
 
 def clear_model_comm_ranks():
+    """Reset the cached cross-sub-model rank mapping."""
     global _MODEL_COMM_RANKS
     _MODEL_COMM_RANKS = {}
 

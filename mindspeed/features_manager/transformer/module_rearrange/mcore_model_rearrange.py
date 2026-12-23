@@ -18,6 +18,8 @@ from megatron.core.transformer.spec_utils import build_module
 
 
 def mindspeed_self_attention_init_wrapper(fn):
+    """Mark the config so the enclosing MegatronModule init creates linear_qkv first."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         config = args[0] if len(args) > 0 else kwargs['config']
@@ -29,6 +31,10 @@ def mindspeed_self_attention_init_wrapper(fn):
 
 
 def megatron_module_init_wrapper(fn):
+    """Allocate and immediately free a temporary linear_qkv placeholder when
+    reset_attention_order is set to avoid memory fragmentation.
+    """
+
     @wraps(fn)
     def wrapper(self, config):
         fn(self, config)

@@ -189,6 +189,8 @@ def fb_overlap_ddp_init_wrapper(fn):
 
 
 def get_forward_backward_func_vpp_overlap_wrapper(fn):
+    """Select the FB-overlap pipeline schedule for training while keeping eval on Megatron's schedule."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         global_args = get_args()
@@ -217,6 +219,8 @@ def get_forward_backward_func_vpp_overlap_wrapper(fn):
 
 
 def get_moe_module_spec_wrapper(fn):
+    """Rebuild the Megatron MoE spec with FB-overlap layer, expert and shared-expert classes."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         spec = fn(*args, **kwargs)

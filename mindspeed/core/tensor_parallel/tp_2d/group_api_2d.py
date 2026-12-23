@@ -24,11 +24,13 @@ from mindspeed.core.tensor_parallel.tp_2d.parallel_state_2d import (
     get_tp_x_ring_global_ranks,
     get_tp_x_sd_rcv_overlap_group,
     get_tp_y_ring_global_ranks,
-    get_tp_y_sd_rcv_overlap_group
+    get_tp_y_sd_rcv_overlap_group,
 )
 
 
 class CollectiveCommIntf:
+    """Abstract interface providing TP communication group metadata."""
+
     def __init__(self, comm_group_name):
         self.comm_group_name = comm_group_name
 
@@ -52,6 +54,8 @@ class CollectiveCommIntf:
 
 
 class OverlapCollectiveIntf(CollectiveCommIntf):
+    """Collective interface that also exposes ring rank ordering for overlap communication."""
+
     @classmethod
     @abc.abstractmethod
     def get_ring_global_ranks(cls):
@@ -59,6 +63,8 @@ class OverlapCollectiveIntf(CollectiveCommIntf):
 
 
 class TPXCollectiveComm(CollectiveCommIntf):
+    """Communication group along the tp_x dimension."""
+
     def __init__(self, name="tp-x"):
         super().__init__(name)
 
@@ -76,6 +82,8 @@ class TPXCollectiveComm(CollectiveCommIntf):
 
 
 class TPXOverlapCollectiveComm(TPXCollectiveComm, OverlapCollectiveIntf):
+    """Overlap communication group for tp_x."""
+
     def __init__(self):
         super().__init__("tp-x-overlap")
 
@@ -89,6 +97,8 @@ class TPXOverlapCollectiveComm(TPXCollectiveComm, OverlapCollectiveIntf):
 
 
 class TPYCollectiveComm(CollectiveCommIntf):
+    """Communication group along the tp_y dimension."""
+
     def __init__(self, name="tp-y"):
         super().__init__(name)
 
@@ -106,6 +116,8 @@ class TPYCollectiveComm(CollectiveCommIntf):
 
 
 class TPYOverlapCollectiveComm(TPYCollectiveComm, OverlapCollectiveIntf):
+    """Overlap communication group for tp_y."""
+
     def __init__(self):
         super().__init__("y-overlap")
 
@@ -116,4 +128,3 @@ class TPYOverlapCollectiveComm(TPYCollectiveComm, OverlapCollectiveIntf):
     @classmethod
     def get_ring_global_ranks(cls):
         return get_tp_y_ring_global_ranks()
-

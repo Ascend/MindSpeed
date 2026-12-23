@@ -12,6 +12,12 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+"""LayerZeRO3 sharding implementation.
+
+Provides a ZeRO-3 style fully sharded wrapper (``LayerZeRO3``) that shards
+parameters, gradients, and optimizer states per layer, all-gathers parameters
+on demand, and prefetches the next layer during forward/backward.
+"""
 
 __all__ = [
     "LayerZeRO3",
@@ -32,7 +38,7 @@ from typing import (
 )
 
 import torch
-import torch.nn as nn
+import torch.nn as nn  # pylint: disable=consider-using-from-import
 from torch.distributed.algorithms._checkpoint.checkpoint_wrapper import (
     _CHECKPOINT_WRAPPED_MODULE,
     ActivationWrapper,
@@ -64,7 +70,7 @@ from mindspeed.core.distributed.layerzero.zero3.api import (
     BackwardReduceScatter,
     MixedPrecision,
 )
-from mindspeed.core.distributed.layerzero.zero3.flat_param import FlatParameter, FlatParamHandle
+from mindspeed.core.distributed.layerzero.zero3.flat_param import FlatParameter
 from mindspeed.core.distributed.layerzero.zero3.wrap import ModuleWrapPolicy
 from mindspeed.core.distributed.layerzero.runtime._forward import (
     _post_forward,
@@ -85,6 +91,7 @@ FLAT_PARAM = "_flat_param"
 
 
 class LayerZeRO3(nn.Module, _ZeRO3State):
+    """Layer-wise ZeRO-3 module wrapper that shards parameters and gradients."""
 
     def __init__(
         self,
@@ -101,16 +108,12 @@ class LayerZeRO3(nn.Module, _ZeRO3State):
         device_id: Optional[Union[int, torch.device]] = None,
         forward_prefetch: bool = True,
         limit_all_gathers: bool = True,
-        ignored_states: Union[
-            Optional[Iterable[torch.nn.Parameter]
-                     ], Optional[Iterable[torch.nn.Module]]
-        ] = None,
+        ignored_states: Union[Optional[Iterable[torch.nn.Parameter]], Optional[Iterable[torch.nn.Module]]] = None,
     ):
         torch._C._log_api_usage_once("layerzero")
         super().__init__()
 
-        _init_ignored_module_states(
-            self, module, ignored_modules, ignored_states)
+        _init_ignored_module_states(self, module, ignored_modules, ignored_states)
         _init_device_handle(self, module, self._ignored_params, device_id)
         _init_process_group_state(self, process_group)
 
@@ -149,8 +152,7 @@ class LayerZeRO3(nn.Module, _ZeRO3State):
         )
         _init_runtime_state(self)
 
-        _init_prefetching_state(self, backward_prefetch,
-                                forward_prefetch, backward_reduce_scatter)
+        _init_prefetching_state(self, backward_prefetch, forward_prefetch, backward_reduce_scatter)
         _init_buffer_state(self, module)
         _init_param_handle_from_module(
             self,
@@ -242,9 +244,8 @@ class LayerZeRO3(nn.Module, _ZeRO3State):
         pre- and post-forward sharding logic.
         """
         handle = self._handle
-        with torch.autograd.profiler.record_function(
-            "LayerZeRO3.forward"
-        ):
+        with torch.autograd.profiler.record_function("LayerZeRO3.forward"):
+            # Root pre-forward initializes shared state and schedules prefetching.
             args, kwargs = _zero3_root_pre_forward(self, self, args, kwargs)
             unused = None
             args, kwargs = _pre_forward(
@@ -263,9 +264,8 @@ class LayerZeRO3(nn.Module, _ZeRO3State):
                 )
             with torch.autograd.profiler.record_function("Wrapped Module Forward"):
                 output = self._zero3_wrapped_module(*args, **kwargs)
-            output = _post_forward(
-                self, handle, _post_forward_reshard, self, unused, output
-            )
+            # Reshard the unsharded parameters and schedule next-layer prefetch.
+            output = _post_forward(self, handle, _post_forward_reshard, self, unused, output)
             if constants.AUTO_CAST_OUTPUT and self._is_root:
                 if mpu.is_initialized():
                     if mpu.is_pipeline_last_stage():
@@ -333,10 +333,7 @@ class LayerZeRO3(nn.Module, _ZeRO3State):
         if isinstance(state, TrainingState):
             state = [state]
         if self.training_state not in state:
-            msg = (
-                f"expected to be in states {state} but current state "
-                f"is {self.training_state}"
-            )
+            msg = f"expected to be in states {state} but current state is {self.training_state}"
             # In case we are failing in the context of autograd hook, asserting
             # may not generate useful msg. So, let's print it to be sure.
             if self.zero3_rank == 0:

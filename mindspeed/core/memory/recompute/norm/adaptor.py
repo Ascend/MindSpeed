@@ -144,6 +144,12 @@ def _discard_output_and_register_recompute(checkpoint_manager, hook_output):
 
 
 def norm_recompute_layer_init_wrapper(fn):
+    """Wrap ``TransformerLayer.__init__`` to enable input/pre-MLP norm recompute on selected layers.
+
+    Non-fused norms use Megatron's native norm checkpoint flags. For TE fused norms, falls back
+    to splitting the norm out of the fused linear if ``enable_recompute_norm`` is unavailable.
+    """
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         vp_stage = kwargs.get("vp_stage")
@@ -194,6 +200,8 @@ def norm_recompute_layer_init_wrapper(fn):
 
 
 def norm_recompute_forward_attention_wrapper(fn):
+    """Wrap ``TransformerLayer._forward_attention`` to checkpoint fused input layernorm output."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         if not getattr(self, "mindspeed_recompute_fused_input_layernorm", False):
@@ -210,6 +218,8 @@ def norm_recompute_forward_attention_wrapper(fn):
 
 
 def norm_recompute_forward_mlp_wrapper(fn):
+    """Wrap ``TransformerLayer._forward_mlp`` to checkpoint fused pre-MLP layernorm output."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         if not getattr(self, "mindspeed_recompute_fused_pre_mlp_layernorm", False):

@@ -58,6 +58,8 @@ def run_graph_backward(graph, output_tensor_grad=None, keep_graph=False, keep_gr
         accumulate_grad=True,
     )
 
+    # Free saved forward activations (and grads when not kept) right after this
+    # graph replay; tensor objects stay alive but no longer hold storage.
     if not keep_graph:
         for tensor in tensors:
             tensor.untyped_storage().resize_(0)
@@ -313,12 +315,14 @@ class TensorSwapManager:
             stream: Optional stream to synchronize with before swapping
         """
         self.under_swap_in = True
+        # Non-zero storage means a swap-in is already queued or complete; keep
+        # under_swap_in set so wait_swap_out does not free it again.
         if self.npu_tensor.untyped_storage().size() != 0:
             return
         swap_stream = self._get_swap_in_stream()
         # Ensure NPU storage is properly sized
         self.npu_tensor.untyped_storage().resize_(self.cpu_tensor.untyped_storage().size())
-        # Wait for previous swap-out to complete
+        # The CPU buffer only holds valid data after swap-out finished.
         torch.npu.current_stream().wait_event(self.swap_out_event)
 
         with torch.npu.stream(swap_stream):

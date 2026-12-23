@@ -18,6 +18,11 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class MoEFixRouterFeature(MindSpeedFeature):
+    """Use deterministic round-robin MoE expert routing.
+
+    Requires EP > 1 and is incompatible with ``--moe-router-fusion``.
+    """
+
     def __init__(self):
         super().__init__('fix-router', 2)
 

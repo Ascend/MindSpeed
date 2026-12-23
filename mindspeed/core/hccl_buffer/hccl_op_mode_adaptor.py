@@ -26,6 +26,8 @@ from mindspeed.core.hccl_buffer.hccl_adaptive_func import (
 
 
 def get_nccl_options_wrapper(get_nccl_options):
+    """Inject the configured HCCL op expansion mode into process-group options."""
+
     @wraps(get_nccl_options)
     def wrapper(pg_name, nccl_comm_cfgs):
         args = get_args()
@@ -42,6 +44,8 @@ def get_nccl_options_wrapper(get_nccl_options):
 
 
 def hccl_op_mode_set_wrapper(initialize_model_parallel):
+    """Parse per-group HCCL op modes before process groups are created."""
+
     @wraps(initialize_model_parallel)
     def wrapper(*args, **kwargs):
         config = get_args()

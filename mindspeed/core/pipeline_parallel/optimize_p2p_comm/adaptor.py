@@ -1,4 +1,3 @@
-
 # Copyright 2025 Huawei Technologies Co., Ltd.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -18,6 +17,8 @@ from functools import wraps
 
 
 def core_transformer_config_from_args_wrapper(fn):
+    """Force per-op P2P communication (``batch_p2p_comm=False``) on the resolved config."""
+
     @wraps(fn)
     def wrapper(args, *positional, **kwargs):
         config = fn(args, *positional, **kwargs)

@@ -18,14 +18,18 @@ import torch
 
 
 def calculate_predicted_logits(
-        vocab_parallel_logits: torch.Tensor,
-        target: torch.Tensor,
-        logits_max: torch.Tensor,
-        vocab_start_index: int,
-        vocab_end_index: int,
+    vocab_parallel_logits: torch.Tensor,
+    target: torch.Tensor,
+    logits_max: torch.Tensor,
+    vocab_start_index: int,
+    vocab_end_index: int,
 ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-    # subtraction the maximum value.
-    # Use in-place to reduce memory pressure.
+    """Compute cross-entropy logits for the local vocab shard using mask multiplication.
+
+    Equivalent to Megatron's implementation but masks out-of-range targets by logical
+    negation and multiplication instead of index-based zeroing, which is faster on NPU.
+    """
+    # Subtract the maximum value in place to reduce memory pressure.
     vocab_parallel_logits -= logits_max.unsqueeze(dim=-1)
 
     # Create a mask of valid vocab ids (1 means it needs to be masked).

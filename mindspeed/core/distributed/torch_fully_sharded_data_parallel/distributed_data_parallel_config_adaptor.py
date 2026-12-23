@@ -19,6 +19,8 @@ from mindspeed.args_utils import get_full_args
 
 
 def distributed_data_parallel_init_wrapper(fn):
+    """Pass matching MindSpeed args to the DDP config init and attach ``fsdp2_config_path`` to the instance."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         known_config = {}

@@ -21,6 +21,7 @@ from megatron.core import mpu
 
 
 def expert_placement_init(self, ep_size):
+    """Initialize per-layer expert-load tracking and, when enabled, placement state."""
     global_args = get_args()
     self.expert_load_prediction = torch.zeros(self.config.num_moe_experts, device=torch.cuda.current_device())
     self.num_tokens_per_expert_origin = torch.zeros(self.config.num_moe_experts, device=torch.cuda.current_device())
@@ -42,6 +43,11 @@ def expert_placement_init(self, ep_size):
 
 
 def predict_expert_load(self, num_tokens_per_expert):
+    """Update the exponential moving average of per-expert token load.
+
+    Placement steps (last iteration of each placement period) are skipped so
+    the prediction stays in the current expert ordering.
+    """
     with torch.no_grad():
         global_args = get_args()
         if getattr(global_args, "enable_expert_placement", False):

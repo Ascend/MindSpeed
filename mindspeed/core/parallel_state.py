@@ -1167,7 +1167,7 @@ def initialize_ndmm_parallel_group(
 
 
 def get_data_parallel_group_gloo_replace(with_context_parallel=False, partial_data_parallel=False):
-    """Get the data parallel group-gloo the caller rank belongs to."""
+    """Return the HCCL data-parallel group in place of the Gloo group."""
     import megatron.core.parallel_state as ps
 
     if with_context_parallel:
@@ -1188,6 +1188,8 @@ def get_data_parallel_group_gloo_replace(with_context_parallel=False, partial_da
 
 
 def get_data_modulo_expert_parallel_group_gloo_replace(with_context_parallel=False):
+    """Return the HCCL data-modulo-expert-parallel group in place of the Gloo group."""
+
     import megatron.core.parallel_state as ps
 
     if with_context_parallel:
@@ -1203,7 +1205,7 @@ def get_data_modulo_expert_parallel_group_gloo_replace(with_context_parallel=Fal
 
 
 def get_expert_data_parallel_group_gloo_replace(partial_expert_data_parallel=False):
-    """Replace get_expert_data_parallel_group_gloo — return HCCL group instead of Gloo."""
+    """Return the HCCL expert-data-parallel group in place of the Gloo group."""
     import megatron.core.parallel_state as ps
 
     if partial_expert_data_parallel:
@@ -1219,6 +1221,8 @@ def get_expert_data_parallel_group_gloo_replace(partial_expert_data_parallel=Fal
 
 
 def new_group_wrapper(fn):
+    """Wrap ``torch.distributed.new_group`` to drop Gloo group creation when disabled."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         from mindspeed.args_utils import get_full_args

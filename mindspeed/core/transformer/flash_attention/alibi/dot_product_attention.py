@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import math
+import math  # noqa: F401
 from typing import Optional
 
 from torch import Tensor
@@ -30,7 +30,7 @@ except ImportError:
     rearrange = None
 
 
-class DotProductAttentionImpl():
+class DotProductAttentionImpl:
     """
     Implementation of dot product attention with ALiBi support.
     """
@@ -41,24 +41,18 @@ class DotProductAttentionImpl():
         self.pse_type = self.config.alibi_fusion_attn_type
 
         if self.pse_type is None:
-            self.pse_type = 1 # not use pse
+            self.pse_type = 1  # not use pse
         elif self.pse_type == 0:
-            alibi = (
-                AlibiForFusionAttnSingleton.get_alibi_tensor_for_fusion_attn(
-                    self.config.seq_length,
-                    self.config.num_attention_heads,
-                    self.config.params_dtype,
-                    self.config.alibi_diagonal_opposite,
-                    1024
-                )
+            alibi = AlibiForFusionAttnSingleton.get_alibi_tensor_for_fusion_attn(
+                self.config.seq_length,
+                self.config.num_attention_heads,
+                self.config.params_dtype,
+                self.config.alibi_diagonal_opposite,
+                1024,
             )
             self.pse = alibi
         elif self.pse_type == 2 or self.pse_type == 3:
-            self.pse = (
-                AlibiForFusionAttnSingleton.get_alibi_slopes_for_fusion_attn(
-                    self.config.num_attention_heads
-                )
-            )
+            self.pse = AlibiForFusionAttnSingleton.get_alibi_slopes_for_fusion_attn(self.config.num_attention_heads)
 
     def forward(
         self,
@@ -70,38 +64,41 @@ class DotProductAttentionImpl():
         attention_bias: Tensor = None,
         packed_seq_params: Optional[PackedSeqParams] = None,
     ):
-        assert attention_bias is None, \
-            "Attention bias is not supported for DotProductAttention."
+        """Forward with optional ALiBi PSE for fused attention."""
+        assert attention_bias is None, "Attention bias is not supported for DotProductAttention."
 
         if packed_seq_params is None:
-            seq_length, bsz, n_head, head_dim = (
-                query.shape[0], query.shape[1], query.shape[2], query.shape[3]
+            seq_length, bsz, n_head, head_dim = (  # noqa: F841
+                query.shape[0],
+                query.shape[1],
+                query.shape[2],
+                query.shape[3],
             )
         else:
-            seq_length, n_head, head_dim = (
-                query.shape[0], query.shape[1], query.shape[2]
-            )
+            seq_length, n_head, head_dim = (query.shape[0], query.shape[1], query.shape[2])  # noqa: F841
 
         sparse_mode = self.config.sparse_mode
         if attn_mask_type == AttnMaskType.no_mask:
             sparse_mode = 0  # default mask
 
         scale = self.softmax_scale
-        
-        if packed_seq_params is not None: # TND
+
+        if packed_seq_params is not None:  # TND
             actual_seq_qlen = packed_seq_params.cu_seqlens_q.tolist()
             actual_seq_kvlen = packed_seq_params.cu_seqlens_kv.tolist()
             shape_order = 'TND'
-        else: # SBH
+        else:  # SBH
             actual_seq_qlen = None
             actual_seq_kvlen = None
-            query, key, value = (
-                [rearrange(x, 's b h d -> s b (h d)') for x in [query, key, value]]
-            )
+            query, key, value = [rearrange(x, 's b h d -> s b (h d)') for x in [query, key, value]]
             shape_order = 'SBH'
 
         output = npu_fusion_attention(
-            query, key, value, n_head, shape_order,
+            query,
+            key,
+            value,
+            n_head,
+            shape_order,
             pse=self.pse,
             padding_mask=None,
             atten_mask=attention_mask,
@@ -113,7 +110,7 @@ class DotProductAttentionImpl():
             inner_precise=0,
             sparse_mode=sparse_mode,
             actual_seq_qlen=actual_seq_qlen,
-            actual_seq_kvlen=actual_seq_kvlen
+            actual_seq_kvlen=actual_seq_kvlen,
         )[0]
 
         return output

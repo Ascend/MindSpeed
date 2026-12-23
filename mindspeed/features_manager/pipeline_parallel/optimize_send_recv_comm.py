@@ -26,11 +26,14 @@ from mindspeed.patch_utils import MindSpeedPatchesManager
 
 
 class OptimizeSendRecvCommFeature(MindSpeedFeature):
-    """ptimize send and recv communication feature
-    of pipeline parallel training.
+    """Optimize send/recv communication for non-interleaved pipeline stages.
+
+    Requires optimization_level >= 2; patches schedule selection and model-parallel group creation to
+    add a dedicated P2P stream group. Applies only without virtual pipeline stages and is incompatible
+    with RiPipe recompute schedules and layouts that imply virtual stages.
     """
 
-    def __init__(
+    def __init__(  # pylint: disable=useless-parent-delegation
         self,
         feature_name: str = "optimize-send-recv-comm",
         optimization_level: int = 2,
@@ -42,8 +45,7 @@ class OptimizeSendRecvCommFeature(MindSpeedFeature):
         group.add_argument(
             "--optimize-send-recv-comm",
             action="store_true",
-            help="optimize send_recv communication "
-            "in pipeline without interleaving.",
+            help="optimize send/recv communication for pipeline parallelism without interleaving",
         )
 
     def register_patches(
@@ -60,8 +62,7 @@ class OptimizeSendRecvCommFeature(MindSpeedFeature):
 
         if getattr(args, self.feature_name, None):
             if (
-                getattr(args, "num_layers_per_virtual_pipeline_stage", None)
-                is None  # noqa
+                getattr(args, "num_layers_per_virtual_pipeline_stage", None) is None  # noqa
             ):
                 patch_manager.register_patch(
                     "megatron.core.pipeline_parallel.schedules.get_forward_backward_func",  # noqa

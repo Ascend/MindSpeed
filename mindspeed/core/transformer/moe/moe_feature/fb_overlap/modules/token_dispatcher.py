@@ -225,8 +225,12 @@ class MindSpeedMOEAlltoAllFbOverlapTokenDispatcher(MoEAlltoAllTokenDispatcher):
         # Permutation 1: input to AlltoAll input
         self.hidden_shape_before_permute = hidden_states.shape
         if self.cuda_sync_point == "before_permutation_1":
+            # preprocess may have queued a non-blocking H2D copy of token counts;
+            # synchronize before permute consumes routing data on another stream.
             torch.cuda.current_stream().synchronize()
 
+        # The event makes permute on overlap_stream wait until the router
+        # outputs (probs/routing_map) are ready on the current stream.
         event = torch.npu.current_stream().record_event()
 
         with torch.npu.stream(self.overlap_stream):
@@ -261,6 +265,7 @@ class MindSpeedMOEAlltoAllFbOverlapTokenDispatcher(MoEAlltoAllTokenDispatcher):
                     num_out_tokens=self.num_out_tokens,
                     drop_and_pad=self.drop_and_pad,
                 )
+            # Published for forward to wait on before reading perm1_out.
             PREMUTE_FINISH_EVENT = self.overlap_stream.record_event()
 
         return permutated_local_input_tokens, permuted_probs, tokens_per_expert
@@ -325,6 +330,8 @@ class MindSpeedMOEAlltoAllFbOverlapTokenDispatcher(MoEAlltoAllTokenDispatcher):
         input_splits_tp=None,
         wait_event=None,
     ):
+        # Chain each collective on the previous handle so the TP reduce-scatter
+        # and EP all-to-all stay ordered on the current stream.
         last_comm_handle = wait_event
         if self.tp_size > 1:
             input_split_sizes = input_splits_tp.tolist() if input_splits_tp is not None else None

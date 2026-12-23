@@ -155,6 +155,8 @@ _MOE_LAYER_WISE_LOGGING_TRACKER = {}
 
 
 class DetachedSubWorld:
+    """Per-sub-model snapshot of all Megatron parallel groups and ranks."""
+
     def __init__(self, name: str, start_rank, ranks: list):
         self.name = name
         self.ranks = ranks
@@ -303,12 +305,14 @@ class DetachedSubWorld:
 
 
 def reset_global_group_and_ranks():
+    """Reset global parallel groups/ranks to the defaults of an empty sub-world."""
     # create an empty subworld, then use its members' default value to reset global group and ranks
     empty_subworld = DetachedSubWorld("empty_subworld", 0, [0])
     set_global_group_and_ranks_by_subworld(empty_subworld)
 
 
 def set_global_group_and_ranks_by_subworld(subworld: DetachedSubWorld):
+    """Install a sub-world's groups/ranks as the module-level Megatron parallel state."""
     global _TENSOR_MODEL_PARALLEL_GROUP
     global _PIPELINE_MODEL_PARALLEL_GROUP
     global _MODEL_PARALLEL_GROUP
@@ -496,6 +500,7 @@ def get_nccl_options(pg_name, nccl_comm_cfgs):
 
 
 def is_last_rank():
+    """Whether the caller is the last global rank of its current sub-world."""
     global _CUR_SUB_WORLD
     rank = torch.distributed.get_rank()
     if _CUR_SUB_WORLD is None:
@@ -525,6 +530,36 @@ def _initialize_model_parallel(
     get_position_embedding_ranks: Optional[Callable[[List[int], Optional[int]], List[int]]] = None,
     subworld: DetachedSubWorld = None,
 ):
+    """
+    Initialize model-parallel groups inside a detached multimodal sub-world.
+
+    Builds TP/PP/DP/EP groups restricted to ``subworld.ranks`` and fills the rank
+    lists on ``subworld`` instead of the global parallel state, enabling multiple
+    independent distributed training sub-worlds.
+
+    Args:
+        tensor_model_parallel_size: Tensor model parallel size.
+        pipeline_model_parallel_size: Pipeline model parallel size.
+        virtual_pipeline_model_parallel_size: Virtual pipeline chunk count.
+        pipeline_model_parallel_split_rank: Encoder/decoder split rank.
+        use_sharp: Whether to use SHARP for NCCL reductions.
+        context_parallel_size: Context parallel size.
+        hierarchical_context_parallel_sizes: Hierarchical context parallel sizes.
+        expert_model_parallel_size: Expert model parallel size.
+        num_distributed_optimizer_instances: Number of distributed optimizer instances.
+        expert_tensor_parallel_size: Expert tensor parallel size.
+        nccl_communicator_config_path: Optional NCCL communicator config path.
+        distributed_timeout_minutes: Process group timeout in minutes.
+        order: Order in which parallel dimensions are arranged.
+        encoder_tensor_model_parallel_size: Encoder tensor parallel size.
+        encoder_pipeline_model_parallel_size: Encoder pipeline parallel size.
+        get_embedding_ranks: Optional embedding rank generator callback.
+        get_position_embedding_ranks: Optional position-embedding rank generator callback.
+        subworld: Target detached sub-world to populate.
+
+    Returns:
+        Tuple of (pp_ranks, tp_ranks) constructed for the sub-world.
+    """
     if encoder_pipeline_model_parallel_size is None:
         encoder_pipeline_model_parallel_size = 0
 
@@ -956,6 +991,7 @@ def _initialize_model_parallel(
 
 
 def initialize_model_parallel(*args, **kwargs) -> None:
+    """Build one detached sub-world per configured sub-model and its comm peers."""
     global _CUR_SUB_WORLD, ALL_SUB_WORLD
     _CUR_SUB_WORLD = None
     ALL_SUB_WORLD = {}
@@ -963,7 +999,7 @@ def initialize_model_parallel(*args, **kwargs) -> None:
     all_cfg = []
     all_pp_and_tp_ranks = {}
 
-    # 初始化并行组
+    # Initialize parallel groups for each sub-model.
     dist_all_world_size = 0
     for i in range(get_all_config_size()):
         cfg = get_dist_model_config(global_index=i)
@@ -982,7 +1018,7 @@ def initialize_model_parallel(*args, **kwargs) -> None:
     if world_size != dist_all_world_size:
         raise RuntimeError(f"{world_size=} should equals to {dist_all_world_size=}")
 
-    # 生成映射关系
+    # Build peer-rank mappings between consecutive sub-models.
     from mindspeed.core.multi_modal.dist_train.dist_ranks_match import generate_model_comm_ranks, get_dst_ranks
 
     for i in range(len(all_pp_and_tp_ranks) - 1):
@@ -1012,12 +1048,14 @@ def _get_subworld_by_name(name=""):
 
 
 def set_subworld_by_name(name=""):
+    """Make the named sub-world current if this rank belongs to it."""
     global _CUR_SUB_WORLD
     if is_in_subworld(name):
         _CUR_SUB_WORLD = _get_subworld_by_name(name)
 
 
 def is_in_subworld(name=""):
+    """Whether the current rank belongs to the named sub-world."""
     subworld = _get_subworld_by_name(name)
     if subworld is None:
         return False
@@ -1026,6 +1064,7 @@ def is_in_subworld(name=""):
 
 
 def is_not_use_dist_train_or_in_subworld(name=""):
+    """Whether dist-train is off or the current rank belongs to the named sub-world."""
     args = get_args()
     if getattr(args, "dist_train", False):
         return is_in_subworld(name)
@@ -1033,6 +1072,7 @@ def is_not_use_dist_train_or_in_subworld(name=""):
 
 
 def is_use_dist_train_and_in_subworld(name=""):
+    """Whether dist-train is on and the current rank belongs to the named sub-world."""
     args = get_args()
     if getattr(args, "dist_train", False):
         return is_in_subworld(name)
@@ -1040,6 +1080,8 @@ def is_use_dist_train_and_in_subworld(name=""):
 
 
 def get_is_pipeline_first_stage_wrapper(is_pipeline_first_stage):
+    """Replace Megatron's first-stage predicate with the dist-train-aware one."""
+
     @wraps(is_pipeline_first_stage)
     def wrapper(*args, **kwargs):
         return _is_pipeline_first_stage(*args, **kwargs)
@@ -1065,6 +1107,8 @@ def _is_pipeline_first_stage(ignore_virtual=False, is_global=True):
 
 
 def get_is_pipeline_last_stage_wrapper(is_pipeline_last_stage):
+    """Replace Megatron's last-stage predicate with the dist-train-aware one."""
+
     @wraps(is_pipeline_last_stage)
     def wrapper(*args, **kwargs):
         return _is_pipeline_last_stage(*args, **kwargs)
@@ -1091,6 +1135,8 @@ def _is_pipeline_last_stage(ignore_virtual=False, is_global=True):
 
 
 def subwrold_decorator(wrap_func):
+    """Bind global parallel state to the caller's sub-world around ``wrap_func``."""
+
     @wraps(wrap_func)
     def wrap_the_function(*args, **kwargs):
         global _CUR_SUB_WORLD
@@ -1109,6 +1155,8 @@ def subwrold_decorator(wrap_func):
 
 
 def get_tensor_model_parallel_src_rank_wrapper(get_tensor_model_parallel_src_rank):
+    """Return the TP source rank within the current sub-world."""
+
     @wraps(get_tensor_model_parallel_src_rank)
     def wrapper():
         return _get_tensor_model_parallel_src_rank()

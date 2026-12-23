@@ -21,7 +21,7 @@
 apply/revert is called explicitly by dump_save.py at the right time.
 
 Lifecycle:
-  apply_dump_patches()    ← dump_save.py 调用 (dump 前)
+  apply_dump_patches()    ← called by dump_save.py before dumping
   (process exits — no revert needed)
 
 All patch targets are on Megatron code. Zero PyTorch patches.

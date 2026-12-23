@@ -234,6 +234,8 @@ def core_mlp_forward_wrapper(fn):
 
 
 def parallel_transformer_layer_init_wrapper(fn):
+    """Propagate vp_stage, layer_number and is_mtp_layer to the MLP and its experts when overlap comm is enabled."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         fn(self, *args, **kwargs)

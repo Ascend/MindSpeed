@@ -12,12 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import sys
-from copy import deepcopy
+
+import sys  # noqa: F401
+from copy import deepcopy  # noqa: F401
 
 import acl
 import torch
-from megatron.training import print_rank_0
+from megatron.training import print_rank_0  # noqa: F401
 
 from .adaptive_memory_cache import AdaptiveLayerMemPolicy
 from .adaptive_memory_prefetch import AdaptiveMemoryPrefetch
@@ -25,7 +26,6 @@ from .adaptive_memory_tool import AdaptiveStepMgr, SingletonBase, ModuleAction, 
 
 
 class AdaptMemPolicyManager(metaclass=SingletonBase):
-
     def __init__(self):
         self.hccl_memory = 0
 
@@ -52,7 +52,7 @@ class AdaptMemPolicyManager(metaclass=SingletonBase):
 
     def traversal_model_context(self, context):
         for layer_context in context.get(Key.SUBMODULES, []):
-            # 统计一下做自适应的总动态内存
+            # Accumulate total dynamic memory considered for adaptation
             if Key.IS_ADAPT_LAYER in layer_context and Key.MEMORY in context:
                 self.total_adapt_memory += context[Key.MEMORY]
             if Key.ALLOWED_ADAPT in layer_context and Key.MEMORY in layer_context:
@@ -76,7 +76,9 @@ class AdaptMemPolicyManager(metaclass=SingletonBase):
             self.module_layers_name.append(ctx[Key.PREFIX_NAME] + "." + ctx[Key.NAME])
             new_policy_comb.extend(self.build_combinations(ctx, pre_policy_comb, ModuleAction.SWAP, without_layer))
             if ctx[Key.MEMORY] > ctx[Key.INPUT] + ctx[Key.OUTPUT] + self.memory_interval and not ctx[Key.IS_SWAP]:
-                new_policy_comb.extend(self.build_combinations(ctx, pre_policy_comb, ModuleAction.RECOMPUTE, without_layer))
+                new_policy_comb.extend(
+                    self.build_combinations(ctx, pre_policy_comb, ModuleAction.RECOMPUTE, without_layer)
+                )
         if check_all_sub_same_mem(ctx):
             same_mep_comb = pre_policy_comb.copy()
             for sub in ctx.get(Key.SUBMODULES, []):
@@ -92,16 +94,23 @@ class AdaptMemPolicyManager(metaclass=SingletonBase):
 
     def build_initial_combinations(self, context):
         self.without_adapt_mem = context[Key.MEMORY]
-        self.full_recompute_comb = AdaptiveLayerMemPolicy(recompute=[context[Key.NAME]], swap=[],
-                                                          memory=context[Key.INPUT] + context[Key.OUTPUT] - self.without_adapt_mem,
-                                                          time=context[Key.AVG_TIME],
-                                                          adapt_type=LayerAction.FULL_RECOMPUTE)
-        self.full_swap_comb = AdaptiveLayerMemPolicy(recompute=[], swap=[context[Key.NAME]],
-                                                     memory=-context[Key.MODULE_SWAP_AVG_MEMORY],
-                                                     time=context[Key.MODULE_SWAP_AVG_TIME], adapt_type=LayerAction.FULL_SWAP)
-        self.without_adaptive_comb = AdaptiveLayerMemPolicy(recompute=[], swap=[],
-                                                            memory=0, time=0,
-                                                            adapt_type=LayerAction.NONE)
+        self.full_recompute_comb = AdaptiveLayerMemPolicy(
+            recompute=[context[Key.NAME]],
+            swap=[],
+            memory=context[Key.INPUT] + context[Key.OUTPUT] - self.without_adapt_mem,
+            time=context[Key.AVG_TIME],
+            adapt_type=LayerAction.FULL_RECOMPUTE,
+        )
+        self.full_swap_comb = AdaptiveLayerMemPolicy(
+            recompute=[],
+            swap=[context[Key.NAME]],
+            memory=-context[Key.MODULE_SWAP_AVG_MEMORY],
+            time=context[Key.MODULE_SWAP_AVG_TIME],
+            adapt_type=LayerAction.FULL_SWAP,
+        )
+        self.without_adaptive_comb = AdaptiveLayerMemPolicy(
+            recompute=[], swap=[], memory=0, time=0, adapt_type=LayerAction.NONE
+        )
         self.policy_combinations.append(self.full_recompute_comb)
         self.policy_combinations.append(self.without_adaptive_comb)
 
@@ -111,7 +120,6 @@ class AdaptMemPolicyManager(metaclass=SingletonBase):
             suffix_name = remove_content_before_target(module_name, pre_allow_adapt_n)
             prefetch_policy.swap.append(suffix_name)
         return prefetch_policy
-
 
     def build_combinations(self, context, pre_policy_combs, adapter_tag, without_cur_layer):
         new_policy_combs = []
@@ -165,7 +173,6 @@ class AdaptMemPolicyManager(metaclass=SingletonBase):
         swap_list_copy = set(swap_list.copy())
         return swap_list_copy.issubset(prefetch_parents_list_copy)
 
-
     def update_hccl_memory(self):
         free, all_memory, _ = acl.rt.get_mem_info(1)
         cur_hccl_memory = (all_memory - free - torch.npu.memory_reserved()) / 1024 / 1024
@@ -177,6 +184,7 @@ class AdaptMemPolicyManager(metaclass=SingletonBase):
         if not AdaptiveMemoryPrefetch().is_stable_apply:
             return False
         from .adaptive_memory_solver import AdaptMemGraphSolver
+
         if not AdaptMemGraphSolver().is_stable_policy():
             return False
         return True
@@ -184,7 +192,7 @@ class AdaptMemPolicyManager(metaclass=SingletonBase):
 
 def remove_content_before_target(path: str, prefix: str):
     if path.startswith(prefix):
-        return path[len(prefix):]
+        return path[len(prefix) :]
     else:
         return path
 

@@ -47,6 +47,8 @@ def mindspeed_initialize_model_parallel_wrapper(fn):
 
 
 def get_moe_module_spec_wrapper(fn):
+    """Swap balanced-MoE module classes into the Megatron MoE spec when enabled."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         spec = fn(*args, **kwargs)

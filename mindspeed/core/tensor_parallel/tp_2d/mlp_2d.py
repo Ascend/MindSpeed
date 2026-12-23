@@ -17,8 +17,10 @@ from typing import Callable
 import torch
 
 from mindspeed.core.tensor_parallel.tp_2d.group_api_2d import (
-    TPXCollectiveComm, TPXOverlapCollectiveComm,
-    TPYCollectiveComm, TPYOverlapCollectiveComm
+    TPXCollectiveComm,
+    TPXOverlapCollectiveComm,
+    TPYCollectiveComm,
+    TPYOverlapCollectiveComm,
 )
 from mindspeed.core.tensor_parallel.tp_2d.parallel_linear_2d import ParallelLinear2D
 
@@ -26,10 +28,7 @@ from mindspeed.core.tensor_parallel.tp_2d.parallel_linear_2d import ParallelLine
 class MLP2D(torch.nn.Module):
     """MLP with tp-2d"""
 
-    def __init__(self,
-                 config,
-                 _initialize_affine_weight_gpu: Callable = None,
-                 **kwargs):
+    def __init__(self, config, _initialize_affine_weight_gpu: Callable = None, **kwargs):
         torch.nn.Module.__init__(self)
         self.config = config
         if not self.config.tp_2d:
@@ -55,7 +54,8 @@ class MLP2D(torch.nn.Module):
             enable_overlap_matmul_with_rs=self.config.enable_overlap_matmul_with_rs,
             partition_dim=0,
             enable_backward_overlap_ag_with_matmul=self.config.enable_backward_overlap_ag_with_matmul,
-            _initialize_affine_weight_gpu=_initialize_affine_weight_gpu)
+            _initialize_affine_weight_gpu=_initialize_affine_weight_gpu,
+        )
         self.linear_fc2 = ParallelLinear2D(
             self.config.ffn_hidden_size,
             self.config.hidden_size,
@@ -72,13 +72,12 @@ class MLP2D(torch.nn.Module):
             enable_overlap_matmul_with_rs=False,
             partition_dim=1,
             enable_backward_overlap_ag_with_matmul=self.config.enable_backward_overlap_ag_with_matmul,
-            _initialize_affine_weight_gpu=_initialize_affine_weight_gpu)
+            _initialize_affine_weight_gpu=_initialize_affine_weight_gpu,
+        )
 
 
-def mlp_init_2d(self,
-                config,
-                _initialize_affine_weight_gpu: Callable = None,
-                **kwargs):
+def mlp_init_2d(self, config, _initialize_affine_weight_gpu: Callable = None, **kwargs):
+    """Build the 2D-TP MLP projections; requires config.tp_2d."""
     torch.nn.Module.__init__(self)
     self.config = config
     if not self.config.tp_2d:
@@ -104,7 +103,8 @@ def mlp_init_2d(self,
         enable_overlap_matmul_with_rs=self.config.enable_overlap_matmul_with_rs,
         partition_dim=0,
         enable_backward_overlap_ag_with_matmul=self.config.enable_backward_overlap_ag_with_matmul,
-        _initialize_affine_weight_gpu=_initialize_affine_weight_gpu)
+        _initialize_affine_weight_gpu=_initialize_affine_weight_gpu,
+    )
     self.linear_fc2 = ParallelLinear2D(
         self.config.ffn_hidden_size,
         self.config.hidden_size,
@@ -121,4 +121,5 @@ def mlp_init_2d(self,
         enable_overlap_matmul_with_rs=False,
         partition_dim=1,
         enable_backward_overlap_ag_with_matmul=self.config.enable_backward_overlap_ag_with_matmul,
-        _initialize_affine_weight_gpu=_initialize_affine_weight_gpu)
+        _initialize_affine_weight_gpu=_initialize_affine_weight_gpu,
+    )

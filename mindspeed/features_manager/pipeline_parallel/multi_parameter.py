@@ -27,9 +27,15 @@ from mindspeed.patch_utils import MindSpeedPatchesManager
 
 
 class MultiParameterFeature(MindSpeedFeature):
-    """Multi parameter feature of pipeline parallel training."""
+    """Transfer multiple tensors between pipeline stages via explicit tensor shapes.
 
-    def __init__(
+    Requires optimization_level >= 2. When ``--pipeline-tensor-shapes`` is unset, derives a single
+    ``(seq_length / cp_size, micro_batch_size, hidden_size)`` entry using the training precision dtype.
+    Incompatible with ``--moe-fb-overlap``, and with ``--schedules-method dualpipev`` when tensor shapes
+    are derived automatically.
+    """
+
+    def __init__(  # pylint: disable=useless-parent-delegation
         self,
         feature_name: str = "use-multiparameter-pipeline-model-parallel",
         optimization_level: int = 2,
@@ -42,18 +48,17 @@ class MultiParameterFeature(MindSpeedFeature):
             "--use-multiparameter-pipeline-model-parallel",
             action="store_true",
             default=False,
-            help="can transfer multi parameters from "
-            "stage to stage in pipeline model parallel",
+            help='transfer multiple tensors between pipeline stages; uses --pipeline-tensor-shapes when set, otherwise auto-derives a single shape',
         )
 
     def validate_args(self, args):
         self.incompatible_check(args, 'moe_fb_overlap')
 
-        if getattr(args, "use_multiparameter_pipeline_model_parallel", False) and (not hasattr(args, 'pipeline_tensor_shapes') or args.pipeline_tensor_shapes is None):
+        if getattr(args, "use_multiparameter_pipeline_model_parallel", False) and (
+            not hasattr(args, 'pipeline_tensor_shapes') or args.pipeline_tensor_shapes is None
+        ):
             if getattr(args, "schedules_method", False) == "dualpipev":
-                raise AssertionError(
-                    "The dualpipev and use_multiparameter_pipeline_model_parallel are incompatible."
-                )
+                raise AssertionError("The dualpipev and use_multiparameter_pipeline_model_parallel are incompatible.")
             tensor_shape = (int(args.seq_length / args.context_parallel_size), args.micro_batch_size, args.hidden_size)
 
             if getattr(args, "bf16", False):

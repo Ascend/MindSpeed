@@ -114,10 +114,12 @@ def _parse_key_value_string(input_string, target_dict, dict_name="config"):
 
 
 def parse_hccl_buffer_string(hccl_group_buffer):
+    """Parse ``group:size`` pairs into the process-group buffer table."""
     _parse_key_value_string(hccl_group_buffer, _HCCL_GROUP_BUFFER, "--hccl-group-buffer")
 
 
 def parse_hccl_op_mode_string(hccl_op_mode_string):
+    """Parse ``group:mode`` pairs into the process-group op-mode table."""
     _parse_key_value_string(hccl_op_mode_string, _HCCL_OP_MODE, "--hccl-op-mode")
 
 
@@ -132,6 +134,7 @@ def get_hccl_group_config(target_dict, pg_name):
 
 
 def hccl_buffer_auto_adaptive(args):
+    """Fill ``_HCCL_GROUP_BUFFER`` from model shape, parallelism and dispatcher settings."""
     seq_length = args.seq_length
     micro_batch_size = args.micro_batch_size
     hidden_size = args.hidden_size
@@ -152,7 +155,7 @@ def hccl_buffer_auto_adaptive(args):
 
     # Calculation of the maximum communication volume of the TP group.
     if moe_token_dispatcher_type is not None and moe_token_dispatcher_type == 'alltoall_seq':  # nosec B105
-        # No MOE + No SP, AllReduce MaxComm: S/CP * B * H * 2；No MOE + SP, AllGather MaxComm: S/CP * B * H
+        # No MoE + no SP: AllReduce MaxComm S/CP * B * H * 2; no MoE + SP: AllGather MaxComm S/CP * B * H
         hccl_tp_buffer_size_mlp = 2 * math.ceil(
             seq_length / context_parallel_size * micro_batch_size * hidden_size / 1024 / 1024
         )
@@ -177,7 +180,7 @@ def hccl_buffer_auto_adaptive(args):
             hccl_tp_buffer_size_moe = 200
         _HCCL_GROUP_BUFFER['tp'] = max(hccl_tp_buffer_size_moe, _HCCL_GROUP_BUFFER['tp'])
     else:
-        # MOE + SP, AllReduce MaxComm: S/CP * B * H * 2；No MOE + SP, AllGather MaxComm: S/CP * B * H
+        # MoE + SP: AllReduce MaxComm S/CP * B * H * 2; no MoE + SP: AllGather MaxComm S/CP * B * H
         hccl_tp_buffer_size_mlp = 2 * math.ceil(
             seq_length / context_parallel_size * micro_batch_size * hidden_size / 1024 / 1024
         )
@@ -267,9 +270,9 @@ def hccl_buffer_auto_adaptive(args):
     # TP-CP group in 8.0 for seq count by experts & Router bal_loss. Small comm vol, set const (default 10M).
     _HCCL_GROUP_BUFFER['tp_cp'] = 10
 
-    # Calculation of the maximum communication volume of the CP、CP2、CP_Ring、CP_Ulysess group.
-    # CP of RingAttention，SendRecv，MaxComm:S/CP * B * (H / headcount * GQA /TP ) * 2
-    # CP of Ulysess，All2All，MaxComm:S/CP * B * (H / TP)
+    # Calculate the maximum communication volume of the CP, CP2, CP_Ring and CP_Ulysses groups.
+    # RingAttention CP, SendRecv: MaxComm S/CP * B * (H / headcount * GQA / TP) * 2
+    # Ulysses CP, All2All: MaxComm S/CP * B * (H / TP)
     # CP_ulysess & CP_ring like CP in max comm. CP2 is half of CP.
     if context_parallel_algo == 'ulysses_cp_algo' or context_parallel_algo is None:
         hccl_cp_buffer_size = 2 * math.ceil(

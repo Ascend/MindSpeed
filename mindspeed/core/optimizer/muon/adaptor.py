@@ -300,6 +300,12 @@ def _get_param_groups(
 
 
 def get_megatron_optimizer_based_on_param_groups_wrapper(func):
+    """Wrap ``_get_megatron_optimizer_based_on_param_groups`` to support ``skip_megatron_wrapping``.
+
+    When the wrapped Megatron version cannot skip harness wrapping, this builds the raw
+    optimizer directly for the Muon layer-wise scalar fallback path.
+    """
+
     @wraps(func)
     def wrapper(*args, **kwargs):
         import inspect

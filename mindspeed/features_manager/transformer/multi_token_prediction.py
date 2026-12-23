@@ -18,7 +18,12 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class MultiTokenPredictionFeature(MindSpeedFeature):
-    """Optimize native packed MTP movement independently of the pipeline schedule."""
+    """Optimize native packed MTP tensor rolling independently of the pipeline schedule.
+
+    Enabled implicitly when --mtp-num-layers is non-zero; there is no separate switch.
+    Patches Megatron's _roll_tensor_packed_seq when the current core provides it and
+    otherwise leaves the native implementation untouched.
+    """
 
     def __init__(self):
         # Reuse Megatron's argument; no separate optimization switch is needed.

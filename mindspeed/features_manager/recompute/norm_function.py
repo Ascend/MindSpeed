@@ -16,17 +16,28 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class RecomputeNormFeature(MindSpeedFeature):
+    """Recompute transformer layer norm outputs instead of saving them.
+
+    ``--recompute-norm-num-layers`` limits recomputation and must not exceed ``--num-layers``. Can be
+    combined with activation recomputation.
+    """
+
     def __init__(self):
         super().__init__('recompute-norm')
 
     def register_args(self, parser):
         group = parser.add_argument_group(title=self.feature_name)
-        group.add_argument('--recompute-norm', action='store_true', help='Recompute norm in Transformer Layers')
+        group.add_argument(
+            '--recompute-norm',
+            action='store_true',
+            help='recompute norm outputs in Transformer layers.',
+        )
         group.add_argument(
             '--recompute-norm-num-layers',
             type=int,
             default=None,
-            help='Recompute norm num layers, can be used together with activation function recompute. ',
+            help='number of layers whose norm is recomputed (default: None, all layers); '
+            'works with activation function recompute and must be within [0, --num-layers]',
         )
 
     def validate_args(self, args):

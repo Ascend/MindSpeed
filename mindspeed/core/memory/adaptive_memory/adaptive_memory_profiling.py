@@ -210,7 +210,7 @@ class AdaptiveMemoryProfiling(metaclass=SingletonBase):
                 mem_alloc = torch.npu.memory_allocated()
                 ctx[Key.MEMORY] = mem_alloc / BYTES_PER_MB - ctx[Key.INPUT]
             else:
-                # 通过Key.MEMORY来判断此module是否被执行
+                # Key.MEMORY indicates whether this module was executed
                 ctx[Key.INPUT] = 0
                 ctx[Key.MEMORY] = 0
 

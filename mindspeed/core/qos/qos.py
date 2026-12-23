@@ -11,6 +11,12 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+"""QoS (Quality of Service) communication domain management.
+
+Computes communication domains and conflict degrees between overlapping
+collectives, then configures per-domain bandwidth/priority limits so that
+time-critical communication is not starved by background traffic.
+"""
 
 import os
 import sys
@@ -80,6 +86,12 @@ domains = ('tp', 'dp', 'pp', 'ep', 'cp')
 
 
 class Qos:
+    """Singleton facade for AI-QoS configuration.
+
+    Parses manual or auto-computed per-domain schedules for composite parallel
+    domains and maps them to HCCL/RoCE queue priorities used by the runtime.
+    """
+
     _instance = None
     _lock = threading.Lock()
     _initialize = False
@@ -229,6 +241,12 @@ class Qos:
             self.hccl_aiqos_schedule[parallel_type] = qos
 
     def combination(self, parallel_comm_domain_list=None, domain_partition_information=None, link_type="SDMA"):
+        """Find the queue assignment with minimal communication conflict degree.
+
+        Enumerates ordered partitions of the parallel domains into at most the
+        available number of queues, scores each partition, and converts the best
+        partition into a per-domain QoS schedule.
+        """
         if parallel_comm_domain_list is None or domain_partition_information is None:
             raise ValueError("parallel_comm_domain_list  or domain_partition_information is None")
         domain_nums = len(parallel_comm_domain_list)
@@ -252,6 +270,9 @@ class Qos:
         return self.auto_qos_priority(min_single_comb, parallel_comm_domain_list, link_type=link_type)
 
     def auto_qos_priority(self, min_single_comb, parallel_comm_domain_list, link_type="SDMA"):
+        """Score each queue by its non-overlapping communication ratio and map
+        queues to QoS values (highest ratio first).
+        """
         rate = [0] * len(min_single_comb)
         for each_queue in min_single_comb:
             sum_comm_amount = 0
@@ -277,6 +298,9 @@ class Qos:
         return qos_res
 
     def init_domain_qos_schedule_rules(self):
+        # Composite domains inherit base-domain QoS values; tp-ep-mp takes the
+        # stronger of pp and tp values, and ep-dp/tp-ep-pp get their own entries
+        # only when expert parallelism is enabled.
         if self.args.num_experts is None:
             self.hccl_aiqos_schedule['dp-cp'] = self.hccl_aiqos_schedule['dp']
             self.hccl_aiqos_schedule['mp'] = self.hccl_aiqos_schedule['pp']
@@ -302,6 +326,7 @@ class Qos:
 
 
 def generate_distributions(m, n):
+    """Enumerate all ordered partitions of range(m) into at most n non-empty groups."""
     if m < 0 or n < 0:
         return []
 
@@ -329,6 +354,9 @@ def generate_distributions(m, n):
 
 
 def cal_conflict_degree(single_comb_info, parallel_comm_domain_list, time_overlap, space_overlap):
+    """Sum the smaller communication amount for every pair of flows in the same
+    queue that overlap in both time and space; lower degree means less contention.
+    """
     degree = 0
     for each_queue in single_comb_info:
         for i, elem_i in enumerate(each_queue):

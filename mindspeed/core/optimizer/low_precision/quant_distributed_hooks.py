@@ -23,6 +23,10 @@ from megatron.core.transformer.cuda_graphs import is_graph_capturing
 
 
 def collect_main_grad_data_for_unscaling_quant(self):
+    """``DistributedOptimizer._collect_main_grad_data_for_unscaling`` replacement for quant grads.
+
+    Returns the param grads plus the quantized-grad ``scale_inv`` tensors to unscale.
+    """
     main_grads, meta_grads_scale_inv = [], []
     for group in self.optimizer.param_groups:
         for param in group["params"]:
@@ -38,6 +42,11 @@ def collect_main_grad_data_for_unscaling_quant(self):
 
 
 def copy_model_grads_to_main_grads_quant(self):
+    """``DistributedOptimizer._copy_model_grads_to_main_grads`` replacement for quant grads.
+
+    Binds model grad shards as ``quant_grad``/``grad`` and propagates quant metadata
+    when ``--quant-grads`` is enabled.
+    """
     args = get_args()
 
     def copy_group_grads(model_groups, shard_main_groups):
@@ -71,6 +80,8 @@ def _add_to_quant_grad(target_tensor: torch.Tensor, grad_tensor: torch.Tensor) -
 
 
 def ddp_make_backward_post_hook_wrapper(make_hook_func):
+    """Wrap ``DDP._make_backward_post_hook`` to accumulate grads into quantized ``main_grad``."""
+
     @wraps(make_hook_func)
     def _make_backward_post_hook(self, param: torch.nn.Parameter):
         args = get_args()

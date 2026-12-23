@@ -18,7 +18,7 @@ import torch
 from mindspeed.core.tensor_parallel.comm_utils import (
     _split_along_first_dim,
     sync_gather_along_first_dim,
-    sync_reduce_scatter_along_first_dim
+    sync_reduce_scatter_along_first_dim,
 )
 from mindspeed.core.tensor_parallel.comm_group_api import CollectiveCommIntf
 from mindspeed.core.multi_modal.dist_train import dist_parallel_state as dist_ps
@@ -36,9 +36,7 @@ def get_inner_data_parallel_group():
 def get_inner_data_parallel_world_size():
     """Return world size for the inner data parallel group."""
     if torch.distributed.is_available() and torch.distributed.is_initialized():
-        return torch.distributed.get_world_size(
-            group=get_inner_data_parallel_group()
-        )
+        return torch.distributed.get_world_size(group=get_inner_data_parallel_group())
     else:
         return 0
 
@@ -47,9 +45,7 @@ def get_inner_data_parallel_world_size():
 def get_inner_data_parallel_rank():
     """Return my rank for the inner data parallel group."""
     if torch.distributed.is_available() and torch.distributed.is_initialized():
-        return torch.distributed.get_rank(
-            group=get_inner_data_parallel_group()
-        )
+        return torch.distributed.get_rank(group=get_inner_data_parallel_group())
     else:
         return 0
 
@@ -58,13 +54,13 @@ def get_inner_data_parallel_src_rank():
     """Calculate the global rank corresponding to the first local rank in the inner data parallel group."""
     if dist_ps._CUR_SUB_WORLD is None:
         return 0
-    global_rank = (torch.distributed.get_rank() - dist_ps._CUR_SUB_WORLD.start_rank)
+    global_rank = torch.distributed.get_rank() - dist_ps._CUR_SUB_WORLD.start_rank
     local_world_size = get_inner_data_parallel_world_size()
     return (global_rank // local_world_size) * local_world_size + dist_ps._CUR_SUB_WORLD.start_rank
 
 
-
 def gather_from_inner_dp_region(input_, inner_dp_parallel_output_grad=True):
+    """Gather an input across the inner data-parallel group with autograd support."""
     return _GatherFromInnerDataParallelRegion.apply(input_, inner_dp_parallel_output_grad)
 
 
@@ -95,7 +91,9 @@ class _GatherFromInnerDataParallelRegion(torch.autograd.Function):
 
 
 class InnerDPCollectiveComm(CollectiveCommIntf):
-    def __init__(self, name='inner-dp'):
+    """Collective communication interface bound to the inner data-parallel group."""
+
+    def __init__(self, name='inner-dp'):  # pylint: disable=useless-parent-delegation
         super().__init__(name)
 
     @classmethod
@@ -112,6 +110,7 @@ class InnerDPCollectiveComm(CollectiveCommIntf):
 
 
 def split_data(data: torch.Tensor, padding_val: int = 0):
+    """Pad and split a batch evenly across the inner data-parallel group."""
     data_num = data.shape[0]
     dp_size = get_inner_data_parallel_world_size()
     data_pad_num = (data_num + dp_size - 1) // dp_size * dp_size

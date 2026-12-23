@@ -16,6 +16,7 @@ from megatron.core import parallel_state
 
 
 def get_num_layers_to_build_unaligned(config):
+    """Return the configured transformer layer count for the current stage."""
     pp_rank = parallel_state.get_pipeline_model_parallel_rank()
     vpp_rank = parallel_state.get_virtual_pipeline_model_parallel_rank()
     pipline_num_transformer_layers = config.pipeline_num_transformer_layers
@@ -25,6 +26,7 @@ def get_num_layers_to_build_unaligned(config):
 
 
 def get_layer_offset_unaligned(config):
+    """Return the global layer offset for the current pipeline stage."""
     pp_rank = parallel_state.get_pipeline_model_parallel_rank()
     vpp_rank = parallel_state.get_virtual_pipeline_model_parallel_rank()
     pipline_num_transformer_layers = config.pipeline_num_transformer_layers

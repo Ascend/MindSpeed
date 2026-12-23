@@ -58,6 +58,12 @@ def set_layerwise_params_list(self, layerwise_params_list: List[List[torch.nn.Pa
 
 
 def param_and_grad_bucket_group_init_wrapper(init_func):
+    """Wrap ``_ParamAndGradBucketGroup.__init__`` to fill DP-group aliases for overlap_param_gather.
+
+    The layer-wise optimizer enables overlap_param_gather without use_distributed_optimizer,
+    so the parent constructor may not populate these instance-group attributes.
+    """
+
     @wraps(init_func)
     def wrapper(self, buckets, ddp_config, collective_group, collective_group_size, *args, **kwargs):
         init_func(self, buckets, ddp_config, collective_group, collective_group_size, *args, **kwargs)
@@ -74,6 +80,8 @@ def param_and_grad_bucket_group_init_wrapper(init_func):
 
 
 def distributed_data_parallel_start_param_sync_wrapper(func):
+    """Wrap ``DDP.start_param_sync`` to dispatch bucket-group param gathers for layer-wise Muon."""
+
     @wraps(func)
     def wrapper(
         self,
@@ -294,6 +302,8 @@ def finish_param_sync(self, skip_next_bucket_dispatch: bool = False):
 
 
 def finish_grad_sync_wrapper(func):
+    """Wrap ``finish_grad_sync`` to reset the param-gather dispatch flag before grad sync."""
+
     @wraps(func)
     def wrapper(self, *args, **kwargs):
         self.param_gather_dispatched = False

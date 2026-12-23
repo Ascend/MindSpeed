@@ -75,6 +75,8 @@ def MegatronSwapManager(train_step_args, cmd_args):
 
 
 def train_step_wrapper(train_step):
+    """Wrap ``train_step`` to create the smart-swap manager and run one swap-policy step afterwards."""
+
     @wraps(train_step)
     def wrapper(*args, **kwargs):
         args_ = get_args()

@@ -17,6 +17,7 @@ from mindspeed.core.pipeline_parallel.ripipe_schedules import get_pipeline_check
 
 
 def should_recompute_norm(layer_number, config, vp_stage=None):
+    """Return whether this layer's norm outputs should be recomputed."""
     if not config.recompute_norm or layer_number is None:
         return False
 

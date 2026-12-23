@@ -25,7 +25,7 @@ from megatron.core.tokenizers.utils.build_tokenizer import vocab_size_with_paddi
 
 
 def build_tokenizer_wrapper(build_tokenizer):
-    """Initialize tokenizer."""
+    """Build the tokenizer, using MindSpeed's _AutoTokenizer for PretrainedFromHF and delegating otherwise."""
 
     @wraps(build_tokenizer)
     def wrapper(args, **kargs):

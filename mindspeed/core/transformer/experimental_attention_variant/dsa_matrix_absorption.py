@@ -335,6 +335,12 @@ def get_dsa_module_spec_for_backend(
 
 
 class MLASelfAttentionAbsorb(MLASelfAttention):
+    """MLASelfAttention replacement performing training-time matrix absorption for DSA.
+
+    Absorbs the KV projection weights into the query/latent path so the indexer and
+    main attention operate on the compressed latent representation.
+    """
+
     def __init__(
         self,
         config: MLATransformerConfig,

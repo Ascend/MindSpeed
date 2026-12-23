@@ -24,6 +24,8 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class GdnOperators:
+    """Resolved backend operator set for Gated DeltaNet."""
+
     name: str
     causal_conv1d: Callable
     l2norm: Callable
@@ -47,6 +49,7 @@ def _load_mindspeed_operators():
 
 
 def load_gdn_operators() -> GdnOperators:
+    """Select the GDN backend, preferring FLA-NPU and falling back to MindSpeed operators."""
     try:
         operators = _load_fla_npu_operators()
     except ImportError as error:

@@ -41,6 +41,8 @@ def build_moonep_flex_token_dispatcher():
             )
 
     class MoonEPFlexTokenDispatcher(MoEFlexTokenDispatcher):
+        """Flex token dispatcher replacement that constructs MoonEP's NPU communication manager."""
+
         def __init__(self, num_local_experts, local_expert_indices, config, pg_collection=None):
             # Upstream Flex rejects the private "moonep" backend. Reuse all six
             # public stages but construct only the NPU manager here.
@@ -98,6 +100,8 @@ def build_moonep_flex_token_dispatcher():
 
 
 def moonep_moe_layer_init_wrapper(fn):
+    """Bind the layer's experts to MoonEP's virtual-expert load balancer after init."""
+
     @wraps(fn)
     def wrapper(layer, *args, **kwargs):
         result = fn(layer, *args, **kwargs)
@@ -140,6 +144,8 @@ def moonep_moe_layer_postprocess_wrapper(fn):
 
 
 def setup_wrapper(fn):
+    """Initialize MoonEP process resources after Megatron model/optimizer setup finishes."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         result = fn(*args, **kwargs)
@@ -150,6 +156,8 @@ def setup_wrapper(fn):
 
 
 def save_checkpoint_wrapper(fn):
+    """Drain in-flight MoonEP peer work before Megatron saves a checkpoint."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         from .moonep_runtime import checkpoint_drain
@@ -161,6 +169,8 @@ def save_checkpoint_wrapper(fn):
 
 
 def destroy_model_parallel_wrapper(fn):
+    """Finalize MoonEP resources before Megatron destroys the model-parallel groups."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         close_moonep()

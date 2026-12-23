@@ -50,6 +50,8 @@ from .unaligned_utils import (
 
 
 class UnalignedColumnParallelLinearAdaptor(UnalignedColumnParallelLinear, ColumnParallelLinear):
+    """ColumnParallelLinear replacement that splits unaligned weights unevenly across TP ranks."""
+
     def __init__(self, *args, **kwargs):
         config = kwargs['config']
         explicit_expert_comm = config.tensor_model_parallel_size > 1 or config.expert_model_parallel_size > 1
@@ -84,6 +86,8 @@ class UnalignedColumnParallelLinearAdaptor(UnalignedColumnParallelLinear, Column
 
 
 class UnalignedRowParallelLinearAdaptor(UnalignedRowParallelLinear, RowParallelLinear):
+    """RowParallelLinear replacement that splits unaligned weights unevenly across TP ranks."""
+
     def __init__(self, *args, **kwargs):
         config = kwargs['config']
         explicit_expert_comm = config.tensor_model_parallel_size > 1 or config.expert_model_parallel_size > 1
@@ -117,6 +121,7 @@ class UnalignedRowParallelLinearAdaptor(UnalignedRowParallelLinear, RowParallelL
 
 
 def divide_adaptor(numerator, denominator):
+    """Split numerator across TP ranks, giving the extra unit to the first (numerator % world_size) ranks."""
     if numerator % denominator != 0:
         rank = torch.distributed.get_rank(group=get_tensor_model_parallel_group())
         return unaligned_divide(numerator, denominator, rank)
@@ -124,6 +129,7 @@ def divide_adaptor(numerator, denominator):
 
 
 def scatter_to_sequence_parallel_region_adaptor(embeddings):
+    """Use the unaligned scatter path when the sequence is not divisible by TP size."""
     world_size = torch.distributed.get_world_size(group=get_tensor_model_parallel_group())
     if embeddings.size()[0] % world_size != 0:
         return unaligned_scatter_to_sequence_parallel_region(embeddings, get_tensor_model_parallel_group())
@@ -132,11 +138,13 @@ def scatter_to_sequence_parallel_region_adaptor(embeddings):
 
 
 def reduce_scatter_to_sequence_parallel_region_adaptor(inputs):
+    """Reduce-scatter through the unaligned path that tolerates unequal per-rank sizes."""
     group = get_tensor_model_parallel_group()
     return unaligned_reduce_scatter_to_sequence_parallel_region(inputs, group)
 
 
 def gather_from_sequence_parallel_region_adaptor(inputs, tensor_parallel_output_grad=True):
+    """All-gather with the unaligned path when the global sequence is not divisible by TP size."""
     group = get_tensor_model_parallel_group()
     world_size = torch.distributed.get_world_size(group)
 
@@ -155,6 +163,7 @@ def gather_from_sequence_parallel_region_adaptor(inputs, tensor_parallel_output_
 def get_rotary_seq_len(
     self, inference_params, transformer, transformer_input, transformer_config, packed_seq_params=None
 ) -> float:
+    """Return the rotary sequence length for unaligned sequence-parallel layouts."""
     if inference_params is not None:
         rotary_seq_len = inference_params.max_sequence_length
     else:

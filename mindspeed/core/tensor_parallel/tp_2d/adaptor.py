@@ -59,6 +59,8 @@ from mindspeed.core.tensor_parallel.tp_2d.parallel_state_2d import initialize_mo
 
 
 def mindspeed_self_attention_init_wrapper(fn):
+    """Wrap SelfAttention.__init__ and apply the 2D-TP self-attention initialization."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         config = args[0] if len(args) > 0 else kwargs['config']
@@ -83,6 +85,7 @@ def mindspeed_attention_init(
     pp_layer_offset=None,
     name=None,
 ):
+    """Attention.__init__ replacement delegating to the 2D-TP attention initializer."""
     super(MegatronAttention, self).__init__(config=config)
     if pg_collection is None:
         pg_collection = ProcessGroupCollection.use_mpu_process_groups(required_pgs=['tp', 'cp'])
@@ -106,6 +109,8 @@ def mindspeed_attention_init(
 
 # coupling with cp
 def mindspeed_initialize_model_parallel_wrapper(fn):
+    """Run Megatron model-parallel init followed by 2D-TP parallel group initialization."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         fn(*args, **kwargs)
@@ -116,11 +121,12 @@ def mindspeed_initialize_model_parallel_wrapper(fn):
 
 # forward method coupling with cp
 class MindSpeedRotaryEmbedding2D(RotaryEmbeddingImpl, MegatronRotaryEmbedding):
+    """RotaryEmbedding with 2D-TP sequence-length scaling along tp_x."""
+
     def __init__(self, *args, **kwargs):
         MegatronRotaryEmbedding.__init__(self, *args, **kwargs)
-        RotaryEmbeddingImpl.__init__(
-            self, *args, config=get_args(), **kwargs
-        )  # megatron api has no `config` param，no self.config
+        # Megatron's API has no config argument, so pass it explicitly here.
+        RotaryEmbeddingImpl.__init__(self, *args, config=get_args(), **kwargs)
 
     def get_rotary_seq_len(self, *args, **kwargs):
         rotary_seq_len = MegatronRotaryEmbedding.get_rotary_seq_len(self, *args, **kwargs)
@@ -130,6 +136,8 @@ class MindSpeedRotaryEmbedding2D(RotaryEmbeddingImpl, MegatronRotaryEmbedding):
 
 
 def mindspeed_mlp_init_wrapper(fn):
+    """Wrap MLP.__init__ and build the 2D-TP MLP projections."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         fn(self, *args, **kwargs)
@@ -139,6 +147,7 @@ def mindspeed_mlp_init_wrapper(fn):
 
 
 def mindspeed_transformer_config_post_init(self):
+    """TransformerConfig.__post_init__ replacement adding 2D-TP config adjustments."""
     super(MegatronTransformerConfig, self).__post_init__()
     return transformer_config_post_init_impl(
         self,
@@ -149,6 +158,7 @@ def mindspeed_transformer_config_post_init(self):
 
 
 def mindspeed_forward_backward_pipelining_with_interleaving_tp2d(*args, **kwargs):
+    """Interleaved pipeline schedule replacement that injects MindSpeed dependencies for 2D TP."""
     return forward_backward_pipelining_with_interleaving_tp2d(
         *args,
         parallel_state=parallel_state,
@@ -167,6 +177,8 @@ def mindspeed_forward_backward_pipelining_with_interleaving_tp2d(*args, **kwargs
 
 
 def mindspeed_transformer_block_forward_wrapper(fn):
+    """Gather TransformerBlock outputs across tp_x and tp_y on the last pipeline stage."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         hidden_states = fn(self, *args, **kwargs)
@@ -179,6 +191,8 @@ def mindspeed_transformer_block_forward_wrapper(fn):
 
 
 def mindspeed_get_tensor_shapes_wrapper(fn):
+    """Divide the sequence and hidden dimensions of pipeline tensor shapes by tp_x and tp_y."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         # [s, b, h]
@@ -196,6 +210,8 @@ def mindspeed_get_tensor_shapes_wrapper(fn):
 
 
 def mindspeed_language_model_embedding_forward_wrapper(fn):
+    """Scatter embedding output across the 2D-TP groups."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         encoder_input = fn(self, *args, **kwargs)
@@ -209,6 +225,8 @@ def mindspeed_language_model_embedding_forward_wrapper(fn):
 
 
 def mindspeed_allreduce_layernorm_grads_wrapper(fn):
+    """All-reduce gradients of 2D-TP layer norms over the tp-x group."""
+
     @wraps(fn)
     def wrapper(model, config):
         fn(model, config)

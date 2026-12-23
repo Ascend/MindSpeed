@@ -16,7 +16,7 @@ from typing import Any
 from typing import Tuple
 
 import torch
-import torch.distributed as dist
+import torch.distributed as dist  # noqa: F401
 from torch import Tensor
 from torch import nn
 from torch.cuda.amp import custom_bwd
@@ -28,11 +28,11 @@ from mindspeed.core.tensor_parallel.tp_2d.utils import divide
 
 
 class RMSNorm2D(torch.nn.Module):
+    """RMSNorm for 2D-TP whose weights are sharded over the last-dim split group (tp_y by default)."""
 
-    def __init__(self,
-                 hidden_size: int,
-                 eps: float = 1e-6,
-                 last_dim_split_comm_intf: CollectiveCommIntf = TPYCollectiveComm()):
+    def __init__(
+        self, hidden_size: int, eps: float = 1e-6, last_dim_split_comm_intf: CollectiveCommIntf = TPYCollectiveComm()
+    ):
         """RMS Normaliation 2d module
 
         Args:
@@ -65,12 +65,12 @@ class _ParallelRMSNorm2D(torch.autograd.Function):
     @staticmethod
     @custom_fwd
     def forward(
-            ctx: Any,
-            input_: Tensor,
-            weight,
-            epsilon,
-            hidden_size: int,
-            last_dim_split_comm_intf: CollectiveCommIntf,
+        ctx: Any,
+        input_: Tensor,
+        weight,
+        epsilon,
+        hidden_size: int,
+        last_dim_split_comm_intf: CollectiveCommIntf,
     ) -> Tensor:
         # input_ inner: [s/cp, b, h/xy]
         # input_ outer: [s/(cp*x), b, h/y]
@@ -90,7 +90,8 @@ class _ParallelRMSNorm2D(torch.autograd.Function):
         grad_norm_x = torch.mul(output_grad, weight)
         output_grad_mul_x_sum = torch.sum(grad_norm_x * x, dim=-1, keepdim=True)
         handle_grad = torch.distributed.all_reduce(
-            output_grad_mul_x_sum, group=ctx.last_dim_split_comm_intf.get_comm_group(), async_op=True)
+            output_grad_mul_x_sum, group=ctx.last_dim_split_comm_intf.get_comm_group(), async_op=True
+        )
         # calculate grad_weight
         grad_weight = torch.mul(output_grad, x)
         if handle_grad:

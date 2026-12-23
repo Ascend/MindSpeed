@@ -105,6 +105,11 @@ def _copy_model_params_to_main_params(state_dict=None):
 
 
 def load_parameter_state_from_dp_zero(*args, **kwargs):
+    """DP-zero state loader rebound onto DistributedOptimizer for ``--reuse-fp32-param``.
+
+    Runs the original loader, then scatters the residual shards saved under
+    ``shard_main_param_res`` to each DP rank (via HCCL when ``--disable-gloo-group``).
+    """
     self = args[0]
     state_dict = args[1]
 
@@ -152,6 +157,10 @@ def load_parameter_state_from_dp_zero(*args, **kwargs):
 
 
 def get_parameter_state_dp_zero(self):
+    """DP-zero state getter rebound onto DistributedOptimizer for ``--reuse-fp32-param``.
+
+    Runs the original getter, then gathers residual shards from all DP ranks onto rank 0.
+    """
     state = self.get_parameter_state_dp_zero_func()
     if self.disable_gloo_group:
         data_parallel_world_size = torch.distributed.get_world_size(self.data_parallel_group)

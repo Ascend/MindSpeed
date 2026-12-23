@@ -19,6 +19,14 @@ from mindspeed.patch_utils import MindSpeedPatchesManager
 
 
 class QATQuantEngineFeature(MindSpeedFeature):
+    """Quantization-aware training (QAT) fake-quantized linear layers.
+
+    Requires optimization_level >= 2. For the w4a16-mxfp4 and w8a16-mxfp8 schemes, the optimized linear
+    forward/backward patches are installed only when --gradient-accumulation-fusion, --sequence-parallel
+    or --async-tensor-model-parallel-allreduce is enabled; otherwise a warning is emitted and the
+    default linear is kept. Incompatible with the w4a16 TE recipe.
+    """
+
     def __init__(self):
         super().__init__('qat-quant-engine', optimization_level=2)
 
@@ -29,7 +37,8 @@ class QATQuantEngineFeature(MindSpeedFeature):
             type=str,
             default=None,
             choices=['w4a16-mxfp4', 'w4a16-mxfp4-moe-only', 'w8a16-mxfp8', 'w8a16-mxfp8-moe-only'],
-            help='Set the QAT quantization method',
+            help='QAT quantization scheme (default: None, disabled). w4a16-mxfp4 and w8a16-mxfp8 patch the '
+            'optimized linear for dense/linear modules; the -moe-only variants restrict quantization to MoE layers.',
         )
 
     def register_patches(self, pm: MindSpeedPatchesManager, args):

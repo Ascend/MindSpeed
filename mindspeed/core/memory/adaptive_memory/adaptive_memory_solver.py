@@ -58,8 +58,8 @@ class AdaptMemGraphSolver(metaclass=SingletonBase):
         self.min_dichotomy_value = 1
         self.dichotomy_memory_left = 0
         self.dichotomy_memory_right = 0
-        self.alloc_retries_times = 0  # 记录当前策略alloc失败的次数
-        self.is_stable_for_non_oom_policy = 1  # 判断非oom的策略是否稳定==>1：稳定、0：不稳定
+        self.alloc_retries_times = 0  # number of alloc failures for the current policy
+        self.is_stable_for_non_oom_policy = 1  # 1: non-OOM policy stable, 0: unstable
 
     def prepare_solver(self, model_context):
         self.need_prepare_solver = False
@@ -194,7 +194,7 @@ class AdaptMemGraphSolver(metaclass=SingletonBase):
             torch.npu.synchronize()
             self.cur_device_memory = self.dichotomy_find_memory()
             print_rank_0(f"cur_device_memory:{self.cur_device_memory}")
-            if self.is_stable_for_non_oom_policy != 0:  # 对于不稳定的策略不生成新策略，使用旧策略再测试一遍
+            if self.is_stable_for_non_oom_policy != 0:  # generate a new policy only when the previous one was stable
                 adapt_policy_list = self.get_mem_policy(self.cur_device_memory)
                 self.cur_adapt_policy = AdaptiveModelMemPolicy("normal", self.best_layer_policy_comb)
             if self.flag_find_target_memory:
@@ -274,9 +274,9 @@ class AdaptMemGraphSolver(metaclass=SingletonBase):
         num_of_chunk = len(model_context[Key.SUBMODULES])
         if num_of_chunk > 0 and Key.MEMORY in model_context[Key.SUBMODULES][0]:
             single_chunk_memory = model_context[Key.SUBMODULES][0][Key.MEMORY]
-        # 不能被节省的动态内存
+        # Dynamic memory that cannot be saved
         mem_space_cannot_be_saved = (single_chunk_memory - AdaptMemPolicyManager().total_adapt_memory) * num_of_chunk
-        # 静态内存 = 模型总内存 + 不能被节省的动态内存
+        # Static memory = model memory + dynamic memory that cannot be saved
         static_mem_size = model_context[Key.USED_MEM] + mem_space_cannot_be_saved
         print_rank_0(f"static_memory:{static_mem_size}")
         return static_mem_size
@@ -288,7 +288,7 @@ class AdaptMemGraphSolver(metaclass=SingletonBase):
         adapt_mem_policy_list = self.get_adapt_mem_policy_list()
         print_rank_0(f"adapt_mem_policy_list:{adapt_mem_policy_list}")
         if torch.distributed.is_initialized():
-            # 把self.recompute_policy字典转换为recompute_policy_list列表，方便广播到其他卡上
+            # Broadcast the policy list and best layer policy combination to all ranks.
             adapt_mem_policy_list = broadcast_obj(adapt_mem_policy_list)
             self.best_layer_policy_comb = broadcast_obj(self.best_layer_policy_comb)
         return adapt_mem_policy_list
@@ -337,8 +337,8 @@ class AdaptMemGraphSolver(metaclass=SingletonBase):
 
             # calc count belong to chunk and layer idx
             remain = count % (pp * vpp * layers_per_chunk)
-            cur_chunk_idx = remain // (pp * layers_per_chunk)  # 当前chunk id
-            cur_layer_idx = remain % (pp * layers_per_chunk) % layers_per_chunk  # 当前layer在chunk内的id
+            cur_chunk_idx = remain // (pp * layers_per_chunk)  # current chunk id
+            cur_layer_idx = remain % (pp * layers_per_chunk) % layers_per_chunk  # layer index within chunk
             global_layer_idx = cur_chunk_idx * layers_per_chunk + cur_layer_idx
             return global_layer_idx
         elif pp > 1:

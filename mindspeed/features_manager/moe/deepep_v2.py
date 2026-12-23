@@ -18,7 +18,11 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class DeepEPV2Feature(MindSpeedFeature):
-    """Enable Ascend DeepEP V2 as a Flex backend."""
+    """Enable Ascend DeepEP V2 as the Flex MoE token-dispatcher backend.
+
+    Selected by ``--moe-flex-dispatcher-backend deepepv2``. Requires the Flex
+    token dispatcher and must not be combined with ``--moe-enable-deepep``.
+    """
 
     def __init__(self):
         super().__init__('deepep-v2', optimization_level=2)

@@ -21,6 +21,8 @@ from mindspeed.core.transformer.moe.moe_feature import TopKRouter
 
 
 class MindSpeedFbOverlapMoELayer(BaseMoELayer):
+    """MoE layer replacement used by FB-overlap; requires grouped GEMM and owns the overlap dispatcher."""
+
     def __init__(
         self,
         config,

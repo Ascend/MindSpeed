@@ -30,6 +30,7 @@ from transformer_engine.pytorch.attention.dot_product_attention.utils import (
 
 
 def gather_and_permute_cp_shard(t: torch.Tensor, cp_group: torch.distributed.ProcessGroup) -> torch.Tensor:
+    """All-gather a CP shard and reorder its halves into global causal order."""
     cp_size = get_distributed_world_size(cp_group)
 
     # [s, ...] -> [cp, s, ...]
@@ -73,6 +74,7 @@ def compute_cu_seqlens_for_window(cu_seqlens, window_size):
 
 
 def split_cu_seqlens_for_q_chunk(cu_seqlens_q_rank, T_local, chunk_idx, device):
+    """Build chunk-local cu_seqlens for one of the two CP query chunks."""
     T_half = T_local // 2
     chunk_start = chunk_idx * T_half
     chunk_end = (chunk_idx + 1) * T_half
@@ -497,6 +499,8 @@ def fused_sparse_lightning_indexer_kl_loss_kvallgather(
 
 
 def transformer_config_post_init_wrapper(fn):
+    """Temporarily hide context_parallel_size to bypass Megatron's DSA+CP assertion."""
+
     @wraps(fn)
     def wrapper(self):
         # Reset context_parallel_size to bypass Megatron dev check.

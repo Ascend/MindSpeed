@@ -18,6 +18,11 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class SwapAttentionFeature(MindSpeedFeature):
+    """Swap selected transformer submodules to host memory to reduce activation memory.
+
+    Incompatible with adaptive selective recompute, ``--adaptive-memory-optimization``, and LoRA.
+    """
+
     def __init__(self):
         super().__init__('swap-attention', 2)
 
@@ -27,39 +32,34 @@ class SwapAttentionFeature(MindSpeedFeature):
             '--swap-attention',
             action='store_true',
             default=False,
-            help='switch to open swap-attention feature.The default is False.',
+            help='enable swap-attention.',
         )
         group.add_argument(
             '--swap-modules',
             type=str,
             default="input_norm,self_attention,post_attention_norm",
-            help='Swap modules for model. Can be used together with "--swap-attention."',
+            help='comma-separated transformer submodules to swap when --swap-attention is enabled '
+            '(default: input_norm,self_attention,post_attention_norm)',
         )
-        # adaptive recompute args: these control the adaptive selective recompute
-        # strategy which interacts with swap-attention (incompatible when both enabled).
-        # They are registered here because SwapAttentionFeature owns the compatibility
-        # check in validate_args().
+        # These args belong to adaptive selective recompute, which is incompatible with
+        # swap-attention; they are registered here because this feature owns the check.
         group.add_argument(
             '--adaptive-recompute-device-size',
             type=int,
             default=-1,
-            help='The memory size for adaptive selective recompute strategy. '
-            'The default is -1. If this parameter > 0, '
-            'will activate adaptive selective recompute.',
+            help='memory size for adaptive selective recompute; values > 0 enable it (default: -1).',
         )
         group.add_argument(
             '--adaptive-recompute-profiling-step',
             type=int,
             default=10,
-            help='The profiling step for adaptive selective recompute strategy. '
-            'The default is 10. If activate adaptive selective recompute, '
-            'will solve graph after step 10.',
+            help='profiling step after which adaptive selective recompute solves the graph (default: 10).',
         )
         group.add_argument(
             '--adaptive-recompute-device-swap',
             action='store_true',
             default=False,
-            help='switch to open adaptive recompute feature. The default is False.',
+            help='enable adaptive recompute with device swap.',
         )
 
     def validate_args(self, args):

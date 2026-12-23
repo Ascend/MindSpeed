@@ -104,6 +104,12 @@ def _find_entrypoint_globals(forward_step_func):
 
 
 def make_get_batch_config_cache_wrapper(original_factory, get_batch_func):
+    """Cache core_transformer_config_from_args results when called from get_batch.
+
+    Calls from any other code path bypass the cache so configuration changes outside
+    the data pipeline are never served stale values.
+    """
+
     if getattr(original_factory, "_mindspeed_get_batch_config_cached", False):
         return original_factory
 
@@ -139,6 +145,8 @@ def make_get_batch_config_cache_wrapper(original_factory, get_batch_func):
 
 
 def inject_get_batch_config_cache_wrapper(pretrain):
+    """Install the get_batch config cache on the training entrypoint's globals."""
+
     @functools.wraps(pretrain)
     def wrapped(*args, **kwargs):
         forward_step_func = _get_forward_step_func(pretrain, args, kwargs)
@@ -156,6 +164,12 @@ def inject_get_batch_config_cache_wrapper(pretrain):
 
 
 class CacheGetBatchConfigFeature(MindSpeedFeature):
+    """Cache the TransformerConfig rebuilt by get_batch to reduce host overhead.
+
+    Requires optimization_level >= 2. Only caches configs keyed by args identity, config class, MLA and
+    heterogeneous layer settings while executing inside the training loop's get_batch.
+    """
+
     def __init__(self):
         super().__init__("cache-get-batch-config", optimization_level=2)
 

@@ -14,13 +14,22 @@
 from typing import Optional, Sequence, Tuple, List, Dict
 import torch
 import torch_npu
-from mindspeed.core.multi_modal.dist_train.dist_parallel_state import _is_pipeline_first_stage, _is_pipeline_last_stage, get_global_pipeline_parallel_rank
-from mindspeed.core.multi_modal.dist_train.dist_train_config import get_dist_model_index, get_rank_number_to_model_index, get_dist_model_config
+from mindspeed.core.multi_modal.dist_train.dist_parallel_state import (
+    _is_pipeline_first_stage,
+    _is_pipeline_last_stage,
+    get_global_pipeline_parallel_rank,
+)
+from mindspeed.core.multi_modal.dist_train.dist_train_config import (
+    get_dist_model_index,
+    get_rank_number_to_model_index,
+    get_dist_model_config,
+)
 
 TENSOR_SYNC_TOOL: Optional["TensorSyncTool"] = None
 
 
 def init_tensor_sync_tool():
+    """Lazily create the shared header encoder/decoder for tensor exchange."""
     global TENSOR_SYNC_TOOL
     if TENSOR_SYNC_TOOL is None:
         TENSOR_SYNC_TOOL = TensorSyncTool()
@@ -28,6 +37,8 @@ def init_tensor_sync_tool():
 
 
 class TensorSyncTool:
+    """Encode/decode tensor dtype, requires_grad and shape headers for P2P sync."""
+
     def __init__(self):
         dtypes = []
         for name in dir(torch):
@@ -35,7 +46,7 @@ class TensorSyncTool:
             if isinstance(attr, torch.dtype) and attr not in torch_npu.unsupported_dtype:
                 dtypes.append(attr)
         # Sorting enables different machines to obtain dtypes in the same sequence.
-        dtypes = sorted(set(dtypes), key=lambda x: str(x))
+        dtypes = sorted(set(dtypes), key=lambda x: str(x))  # pylint: disable=unnecessary-lambda
 
         self.type_to_int = {None: -1}
         self.type_to_int.update({dtype: i for i, dtype in enumerate(dtypes)})
@@ -76,7 +87,7 @@ class TensorSyncTool:
             return dtype, None, None
         requires_grad = bool(header_tensor[1])
         shape_len = header_tensor[2]
-        shape = header_tensor.tolist()[3:3 + shape_len]
+        shape = header_tensor.tolist()[3 : 3 + shape_len]
         return dtype, shape, requires_grad
 
 
@@ -111,6 +122,7 @@ def send_recv_tensor_list(
     is_recv: bool,
     dst_ranks: Sequence[int],
 ) -> Optional[Sequence[Sequence[torch.Tensor]]]:
+    """Exchange a list of tensors (multi-parameter pipeline) with peer ranks."""
     if tensor_list is None:
         if not is_recv:
             raise ValueError('`tensor_list` can be set to `None` only on the receive side.')
@@ -139,6 +151,7 @@ def send_recv_tensor_list(
 
 
 def recv_tensor_list(src_ranks: Sequence[int]) -> Optional[Sequence[Sequence[torch.Tensor]]]:
+    """Receive a tensor list from each source rank and validate equal lengths."""
     tensor_list_len = []
     recv_tensor = torch.tensor([0], device=torch.npu.current_device())
     for rank in src_ranks:
@@ -146,13 +159,14 @@ def recv_tensor_list(src_ranks: Sequence[int]) -> Optional[Sequence[Sequence[tor
         tensor_list_len.append(recv_tensor.item())
 
     if not all(tensor_list_len[0] == len_ for len_ in tensor_list_len[1:]):
-        raise ValueError(f'Tensor sequences of different lengths cannot be received from different cards.')
+        raise ValueError('Tensor sequences of different lengths cannot be received from different cards.')
     tensor_list_ret = [_recv_tensor(src_ranks) for _ in range(tensor_list_len[0])]
 
     return tensor_list_ret
 
 
 def send_tensor_list(tensor_list: Optional[Sequence[torch.Tensor]], dst_ranks: Sequence[int]) -> None:
+    """Send the list length followed by each tensor to all destination ranks."""
     tensor_list_len = len(tensor_list)
     if tensor_list_len == 0:
         return
@@ -207,23 +221,20 @@ def _recv_tensor(dst_ranks: Sequence) -> Optional[Sequence[torch.Tensor]]:
 
 
 def generate_send_recv_mask(rank: int = None) -> Dict[str, bool]:
+    """Decide which forward/backward sends and receives this rank needs."""
     model_index = get_dist_model_index(rank)
     rank_number_to_model_index = get_rank_number_to_model_index()
     if model_index not in rank_number_to_model_index:
         raise RuntimeError(f"model_index ({model_index}) not in _RANK_NUMBER_TO_MODEL_INDEX")
 
-    result = {
-        'send_forward': False,
-        'send_backward': False,
-        'recv_forward': False,
-        'recv_backward': False
-    }
+    result = {'send_forward': False, 'send_backward': False, 'recv_forward': False, 'recv_backward': False}
     if _is_pipeline_first_stage(is_global=False):
         for i, index in enumerate(rank_number_to_model_index):
             if index < model_index:
                 result['recv_forward'] = True
-                if (not get_dist_model_config(rank=i).forward_only) \
-                        and (not get_dist_model_config(rank=rank).forward_only):
+                if (not get_dist_model_config(rank=i).forward_only) and (
+                    not get_dist_model_config(rank=rank).forward_only
+                ):
                     result['send_backward'] = True
                 break
 
@@ -231,8 +242,9 @@ def generate_send_recv_mask(rank: int = None) -> Dict[str, bool]:
         for i, index in enumerate(rank_number_to_model_index):
             if index > model_index:
                 result['send_forward'] = True
-                if (not get_dist_model_config(rank=i).forward_only) \
-                        and (not get_dist_model_config(rank=rank).forward_only):
+                if (not get_dist_model_config(rank=i).forward_only) and (
+                    not get_dist_model_config(rank=rank).forward_only
+                ):
                     result['recv_backward'] = True
                 break
 

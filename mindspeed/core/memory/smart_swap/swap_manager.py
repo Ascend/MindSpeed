@@ -44,9 +44,9 @@ def singleton(cls):
 
 
 class SwapRunningStage(Enum):
-    WARMUP_STAGE = 0  # Warmup阶段：opSequence不稳定
-    SEARCHING_POLICY_STAGE = 1  # 迭代策略阶段：opSequence稳定，可能有OOM，策略不稳定
-    STABLE_STAGE = 2  # 策略稳定阶段：opSequence稳定，策略稳定
+    WARMUP_STAGE = 0  # op sequence is unstable
+    SEARCHING_POLICY_STAGE = 1  # op sequence stable, policy may still OOM or change
+    STABLE_STAGE = 2  # op sequence and policy are stable
     RESERVED = 3
 
 
@@ -121,8 +121,8 @@ class SwapManager:
             swap_policy_config.logical_layer_num = self.model_num_layers
         else:
             swap_policy_config.logical_layer_num = (
-            -1 if self.model_num_layers < 0 else (10 // self.model_num_layers + 1) * self.model_num_layers
-        )
+                -1 if self.model_num_layers < 0 else (10 // self.model_num_layers + 1) * self.model_num_layers
+            )
 
     def record_model_tensor_type(self, models):
         tensors = []
@@ -209,10 +209,7 @@ class SwapManager:
             raise RuntimeError(f"Get incorrect running_stage: {self.running_stage.name}")
 
         self.print_with_rank(
-            (
-                f"All step duration: "
-                f"{[(step, time) for step, time in self.swap_engine.all_step_duration.items()]}\n\n"
-            ),
+            (f"All step duration: {[(step, time) for step, time in self.swap_engine.all_step_duration.items()]}\n\n"),
             print_level=PrintLevel.DEBUG,
         )
 

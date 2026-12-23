@@ -14,26 +14,28 @@
 
 from typing import List, Optional, Tuple, Union
 import torch
-import torch_npu
+import torch_npu  # noqa: F401
 from torch import Tensor
 from torch.optim.optimizer import Optimizer
 from torch.optim.adamw import AdamW as TorchAdamW
 
 
-def adamw(params: List[Tensor],
-          grads: List[Tensor],
-          exp_avgs: List[Tensor],
-          exp_avg_sqs: List[Tensor],
-          max_exp_avg_sqs: List[Tensor],
-          step_tensor: Tensor,
-          *,
-          amsgrad: bool,
-          beta1: float,
-          beta2: float,
-          lr: float,
-          weight_decay: float,
-          eps: float,
-          maximize: bool):
+def adamw(
+    params: List[Tensor],
+    grads: List[Tensor],
+    exp_avgs: List[Tensor],
+    exp_avg_sqs: List[Tensor],
+    max_exp_avg_sqs: List[Tensor],
+    step_tensor: Tensor,
+    *,
+    amsgrad: bool,
+    beta1: float,
+    beta2: float,
+    lr: float,
+    weight_decay: float,
+    eps: float,
+    maximize: bool,
+):
     r"""Functional API that performs AdamW algorithm computation.
     See :class:`~torch.optim.AdamW` for details.
     """
@@ -56,7 +58,7 @@ def adamw(params: List[Tensor],
             beta2=beta2,
             weight_decay=weight_decay,
             eps=eps,
-            maximize=maximize
+            maximize=maximize,
         )
 
 
@@ -76,22 +78,29 @@ class FusedTorchAdamW(TorchAdamW):
         differentiable: bool = False,
         fused: Optional[bool] = None,
     ):
-        super().__init__(params, 
-                lr=lr,
-                betas=betas,
-                eps=eps,
-                weight_decay=weight_decay,
-                amsgrad=amsgrad,
-                foreach=False,
-                maximize=maximize,
-                capturable=False,
-                differentiable=False,
-                fused=True,)
+        super().__init__(
+            params,
+            lr=lr,
+            betas=betas,
+            eps=eps,
+            weight_decay=weight_decay,
+            amsgrad=amsgrad,
+            foreach=False,
+            maximize=maximize,
+            capturable=False,
+            differentiable=False,
+            fused=True,
+        )
 
 
 class AdamW(Optimizer):
-    def __init__(self, params, lr=1e-3, betas=(0.9, 0.999), eps=1e-8,
-                 weight_decay=1e-2, amsgrad=False, *, maximize: bool = False):
+    """MindSpeed AdamW whose ``step`` is monkey-patched by features such as virtual optimizer
+    and compress optimizer.
+    """
+
+    def __init__(
+        self, params, lr=1e-3, betas=(0.9, 0.999), eps=1e-8, weight_decay=1e-2, amsgrad=False, *, maximize: bool = False
+    ):
         if not 0.0 <= lr:
             raise ValueError("Invalid learning rate: {}".format(lr))
         if not 0.0 <= eps:
@@ -102,8 +111,7 @@ class AdamW(Optimizer):
             raise ValueError("Invalid beta parameter at index 1: {}".format(betas[1]))
         if not 0.0 <= weight_decay:
             raise ValueError("Invalid weight_decay value: {}".format(weight_decay))
-        defaults = dict(lr=lr, betas=betas, eps=eps,
-                        weight_decay=weight_decay, amsgrad=amsgrad, maximize=maximize)
+        defaults = dict(lr=lr, betas=betas, eps=eps, weight_decay=weight_decay, amsgrad=amsgrad, maximize=maximize)
         super(AdamW, self).__init__(params, defaults)
 
     def __setstate__(self, state):
@@ -114,6 +122,7 @@ class AdamW(Optimizer):
 
     @torch.no_grad()
     def step(self, closure=None):
+        """Run one AdamW step using the fused NPU kernel."""
         loss = None
         if closure is not None:
             with torch.enable_grad():
@@ -124,9 +133,9 @@ class AdamW(Optimizer):
             grads = []
             exp_avgs = []
             exp_avg_sqs = []
-            state_sums = []
+            state_sums = []  # noqa: F841
             max_exp_avg_sqs = []
-            state_steps = []
+            state_steps = []  # noqa: F841
             amsgrad = group['amsgrad']
             beta1, beta2 = group['betas']
 
@@ -163,18 +172,20 @@ class AdamW(Optimizer):
                 if amsgrad:
                     max_exp_avg_sqs.append(state['max_exp_avg_sq'])
 
-            adamw(params_with_grad,
-                  grads,
-                  exp_avgs,
-                  exp_avg_sqs,
-                  max_exp_avg_sqs,
-                  group['step'],
-                  amsgrad=amsgrad,
-                  beta1=beta1,
-                  beta2=beta2,
-                  lr=group['lr'],
-                  weight_decay=group['weight_decay'],
-                  eps=group['eps'],
-                  maximize=group['maximize'])
+            adamw(
+                params_with_grad,
+                grads,
+                exp_avgs,
+                exp_avg_sqs,
+                max_exp_avg_sqs,
+                group['step'],
+                amsgrad=amsgrad,
+                beta1=beta1,
+                beta2=beta2,
+                lr=group['lr'],
+                weight_decay=group['weight_decay'],
+                eps=group['eps'],
+                maximize=group['maximize'],
+            )
 
         return loss

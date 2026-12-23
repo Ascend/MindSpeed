@@ -20,7 +20,15 @@ from mindspeed.patch_utils import MindSpeedPatchesManager
 
 
 class PipelineModelParallelLayoutFeature(MindSpeedFeature):
-    """Support --pipeline-model-parallel-layout from Megatron dev on core_r0.12.1."""
+    """Partition layers explicitly across pipeline stages.
+
+    The layout string places embedding, decoder, MTP and loss layers in physical and virtual pipeline
+    stages. On Megatron versions without the native ``pipeline_model_parallel_layout`` config field,
+    legacy VPP/uneven-split arguments are derived for validation and restored afterwards. Incompatible
+    with ``--schedules-method dualpipev``, ``--pipeline-num-transformer-layers``, ``--noop-layers``,
+    ``--recompute-in-bubble``/``--recompute-in-advance``, and with ``--optimize-send-recv-comm`` when
+    the layout implies virtual stages.
+    """
 
     _STATE_ATTR = "_mindspeed_pipeline_model_parallel_layout_state"
 

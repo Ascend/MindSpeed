@@ -71,6 +71,7 @@ def _resolve_tp_group(kwargs):
             )
 
     if tp_group is not None:
+
         def group_getter():
             return tp_group
 
@@ -100,6 +101,12 @@ def _resolve_tp_group(kwargs):
 
 
 class MindSpeedCoCColumnParallelLinear(CoCColumnParallelLinearImpl, ColumnParallelLinear):
+    """ColumnParallelLinear replacement using the CoC communication-overlap implementation.
+
+    Falls back to Megatron's linear for custom TP groups and expert layers because the
+    CoC configuration is process-global.
+    """
+
     def __init__(self, *args, **kwargs):
         (
             kwargs['tp_group'],
@@ -125,6 +132,12 @@ class MindSpeedCoCColumnParallelLinear(CoCColumnParallelLinearImpl, ColumnParall
 
 
 class MindSpeedCoCRowParallelLinear(CoCRowParallelLinearImpl, RowParallelLinear):
+    """RowParallelLinear replacement using the CoC communication-overlap implementation.
+
+    Falls back to Megatron's linear for custom TP groups and expert layers because the
+    CoC configuration is process-global.
+    """
+
     def __init__(self, *args, **kwargs):
         (
             kwargs['tp_group'],

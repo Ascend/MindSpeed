@@ -21,6 +21,8 @@ from mindspeed.core.transformer.flash_attention.alibi.dot_product_attention impo
 
 
 class MindSpeedDotProductAttention(DotProductAttentionImpl, MegatronDotProductAttention):
+    """DotProductAttention patched with ALiBi positional-bias support for fused attention."""
+
     def __init__(
         self,
         config: TransformerConfig,

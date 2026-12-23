@@ -19,6 +19,7 @@ from mindspeed.core.distributed.layerzero.zero3 import LayerZeRO3
 
 
 def scale_gradients(model, scaling_factor: float):
+    """Scale gradients of a root LayerZeRO3 model in place."""
     if not (isinstance(model, LayerZeRO3) and model._is_root):
         raise ValueError(f"This func expects to be called on a LayerZeRO3 root instance, got {type(model)}")
 
@@ -28,6 +29,7 @@ def scale_gradients(model, scaling_factor: float):
 
 
 def mga_finalize_model_grads(*args, **kwargs):
+    """All-reduce token counts and normalize gradients for LayerZeRO models."""
     num_tokens = kwargs.get('num_tokens', None)
     if num_tokens is not None:
         # the number of tokens is only present on the last stage, so broadcast it

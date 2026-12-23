@@ -85,7 +85,7 @@ class PolicyGenerator:
                 candidate.end_mri_opid = -1
                 candidate.num_covered_reductions = 0
             else:
-                # 二分法查找
+                # Binary search for the MRI range covered by this candidate.
                 # find the mri with smallest opid that has opid >= start_op_id
                 start_mri_opid = self.get_closest_mri(start_op_id, cmp="ge")
                 # find the mri with largest opid that has opid < end_op_id
@@ -108,7 +108,7 @@ class PolicyGenerator:
                     )
                     if end_mri_opid > end_op_id:
                         raise ValueError("candidate.end_mri_opid should be <= end_op_id")
-                # candidate增加属性：start_mri_opid, end_mri_opid, num_covered_reductions
+                # Record start/end MRI opids and covered reduction count on the candidate.
                 if end_mri_opid < start_mri_opid:
                     candidate.start_mri_opid = -1
                     candidate.end_mri_opid = -1
@@ -116,7 +116,7 @@ class PolicyGenerator:
                 else:
                     candidate.start_mri_opid = start_mri_opid
                     candidate.end_mri_opid = end_mri_opid
-                    # 计算candidate能cover的mri的个数，通过mri_opid2idx的map算start_mri_opid和end_mri_opid之间的mri的个数
+                    # Count covered MRIs via the mri_opid2idx map.
                     candidate.num_covered_reductions = (
                         self.mri_opid2idx[end_mri_opid] - self.mri_opid2idx[start_mri_opid] + 1
                     )
@@ -205,7 +205,7 @@ class PolicyGenerator:
         detail_tensor.policy_candidate_list.append(swap_policy_candidate)
         return
 
-    # 找到FWD最后一次使用和BWD第一次使用
+    # Swap out after the last FWD use and swap in before the first BWD use.
     def select_model_tensor(self, detail_tensor: TensorInfoDetail):
         if any(op.stage.stage_type == SwapStageType.OPTIM for op in detail_tensor.used_op_list):
             return
@@ -249,9 +249,7 @@ class PolicyGenerator:
         self.peak_list.clear()
 
         def get_max_for_each_mp(mp: MemoryPeakInfo):
-            """
-            找到每个MemoryPeak区间内对应的MemoryReductionInfo当前的最大memory_reduction_need
-            """
+            """Return the MemoryReductionInfo with the largest need inside this MemoryPeak."""
             if mp.mp_mri_start_opid == -1 or mp.mp_mri_end_opid == -1:
                 return None
             start_idx = self.mri_opid2idx[mp.mp_mri_start_opid]
@@ -349,7 +347,7 @@ class PolicyGeneratorV2(PolicyGenerator):
         GB = 1024 * 1024 * 1024
         self.print_with_rank(
             f"selected optim size accumulated: {sum([tensor.size for tensor in result]) / GB:.2f} GB",
-            print_level=PrintLevel.INFO
+            print_level=PrintLevel.INFO,
         )
 
         return result
@@ -572,7 +570,7 @@ class PolicyGeneratorV2(PolicyGenerator):
                 or self.profiler_op_step.get_prev_stage(out_stage) == in_stage
                 or out_stage == in_stage
             ):
-                self.print_with_rank(f">>>>>>>>> FOUND CLOSE STAGES!! remove from policy", print_level=PrintLevel.DEBUG)
+                self.print_with_rank(">>>>>>>>> FOUND CLOSE STAGES!! remove from policy", print_level=PrintLevel.DEBUG)
             else:
                 result.append(can)
         return result

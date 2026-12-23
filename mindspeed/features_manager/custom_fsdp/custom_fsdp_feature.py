@@ -16,6 +16,14 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class CustomFSDPFeature(MindSpeedFeature):
+    """Enable Megatron FSDP.
+
+    The legacy ``use_custom_fsdp`` argument is accepted and normalized to ``use_megatron_fsdp``
+    before Megatron validation. Patches MCore FSDP gradient reduction for HCCL separate output
+    buffers; ``--fsdp-memory-compatibility`` requires optimization level >= 2 and disables extra
+    all-gather prefetch.
+    """
+
     def __init__(self):
         super().__init__('use-megatron-fsdp')
 

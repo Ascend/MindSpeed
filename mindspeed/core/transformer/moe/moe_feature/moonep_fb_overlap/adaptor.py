@@ -79,6 +79,7 @@ def _validate_optimizer(optimizer):
 
 
 def setup_wrapper(fn):
+    """Install MoonEP FB training state after Megatron creates models and optimizer."""
     # MA may pass the same callable back through another training-module alias.
     if getattr(fn, '_moonep_fb_setup_wrapped', False):
         return fn
@@ -117,6 +118,7 @@ def _close_training():
 
 
 def pretrain_wrapper(fn):
+    """Close the MoonEP FB training session after pretraining returns."""
     if getattr(fn, '_moonep_fb_pretrain_wrapped', False):
         return fn
 
@@ -132,6 +134,8 @@ def pretrain_wrapper(fn):
 
 
 def save_checkpoint_wrapper(fn):
+    """Drain the MoonEP FB session before Megatron saves a checkpoint."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         fb_session.checkpoint_drain()
@@ -141,6 +145,8 @@ def save_checkpoint_wrapper(fn):
 
 
 def destroy_model_parallel_wrapper(fn):
+    """Close MoonEP FB training resources before parallel groups are destroyed."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         _close_training()

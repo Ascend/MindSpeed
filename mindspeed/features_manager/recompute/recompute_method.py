@@ -16,8 +16,10 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class RecomputeMethodFeature(MindSpeedFeature):
-    """
-    Additional setting for recompute_feature.
+    """Register blockwise activation checkpointing.
+
+    Skipped when ``--swap-attention`` is enabled because SwapAttentionFeature installs the same
+    checkpointed-forward patch.
     """
 
     def __init__(self):
@@ -30,6 +32,7 @@ class RecomputeMethodFeature(MindSpeedFeature):
         if (getattr(args, 'recompute_method', False) and args.recompute_method == 'block') and not getattr(
             args, 'swap_attention', False
         ):
+            # SwapAttentionFeature registers the same checkpointed-forward patch when enabled.
             from mindspeed.core.memory.common import transformer_block_checkpointed_forward
 
             patch_manager.register_patch(

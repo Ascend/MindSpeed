@@ -31,6 +31,8 @@ _SUPPORT_MODEL_NAME = {"internvl2": ["vit", "gpt"], "opensoraplan1.3": ["vae", "
 
 
 class ContextKey:
+    """Key names used in the DistTrain JSON configuration."""
+
     DIST_CONFIG = 'dist_config'
     # global config keys
     MODEL_CONFIG = 'model_config'
@@ -52,9 +54,20 @@ CK = ContextKey()
 
 
 class ModelConfig:
+    """Validated rank range and parallel sizes for one sub-model in DistTrain."""
+
     def __init__(self, config_dict: dict, start_rank):
-        self._keys = {CK.NAME, CK.MODEL_INDEX, CK.WORLD_SIZE, CK.TENSOR_MODEL_PARALLEL_SIZE,
-                      CK.PIPELINE_MODEL_PARALLEL_SIZE, CK.CONTEXT_PARALLEL_SIZE, CK.FORWARD_ONLY, CK.MAIN_DP, CK.AUTO_TUNING_FLAG}
+        self._keys = {
+            CK.NAME,
+            CK.MODEL_INDEX,
+            CK.WORLD_SIZE,
+            CK.TENSOR_MODEL_PARALLEL_SIZE,
+            CK.PIPELINE_MODEL_PARALLEL_SIZE,
+            CK.CONTEXT_PARALLEL_SIZE,
+            CK.FORWARD_ONLY,
+            CK.MAIN_DP,
+            CK.AUTO_TUNING_FLAG,
+        }
         self._base_validate(config_dict)
 
         setattr(self, CK.NAME, None)
@@ -96,8 +109,9 @@ class ModelConfig:
     def _base_validate(self, ori_cfg):
         # startswith
         if any(key.startswith('_') for key in ori_cfg.keys()):
-            raise ValueError('The configuration item field cannot start with an underscore (_) '
-                             'to prevent unexpected overwriting.')
+            raise ValueError(
+                'The configuration item field cannot start with an underscore (_) to prevent unexpected overwriting.'
+            )
         # check valid key
         valid_keys = list(self._keys)
         invalid_keys = [key for key in ori_cfg if key not in valid_keys]
@@ -118,9 +132,13 @@ class ModelConfig:
         if not (isinstance(cp_size, int) and cp_size > 0):
             raise ValueError(f'`{CK.CONTEXT_PARALLEL_SIZE}` ({cp_size}) should be greater than 0')
         if world_size % (tp_size * pp_size * cp_size):
-            raise ValueError((f'`{CK.WORLD_SIZE}` ({world_size}) should be divisible by the product of '
-                              f'`{CK.TENSOR_MODEL_PARALLEL_SIZE}` ({tp_size}), `{CK.PIPELINE_MODEL_PARALLEL_SIZE}` '
-                              f'({pp_size}), and `{CK.CONTEXT_PARALLEL_SIZE}` ({cp_size})'))
+            raise ValueError(
+                (
+                    f'`{CK.WORLD_SIZE}` ({world_size}) should be divisible by the product of '
+                    f'`{CK.TENSOR_MODEL_PARALLEL_SIZE}` ({tp_size}), `{CK.PIPELINE_MODEL_PARALLEL_SIZE}` '
+                    f'({pp_size}), and `{CK.CONTEXT_PARALLEL_SIZE}` ({cp_size})'
+                )
+            )
         if CK.FORWARD_ONLY in ori_cfg and not isinstance(ori_cfg.get(CK.FORWARD_ONLY), bool):
             raise TypeError(f"The `{CK.FORWARD_ONLY}` value type must be bool.")
         if CK.AUTO_TUNING_FLAG in ori_cfg and not isinstance(ori_cfg.get(CK.AUTO_TUNING_FLAG), bool):
@@ -128,6 +146,7 @@ class ModelConfig:
 
 
 def validate_configs_world_size(args):
+    """Check that configured sub-model world sizes sum to the actual world size."""
     world_size = 0
     for cfg in _ALL_CONFIG.values():
         world_size += cfg[CK.WORLD_SIZE]
@@ -136,34 +155,43 @@ def validate_configs_world_size(args):
 
 
 def get_all_config():
+    """Return the name -> ModelConfig mapping for all sub-models."""
     return _ALL_CONFIG
 
 
 def get_all_config_size():
+    """Return the number of configured sub-models."""
     return len(_ALL_CONFIG)
 
 
 def get_rank_number_to_model_index():
+    """Return global-rank -> model-index mapping."""
     return _RANK_NUMBER_TO_MODEL_INDEX
 
 
 def get_rank_number_to_model_name():
+    """Return global-rank -> model-name mapping."""
     return _RANK_NUMBER_TO_MODEL_NAME
 
 
 def get_dist_model_name(rank: int = None, global_index: int = None) -> str:
+    """Return a sub-model name resolved by global index or rank."""
     if global_index is not None:
         if not (0 - _NUMBER_OF_MODELS <= global_index < _NUMBER_OF_MODELS):
-            raise ValueError(f'`global_index` must between `0 - _NUMBER_OF_MODELS` ({0 - _NUMBER_OF_MODELS}) '
-                             f'and `_NUMBER_OF_MODELS` ({_NUMBER_OF_MODELS})')
+            raise ValueError(
+                f'`global_index` must between `0 - _NUMBER_OF_MODELS` ({0 - _NUMBER_OF_MODELS}) '
+                f'and `_NUMBER_OF_MODELS` ({_NUMBER_OF_MODELS})'
+            )
         key = list(_ALL_CONFIG.keys())[global_index]
         index_name = _ALL_CONFIG[key][CK.NAME]
         if rank is None:
             return index_name
         else:
             if not (0 <= rank < len(_RANK_NUMBER_TO_MODEL_NAME)):
-                raise IndexError(f'{rank=} should between 0 and {len(_RANK_NUMBER_TO_MODEL_NAME)=}, '
-                                 f'check the config file and launch params')
+                raise IndexError(
+                    f'{rank=} should between 0 and {len(_RANK_NUMBER_TO_MODEL_NAME)=}, '
+                    f'check the config file and launch params'
+                )
             name = _RANK_NUMBER_TO_MODEL_NAME[rank]
             if index_name != name:
                 raise RuntimeError(f'{rank=}, `{index_name}` should equals `{name}`')
@@ -172,51 +200,60 @@ def get_dist_model_name(rank: int = None, global_index: int = None) -> str:
     if rank is None:
         rank = torch.distributed.get_rank()
     if not (0 <= rank < len(_RANK_NUMBER_TO_MODEL_NAME)):
-        raise IndexError(f'{rank=} should between 0 and {len(_RANK_NUMBER_TO_MODEL_NAME)=}, '
-                         f'check the config file and launch params')
+        raise IndexError(
+            f'{rank=} should between 0 and {len(_RANK_NUMBER_TO_MODEL_NAME)=}, check the config file and launch params'
+        )
 
     name = _RANK_NUMBER_TO_MODEL_NAME[rank]
     return name
 
 
 def get_dist_model_config(name: str = None, rank: int = None, global_index: int = None):
+    """Return the ModelConfig selected by name, rank or global model index."""
     if global_index is not None:
         if not (0 - _NUMBER_OF_MODELS <= global_index < _NUMBER_OF_MODELS):
-            raise ValueError(f'`global_index` must between `0 - _NUMBER_OF_MODELS` ({0 - _NUMBER_OF_MODELS}) '
-                             f'and `_NUMBER_OF_MODELS` ({_NUMBER_OF_MODELS})')
+            raise ValueError(
+                f'`global_index` must between `0 - _NUMBER_OF_MODELS` ({0 - _NUMBER_OF_MODELS}) '
+                f'and `_NUMBER_OF_MODELS` ({_NUMBER_OF_MODELS})'
+            )
     if name is not None:
         if rank is not None or global_index is not None:
             if name != get_dist_model_name(rank, global_index):
                 raise RuntimeError(f'{rank=}, `{name}` should equals `{get_dist_model_name(rank, global_index)}`')
     else:
         name = get_dist_model_name(rank, global_index)
-    if name not in _ALL_CONFIG.keys():
+    if name not in _ALL_CONFIG.keys():  # pylint: disable=consider-iterating-dictionary
         raise KeyError(f'{name=} not in {_ALL_CONFIG.keys()=}')
     return _ALL_CONFIG[name]
 
 
 def get_dist_model_index(rank: int = None) -> int:
+    """Return the sub-model index running on the given (or current) rank."""
     if rank is None:
         rank = torch.distributed.get_rank()
     if not (0 - len(_RANK_NUMBER_TO_MODEL_INDEX) <= rank < len(_RANK_NUMBER_TO_MODEL_INDEX)):
-        raise IndexError(f'{0 - len(_RANK_NUMBER_TO_MODEL_INDEX)=} <= {rank=} < {len(_RANK_NUMBER_TO_MODEL_INDEX)=}, '
-                         f'check the config file and launch params')
+        raise IndexError(
+            f'{0 - len(_RANK_NUMBER_TO_MODEL_INDEX)=} <= {rank=} < {len(_RANK_NUMBER_TO_MODEL_INDEX)=}, '
+            f'check the config file and launch params'
+        )
     return _RANK_NUMBER_TO_MODEL_INDEX[rank]
 
 
 def get_dist_global_model_index(rank: int = None) -> int:
+    """Return the ordered global index of the sub-model on this rank."""
     name = get_dist_model_name(rank)
     keys = _ALL_CONFIG.keys()
     return list(keys).index(name)
 
 
 def is_use_multiparam_send_recv():
+    """Whether dist-train exchanges multiple tensors per cross-sub-model send."""
     return _USE_MULTIPARAM_SEND_RECV
 
 
 def _read_json(json_path):
     try:
-        with open(json_path, mode="r") as f:
+        with open(json_path, mode="r") as f:  # pylint: disable=unspecified-encoding
             json_file = f.read()
         configs_list = json.loads(json_file)
         return configs_list
@@ -231,7 +268,9 @@ def _read_json(json_path):
 def _check_config(config_dict):
     if CK.MODEL_CONFIG not in config_dict.keys():
         raise KeyError(f"The `{CK.MODEL_CONFIG}` key does not exist in DistTrain config.")
-    if CK.USE_MULTIPARAM_SEND_RECV in config_dict.keys() and not isinstance(config_dict[CK.USE_MULTIPARAM_SEND_RECV], bool):
+    if CK.USE_MULTIPARAM_SEND_RECV in config_dict.keys() and not isinstance(
+        config_dict[CK.USE_MULTIPARAM_SEND_RECV], bool
+    ):
         raise TypeError(f"The `{CK.USE_MULTIPARAM_SEND_RECV}` value type must be bool.")
     if CK.MODEL_NAME not in config_dict.keys():
         raise KeyError(f"The `{CK.MODEL_NAME}` key does not exist in DistTrain config.")
@@ -253,8 +292,12 @@ def _check_config(config_dict):
     _ALL_DIST_MODEL_NAME = [config.get(CK.NAME) for config in config_dict[CK.MODEL_CONFIG]]
     _ALL_DIST_MODEL_CONFIG = config_dict[CK.MODEL_CONFIG]
     _AUTO_TUNING_FLAG = config_dict[CK.MODEL_CONFIG][0].get(CK.AUTO_TUNING_FLAG)
-    if not all(key in config.keys() for config in _ALL_DIST_MODEL_CONFIG for key in [CK.NAME, CK.WORLD_SIZE, CK.MODEL_INDEX]):
-        raise ValueError(f"At least three items must be configured: `{CK.NAME}`, `{CK.WORLD_SIZE}`, and `{CK.MODEL_INDEX}`.")
+    if not all(
+        key in config.keys() for config in _ALL_DIST_MODEL_CONFIG for key in [CK.NAME, CK.WORLD_SIZE, CK.MODEL_INDEX]
+    ):
+        raise ValueError(
+            f"At least three items must be configured: `{CK.NAME}`, `{CK.WORLD_SIZE}`, and `{CK.MODEL_INDEX}`."
+        )
     if not all(isinstance(name, str) for name in _ALL_DIST_MODEL_NAME):
         raise TypeError(f"The `{CK.NAME}` value type must be str.")
     if len(_ALL_DIST_MODEL_NAME) != len(set(_ALL_DIST_MODEL_NAME)):
@@ -267,23 +310,23 @@ def _check_config(config_dict):
     if not all(isinstance(index, int) for index in _ALL_DIST_MODEL_INDEX):
         raise TypeError(f"The `{CK.MODEL_INDEX}` value type must be int.")
     _ALL_DIST_MODEL_INDEX.sort()
-    if not all(_ALL_DIST_MODEL_INDEX[i] - _ALL_DIST_MODEL_INDEX[i - 1] == 1 for i in range(1, len(_ALL_DIST_MODEL_INDEX))):
+    if not all(
+        _ALL_DIST_MODEL_INDEX[i] - _ALL_DIST_MODEL_INDEX[i - 1] == 1 for i in range(1, len(_ALL_DIST_MODEL_INDEX))
+    ):
         raise ValueError(f"`{CK.MODEL_INDEX}` must be continuous.")
 
-    # 把model_index升序的name保存
+    # Sort configs by model_index so downstream rank/name mappings stay ordered.
     combined = list(zip(_ALL_DIST_MODEL_INDEX, _ALL_DIST_MODEL_CONFIG))
     combined.sort(key=lambda x: x[0])
     _, _ALL_DIST_MODEL_CONFIG = list(zip(*combined))
     if _ALL_DIST_MODEL_CONFIG[0][CK.MODEL_INDEX] < 0:
         raise ValueError(f"`{CK.MODEL_INDEX}` must start from 0.")
     if not all(name == valid for name, valid in zip(_ALL_DIST_MODEL_NAME, valid_names)) and not _AUTO_TUNING_FLAG:
-        raise ValueError(f"`{CK.NAME}` sequence is incorrect, {config_dict[CK.MODEL_NAME]} "
-                         f"model name list strictly follow the sequence [{valid_names}].")
-    if not all(
-            isinstance(config.get(CK.MAIN_DP), bool)
-            for config in _ALL_DIST_MODEL_CONFIG
-            if CK.MAIN_DP in config
-    ):
+        raise ValueError(
+            f"`{CK.NAME}` sequence is incorrect, {config_dict[CK.MODEL_NAME]} "
+            f"model name list strictly follow the sequence [{valid_names}]."
+        )
+    if not all(isinstance(config.get(CK.MAIN_DP), bool) for config in _ALL_DIST_MODEL_CONFIG if CK.MAIN_DP in config):
         raise TypeError(f"The `{CK.MAIN_DP}` value type must be bool.")
     if sum(1 for config in _ALL_DIST_MODEL_CONFIG if config.get(CK.MAIN_DP, False)) > 1:
         raise ValueError(f"Only one `{CK.MAIN_DP}` can be true.")
@@ -309,8 +352,15 @@ def _set_config(config_dict):
 
 
 def _clear_dist_config():
-    global _ALL_CONFIG, _RANK_NUMBER_TO_MODEL_NAME, _RANK_NUMBER_TO_MODEL_INDEX, _NUMBER_OF_MODELS, \
-        _USE_MULTIPARAM_SEND_RECV, _ALL_DIST_MODEL_INDEX, _ALL_DIST_MODEL_NAME, _ALL_DIST_MODEL_CONFIG
+    global \
+        _ALL_CONFIG, \
+        _RANK_NUMBER_TO_MODEL_NAME, \
+        _RANK_NUMBER_TO_MODEL_INDEX, \
+        _NUMBER_OF_MODELS, \
+        _USE_MULTIPARAM_SEND_RECV, \
+        _ALL_DIST_MODEL_INDEX, \
+        _ALL_DIST_MODEL_NAME, \
+        _ALL_DIST_MODEL_CONFIG
     _ALL_CONFIG = {}
     _RANK_NUMBER_TO_MODEL_NAME = []
     _RANK_NUMBER_TO_MODEL_INDEX = []
@@ -322,6 +372,7 @@ def _clear_dist_config():
 
 
 def merge_dist_train_args(path):
+    """Load the dist_config section from a MindSpeed-MM JSON file into globals."""
     real_path = os.path.realpath(path)
     if real_path.endswith(".json"):  # MindSpeed-MM use json config
         config = _read_json(real_path)
@@ -336,4 +387,5 @@ def merge_dist_train_args(path):
 
 
 def is_forward_only_model(name: str = None, rank: int = None, global_index: int = None):
+    """Whether the selected sub-model runs inference-only in the pipeline."""
     return get_dist_model_config(name, rank, global_index)[CK.FORWARD_ONLY]

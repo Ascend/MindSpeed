@@ -31,6 +31,14 @@ logger = logging.getLogger("mindspeed.fp8.feature")
 
 
 class NpuEnhancementFeature(MindSpeedFeature):
+    """Baseline MindSpeed NPU adaptation bundle applied unconditionally at optimization level 0.
+
+    Configures TE GEMM comparison, replaces GatedDeltaNet with the MindSpeed backend,
+    installs PTNorm, applies duplicate-allgather/count-zero/weight-decay bug fixes, and
+    keeps post-validation argument printing for non-mcore runs. Individual patches are
+    skipped when their optional dependency is unavailable.
+    """
+
     def __init__(self):
         super().__init__('npu-enhancement', optimization_level=0)
 
@@ -45,23 +53,27 @@ class NpuEnhancementFeature(MindSpeedFeature):
             type=str,
             default='fused_adamw',
             choices=['fused_adamw', 'fused_torch_adamw', 'fused_ema_adamw'],
-            help='Select from the former fused AdamW optimizer and Torch fused AdamW optimizer',
+            help='Select the fused AdamW implementation: fused_adamw (default), fused_torch_adamw or fused_ema_adamw.',
         )
         basic_group.add_argument(
             '--optimization-level',
             type=int,
             choices=[0, 1, 2],
             default=2,
-            help='0: Minimum patch set, 1: Affinity optimization, 2: Advanced acceleration',
+            help='Feature enablement threshold (default: 2): 0 minimum patch set, 1 affinity optimizations, '
+            '2 advanced acceleration.',
         )
 
         # --- From MegatronBasicFeature.register_args ---
-        basic_group.add_argument("--use-fused-rmsnorm", action='store_true', help="Use fused rmsnorm.")
-        basic_group.add_argument("--use-fused-swiglu", action='store_true', help="Use fused swiglu.")
+        basic_group.add_argument("--use-fused-rmsnorm", action='store_true', help="Use fused RMSNorm.")
+        basic_group.add_argument("--use-fused-swiglu", action='store_true', help="Use fused SwiGLU.")
 
         te_group = parser.add_argument_group(title="transformer-engine-basic")
         te_group.add_argument(
-            '--no-use-gmm-fp8', action='store_false', help='not use GMM with scaling recipe.', dest='use_gmm_fp8'
+            '--no-use-gmm-fp8',
+            action='store_false',
+            help='Disable FP8 GMM with scaling recipes; GMM FP8 is enabled by default when the recipe supports it.',
+            dest='use_gmm_fp8',
         )
         te_group.add_argument(
             '--te-comparison-with-cpu',
@@ -79,14 +91,14 @@ class NpuEnhancementFeature(MindSpeedFeature):
             '--te-gmm-mode',
             choices=['performance', 'compatible'],
             default='compatible',
-            help='Select the TE-GMM execution mode.',
+            help='TE-GMM execution mode: performance or compatible (default: compatible).',
             dest='te_gmm_mode',
         )
         te_group.add_argument(
             "--fp8-reuse-quantized-weight",
             action="store_true",
             default=False,
-            help="Reuse quantized FP8 weight tensors within one optimizer step.",
+            help="Reuse quantized FP8 weight tensors within one optimizer step (requires --fp8).",
         )
 
     # ================================================================

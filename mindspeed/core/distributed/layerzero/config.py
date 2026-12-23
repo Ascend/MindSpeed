@@ -58,6 +58,8 @@ _TP_ZERO3_PROCESS_GROUP_RANKS = None
 
 @dataclasses.dataclass
 class LayerzeroConfig:
+    """Parsed LayerZeRO YAML configuration for sharding and cast settings."""
+
     zero3_size: int = 8
     transformer_layers: Optional[Iterable[nn.Module]] = None
     backward_prefetch: Literal["BACKWARD_PRE", "BACKWARD_POST"] = 'BACKWARD_PRE'
@@ -236,6 +238,7 @@ def create_optimizer_layerzero(model, no_wd_decay_cond=None, scale_lr_cond=None,
 def layerzero_setup_model_and_optimizer(
     model_provider_func, model_type, no_wd_decay_cond=None, scale_lr_cond=None, lr_mult=1.0, checkpointing_context=None
 ):
+    """Build LayerZeRO-wrapped models and optimizer/scheduler, loading the configured checkpoint if set."""
     args = get_args()
     timers = get_timers()
     models = get_model(model_provider_func, model_type, False)
@@ -372,6 +375,8 @@ def _is_layerzero_pg_initialized():
 
 
 def layerzero_initialize_model_parallel_wrapper(initialize_model_parallel):
+    """Create LayerZeRO process groups after Megatron initializes model parallel groups."""
+
     @wraps(initialize_model_parallel)
     def wrapper(*args, **kargs):
         results = initialize_model_parallel(*args, **kargs)

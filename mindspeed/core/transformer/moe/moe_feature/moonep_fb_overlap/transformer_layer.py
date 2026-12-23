@@ -303,6 +303,40 @@ def moonep_transformer_layer_forward_backward(
     input_ids=None,
     checkpoint=False,
 ):
+    """
+    Run a paired forward/backward transformer-layer call in the MoonEP schedule.
+
+    Dispatches to the dense or MoE backend according to the layer plan, validates
+    that the call matches the compiled MoonEP step plan, optionally registers a
+    replay graph for checkpointed layers, and attaches a P2P receipt for the
+    shared pipeline forward step.
+
+    Args:
+        fwd_layer: Layer whose forward pass is executed.
+        hidden_states: Input hidden states.
+        attention_mask: Attention mask for self-attention.
+        bwd_layer_output_grad: Gradient w.r.t. the output of the paired layer.
+        bwd_layer_graph: Recorded graph of the layer to backpropagate.
+        bwd_unperm_a2a_handle: Unused for MoonEP; must be None.
+        next_bwd_layer_graph: Graph of the next layer in the plan.
+        context: Encoder hidden states for cross-attention.
+        context_mask: Mask for cross-attention.
+        rotary_pos_emb: Rotary position embeddings.
+        rotary_pos_cos: Cosine part of rotary embeddings.
+        rotary_pos_sin: Sine part of rotary embeddings.
+        rotary_pos_cos_sin: Precomputed cos/sin rotary embeddings.
+        attention_bias: Optional attention bias tensor.
+        inference_params: Inference parameters used during generation.
+        packed_seq_params: Packed sequence metadata for THD inputs.
+        pp_comm_params: Pipeline-parallel communication parameters for forward.
+        bwd_pp_comm_params: Pipeline-parallel communication parameters for backward.
+        input_ids: Token ids forwarded to hash-routing routers.
+        checkpoint: Whether the forward runs under activation checkpointing.
+
+    Returns:
+        Result tuple from the layer call, with the last element replaced by
+        the paired P2P receipt when applicable.
+    """
     if bwd_layer_graph is not None and bwd_layer_graph.checkpointed:
         bwd_layer_graph = replay_checkpointed_layer(bwd_layer_graph)
     layer, hidden = fwd_layer, hidden_states

@@ -34,6 +34,11 @@ def core_activation_recompute_forward_impl(
     per_token_scale=None,
     **kwargs,
 ):
+    """Run MLP forward, checkpointing only the activation function output on selected layers.
+
+    Shared MLP forward parameterized with Megatron fusion kernels and the RNG tracker;
+    layers not selected for recompute run the activation inline.
+    """
     del kwargs  # Megatron 0.18 accepts extension kwargs (for example padding_mask) for MLP.forward.
 
     nvtx_range_push(suffix="linear_fc1")

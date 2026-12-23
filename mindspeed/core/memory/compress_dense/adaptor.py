@@ -38,6 +38,7 @@ class ActImplementations:
 
 
 def mindspeed_compress_dense_forward(self, hidden_states, per_token_scale=None, **kwargs):
+    """``MLP.forward`` replacement that compresses dense activation tensors per ``--compress-dense``."""
     act_impls = ActImplementations(
         geglu=bias_geglu_impl,
         gelu=bias_gelu_impl,

@@ -21,6 +21,13 @@ from mindspeed.args_utils import get_full_args
 
 
 def quant_grad_param_and_grad_buffer_init_wrapper(init_func):
+    """Wrap ``_ParamAndGradBuffer.__init__`` to enable per-bucket quantized grads.
+
+    With ``--quant-grads``, grad buffers use fp16 or bf16 (``--quant-grads-dtype``); each
+    bucket gets per-gradient scale metadata (``meta.scale``/``scale_inv``) and a
+    ``quant_grad`` view on its parameters.
+    """
+
     @wraps(init_func)
     def quant_grad_param_and_grad_buffer_init(self, ddp_config, param_dtype, grad_dtype, *args, **kwargs):
         quant_args = get_full_args()
@@ -81,6 +88,12 @@ def quant_grad_param_and_grad_buffer_init_wrapper(init_func):
 
 
 def quant_grad_start_grad_sync_wrapper(start_grad_sync):
+    """Wrap ``_ParamAndGradBucketGroup.start_grad_sync`` to align quantized grad scales.
+
+    Scales are MIN-reduced across the DP group; grads whose scale changes are requantized
+    before the regular grad all-reduce runs.
+    """
+
     @wraps(start_grad_sync)
     def quant_start_grad_sync(self, force_all_reduce: Optional[bool] = False):
         quant_args = get_full_args()

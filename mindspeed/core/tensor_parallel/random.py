@@ -65,6 +65,7 @@ def _set_cuda_rng_state(new_state, device=-1, graph_safe: bool = False):
 
 
 def checkpoint_function_backward(ctx, *args):
+    """Backward runner for activation checkpointing with RNG state restoration."""
     _ = get_args()
     if not torch.autograd._is_checkpoint_valid():
         raise RuntimeError("Checkpointing is not compatible with .grad(), please use .backward() if possible")
@@ -102,6 +103,8 @@ def checkpoint_function_backward(ctx, *args):
 
 
 class CheckpointFunctionWithoutOutput(torch.autograd.Function):
+    """Autograd function that checkpoints a run function without keeping its outputs."""
+
     @staticmethod
     def forward(ctx, run_function, checkpoint, *args):
         with torch.no_grad():
@@ -125,6 +128,8 @@ class CheckpointFunctionWithoutOutput(torch.autograd.Function):
 
 
 class CheckpointWithoutOutput:
+    """Manual checkpoint manager that discards outputs and recomputes them on demand."""
+
     def __init__(self):
         self.run_function = None
         self.fwd_cpu_rng_state = None
@@ -134,6 +139,7 @@ class CheckpointWithoutOutput:
         self.fp8_recompute_state = FP8RecomputeState()
 
     def checkpoint(self, run_function, distribute_saved_activations, *args):
+        """Run the function under no_grad, save RNG state and track its outputs."""
         self.run_function = run_function
         self.autocast_state = TENPU_FP8GlobalStateManager.get_fp8_autocast_state()
 
@@ -153,10 +159,12 @@ class CheckpointWithoutOutput:
         return outputs
 
     def discard_output(self):
+        """Release device storage of the saved outputs to save memory."""
         for output in self.outputs:
             output.untyped_storage().resize_(0)
 
     def recompute(self, _, return_output=False):
+        """Re-run the function with the forward RNG state and restore output storages."""
         if not torch.autograd._is_checkpoint_valid():
             raise RuntimeError("Checkpointing is not compatible with .grad(), please use .backward() if possible")
 
@@ -204,6 +212,8 @@ class CheckpointWithoutOutput:
 
 
 class RngStateContext:
+    """Container bundling CPU, CUDA and tracker RNG states for replay."""
+
     def __init__(self, cpu_rng_state, cuda_rng_state, cuda_rng_state_tracker):
         self.fwd_cpu_rng_state = cpu_rng_state
         self.fwd_cuda_rng_state = cuda_rng_state
@@ -211,6 +221,8 @@ class RngStateContext:
 
 
 class CheckpointFunctionRipipe(torch.autograd.Function):
+    """Autograd function whose recompute step integrates with interleaved pipeline prefetch."""
+
     @staticmethod
     def forward(ctx, run_function, distribute_saved_activations, *args):
         fwd_rng_state = RngStateContext(
@@ -281,6 +293,8 @@ class CheckpointFunctionRipipe(torch.autograd.Function):
 
 
 def checkpoint_wrapper(checkpoint):
+    """Wrap Megatron's checkpoint function to enable ripipe-aware recomputation."""
+
     @wraps(checkpoint)
     def wrapper(function, distribute_saved_activations, *args):
         if not get_pipeline_checkpoint_manager().open_ri_pipe:

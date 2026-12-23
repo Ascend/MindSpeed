@@ -26,8 +26,8 @@ from megatron.core.pipeline_parallel import p2p_communication
 
 from .communicate import Shape, communicate_impl, communicate_shapes_impl
 
-# _p2p_ops在某些特性中可能被替换
-# 需要保证communiacte_shape的时候使用的是原先的版本
+# Other features may replace the module-level P2P helpers later; keep the
+# original functions so shape communication never uses a wrapped version.
 _original_batched_p2p_ops = p2p_communication._batched_p2p_ops
 _original_p2p_ops = p2p_communication._p2p_ops
 

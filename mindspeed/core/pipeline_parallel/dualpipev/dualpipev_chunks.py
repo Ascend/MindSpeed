@@ -92,6 +92,7 @@ def get_transformer_layer_offset(config: TransformerConfig, vp_stage=None, pp_ra
 
 
 def dualpipev_fp16forward(self, *inputs, **kwargs):
+    """Convert inputs/outputs for the matching DualPipeV chunk boundaries."""
     dualpipe_first_stage = mpu.is_pipeline_first_stage() and get_dualpipe_chunk() == 0
     if dualpipe_first_stage:
         inputs = fp32_to_float16(inputs, self.float16_convertor)
@@ -630,6 +631,7 @@ def train_step(
 
 
 def get_num_layers_to_build(config: TransformerConfig, vp_stage=None, pp_rank=None) -> int:
+    """Split the per-rank layer count evenly between the two DualPipeV chunks."""
     num_layers_per_pipeline_rank = config.num_layers // parallel_state.get_pipeline_model_parallel_world_size()
 
     num_layers_to_build = num_layers_per_pipeline_rank // 2
@@ -638,6 +640,8 @@ def get_num_layers_to_build(config: TransformerConfig, vp_stage=None, pp_rank=No
 
 
 def _allreduce_embedding_grads_wrapper(fn):
+    """Skip embedding all-reduce under DualPipeV, where both ends share one rank."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         if get_args().schedules_method == 'dualpipev':
@@ -654,6 +658,7 @@ def _allreduce_embedding_grads_wrapper(fn):
 
 
 def dualpipev_get_batch_on_this_tp_rank_wrapper(fn):
+    """Treat the DualPipeV first stage as the sole pipeline stage for batching."""
     signature = inspect.signature(fn)
 
     @wraps(fn)
@@ -833,6 +838,7 @@ def evaluate(
 
 
 def get_batch_on_this_tp_rank(data_iterator):
+    """Build and broadcast the batch using DualPipeV-specific stage handling."""
     args = get_args()
 
     def _broadcast(item):

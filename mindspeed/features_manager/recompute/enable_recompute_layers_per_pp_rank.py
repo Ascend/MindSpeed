@@ -16,13 +16,19 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class EnableRecomputeLayersPerPPRank(MindSpeedFeature):
+    """Make ``--recompute-num-layers`` count per pipeline-parallel rank instead of per VPP rank.
+
+    Disabled by default, so recompute counts apply to each virtual pipeline stage.
+    """
+
     def __init__(self):
         super().__init__('enable-recompute-layers-per-pp-rank')
 
     def register_args(self, parser):
         group = parser.add_argument_group(title=self.feature_name)
-        group.add_argument('--enable-recompute-layers-per-pp-rank',
-                           action='store_true', default=False,
-                           help='If enabled, --recompute-num-layers will mean the number of '
-                           'layers recomputed in each pp rank. Otherwise it means the number '
-                           'of layers recomputed in each vpp rank.')
+        group.add_argument(
+            '--enable-recompute-layers-per-pp-rank',
+            action='store_true',
+            default=False,
+            help='interpret --recompute-num-layers as layers recomputed per pipeline-parallel rank instead of per virtual pipeline rank',
+        )

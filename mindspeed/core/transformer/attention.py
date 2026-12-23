@@ -50,6 +50,8 @@ from mindspeed.core.tensor_parallel.tp_2d.parallel_linear_2d import ParallelLine
 
 @dataclass
 class SelfAttentionSubmodules:
+    """Module spec for self-attention, extended with MLA linear_qb/linear_kvb layers."""
+
     linear_qkv: Union[ModuleSpec, type] = None
     core_attention: Union[ModuleSpec, type] = None
     linear_proj: Union[ModuleSpec, type] = None
@@ -71,6 +73,12 @@ def attention_init(
     pp_layer_offset=None,
     name=None,
 ):
+    """Initialize Attention with MindSpeed's TP/2D-TP head partitioning and Ulysses/hybrid CP wrapper.
+
+    Per-partition head counts follow tp_x under --tp-2d and the TP group size otherwise;
+    core attention is wrapped with UlyssesContextAttention for Ulysses or hybrid CP
+    (including tp_y under 2D TP).
+    """
     super(Attention, self).__init__(config=config)
     if pg_collection is None:
         pg_collection = ProcessGroupCollection.use_mpu_process_groups(required_pgs=['tp', 'cp'])
@@ -142,6 +150,8 @@ def attention_init(
 
 
 def attention_init_wrapper(fn):
+    """Default num_query_groups to num_attention_heads and recompute per-partition head count."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         fn(self, *args, **kwargs)
@@ -155,6 +165,8 @@ def attention_init_wrapper(fn):
 
 
 def self_attention_init_wrapper(fn):
+    """Extend SelfAttention init with MLA projections, reset_attention_order for overlap_param_gather, and 2D-TP wiring."""
+
     @wraps(fn)
     def wrapper(
         self,
@@ -310,6 +322,8 @@ def self_attention_init_wrapper(fn):
 
 
 def attention_forward_wrapper(fn):
+    """Replace Attention.forward with the MindSpeed MLA-aware forward path."""
+
     @wraps(fn)
     def wrapper(
         self,
@@ -482,6 +496,7 @@ def attention_forward(
     *,
     inference_params=None,
 ):
+    """Attention.forward implementation shared by self- and cross-attention."""
     # For self attention we just duplicate the rotary_pos_emb if it isn't already
     if rotary_pos_emb is not None and not isinstance(rotary_pos_emb, tuple):
         rotary_pos_emb = (rotary_pos_emb,) * 2

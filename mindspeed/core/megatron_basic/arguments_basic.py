@@ -40,6 +40,8 @@ def print_after_validate_wrapper(fn):
 
 
 def print_args_wrapper(fn):
+    """Print arguments only from the post-validation call to _print_args."""
+
     @wraps(fn)
     def wrapper(title, args, after_validate=False):
         if after_validate:

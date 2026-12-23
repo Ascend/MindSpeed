@@ -18,6 +18,8 @@ from megatron.core.transformer.spec_utils import build_module
 
 
 def megatron_module_init_wrapper(fn):
+    """Pre-allocate linear_qkv before self_attention when reset_attention_order is set."""
+
     @wraps(fn)
     def wrapper(self, config):
         fn(self, config)

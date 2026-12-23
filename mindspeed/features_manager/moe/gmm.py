@@ -159,6 +159,12 @@ def te_grouped_linear_forward_wrapper(fn):
 
 
 class MoEGmmFeature(MindSpeedFeature):
+    """Use Transformer Engine grouped GEMM for MoE experts on NPU.
+
+    Requires ``--transformer-impl transformer_engine``; optional ``--gmm-gradient-accumulation-fusion``
+    requires FP16/BF16 activations.
+    """
+
     def __init__(self):
         super().__init__('moe-grouped-gemm', 2)
 
@@ -169,7 +175,7 @@ class MoEGmmFeature(MindSpeedFeature):
             "--gemm-gradient-accumulation-fusion",
             dest="gemm_gradient_accumulation_fusion",
             action='store_true',
-            help="Use gradient-accumulation-fusion in GMM.",
+            help="Fuse gradient accumulation in grouped GEMM; requires --moe-grouped-gemm and FP16/BF16.",
         )
 
     def validate_args(self, args):

@@ -19,8 +19,11 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class AutoSettingsFeature(MindSpeedFeature):
-    """
-    auto settings
+    """Run automated performance/memory settings and automated pipeline search.
+
+    Also triggered by the ``OOTB_OPTIMIZER_PARSE_ARGS``, ``OOTB_OPTIMIZER_PARSE_MODEL`` and
+    ``OOTB_OPTIMIZER_PROFILING`` environment variables. Patches pretrain, model/optimizer setup and
+    tokenizer construction; ``--save`` and ``--load`` are rejected with ``--auto-settings``.
     """
 
     def __init__(self):
@@ -66,61 +69,68 @@ class AutoSettingsFeature(MindSpeedFeature):
             "--auto-settings-work-dir",
             type=str,
             default=os.getcwd(),
-            help="Auto setting's working directory. By default current directory.",
+            help="working directory for auto settings outputs (default: current directory)",
         )
         group.add_argument(
             "--auto-settings-ranks",
             type=int,
             default=8,
-            help="The world size (# of ranks) for auto settings to search in.",
+            help="world size (# of ranks) used for auto settings search (default: 8)",
         )
         group.add_argument(
             "--auto-settings-log-level",
             type=str,
             default="info",
-            help="The world size (# of ranks) for auto settings to search in.",
+            help="logging level for auto settings (default: info)",
         )
-        group.add_argument("--target-nnodes", type=int, default=1, help="Target search nnodes for auto_settings.")
+        group.add_argument(
+            "--target-nnodes",
+            type=int,
+            default=1,
+            help="target number of nodes for auto settings search (default: 1)",
+        )
         group.add_argument(
             "--nnodes",
             type=int,
             default=1,
-            help="Number of nodes, or the range of nodes in form <minimum_nodes>:<maximum_nodes>."
-            "Will be passed into torchrun.",
+            help="number of nodes, or <minimum_nodes>:<maximum_nodes>; passed to torchrun (default: 1)",
         )
         group.add_argument(
             "--nproc-per-node",
             type=int,
             default=1,
-            help="Number of workers per node; supported values: [auto, cpu, gpu, int].Will be passed into torchrun.",
+            help="workers per node; supported values: [auto, cpu, gpu, int]; passed to torchrun (default: 1)",
         )
         group.add_argument(
             "--node-rank",
             type=int,
             default=0,
-            help="Rank of the node for multi-node distributed training.Will be passed into torchrun.",
+            help="rank of this node for multi-node training; passed to torchrun (default: 0)",
         )
         group.add_argument(
-            "--auto-settings-type", type=str, default="white", help="You should select one of [mixed, white, black]."
+            "--auto-settings-type",
+            type=str,
+            default="white",
+            help="auto settings search type: mixed, white or black (default: white)",
         )
-        group.add_argument("--prof-file", type=str, default=None, help='')
+        group.add_argument(
+            "--prof-file",
+            type=str,
+            default=None,
+            help="path to the profiling file used by auto settings (default: None)",
+        )
         group.add_argument(
             "--master-addr",
             default="127.0.0.1",
             type=str,
-            help="Address of the master node (rank 0) that only used for static rendezvous. It should "
-            "be either the IP address or the hostname of rank 0. For single node multi-proc training "
-            "the --master-addr can simply be 127.0.0.1; IPv6 should have the pattern "
-            "`[0:0:0:0:0:0:0:1]`."
-            "Will be passed into torchrun.",
+            help="address of the master node (rank 0) for static rendezvous; IP or hostname, "
+            "IPv6 uses the pattern `[0:0:0:0:0:0:0:1]`; passed to torchrun (default: 127.0.0.1)",
         )
         group.add_argument(
             "--master-port",
             default=29500,
             type=int,
-            help="Port on the master node (rank 0) to be used for communication during distributed "
-            "training. It is only used for static rendezvous."
-            "Will be passed into torchrun.",
+            help="port on the master node (rank 0) for static rendezvous; passed to torchrun (default: 29500)",
         )
 
         # add default automated-pipeline-allocation params

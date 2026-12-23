@@ -108,7 +108,7 @@ class GroupedMlpWithCompAndCommOverlapAllGather(torch.autograd.Function):
         else:
             mm1_inputs_grad = torch.matmul(act_inputs.grad, weights1.t())
 
-        # token 反重排的反向
+        # Backward of token unpermutation
         backward_func(token_unpermutation_graph, mm1_inputs_grad)
         mm1_inputs_grad.untyped_storage().resize_(0)
         _, rs_global_hidden_states_grad, rs_handle = async_reduce_scatter(
@@ -117,7 +117,7 @@ class GroupedMlpWithCompAndCommOverlapAllGather(torch.autograd.Function):
         rs_global_hidden_states_grad_with_handle = (rs_global_hidden_states_grad, rs_handle)
         ag_handle.wait()
 
-        # token 重排计算
+        # Token permutation computation
 
         (mm1_inputs, _, _) = permute(ag_inputs_tp_ep, local_map)
 

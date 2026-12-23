@@ -21,11 +21,13 @@ _GLOBAL_ATTN_MASK = None
 
 
 def set_attention_mask(attn_mask):
+    """Override the process-wide cached attention mask."""
     global _GLOBAL_ATTN_MASK
     _GLOBAL_ATTN_MASK = attn_mask
 
 
 def generate_attention_mask(config, compress, device):
+    """Generate the cached attention mask for the current sequence configuration."""
     global _GLOBAL_ATTN_MASK
     if not getattr(config, 'use_flash_attn', False):
         if config.transformer_impl == 'transformer_engine' and config.attention_mask_type == 'causal':
@@ -51,6 +53,7 @@ def generate_attention_mask(config, compress, device):
 
 
 def get_attention_mask(config):
+    """Return the cached attention mask, generating it on first use."""
     global _GLOBAL_ATTN_MASK
     if _GLOBAL_ATTN_MASK is not None:
         return _GLOBAL_ATTN_MASK

@@ -20,6 +20,11 @@ from mindspeed.core.transformer.moe.moe_feature.fb_overlap.modules.utils import 
 
 
 def swap_layer_input_init_wrapper(fn):
+    """Wrap ``TransformerLayer.__init__`` to attach the layer-input swap manager.
+
+    MTP layers are excluded because they are not part of the decoder-layer swap chain.
+    """
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         result = fn(self, *args, **kwargs)
@@ -36,6 +41,8 @@ def swap_layer_input_init_wrapper(fn):
 
 
 def swap_layer_input_forward_wrapper(fn):
+    """Wrap ``TransformerLayer.forward`` to swap the layer input and register the backward hook."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         if not hasattr(self, 'swap_manager'):
@@ -65,6 +72,8 @@ def swap_layer_input_forward_wrapper(fn):
 
 
 def swap_layer_input_fboverlap_forward_wrapper(fn):
+    """Wrap FB-overlap forward functions to swap layer input when the layer is checkpointed."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         if not hasattr(self, 'swap_manager'):
@@ -92,6 +101,10 @@ def swap_layer_input_fboverlap_forward_wrapper(fn):
 
 
 def swap_layer_input_fboverlap_1f1b_wrapper(fn):
+    """Wrap FB-overlap 1F1B forward functions to swap the current layer input and prefetch the
+    backward layer's previous input, waiting for both before and after the layer runs.
+    """
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         if not hasattr(self, 'swap_manager'):
@@ -130,6 +143,8 @@ def swap_layer_input_fboverlap_1f1b_wrapper(fn):
 
 
 def swap_layer_input_fboverlap_backward_wrapper(fn):
+    """Wrap FB-overlap transformer layer backward to prefetch and wait for the layer input swap-in."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         self = args[1].layer

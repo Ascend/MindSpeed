@@ -20,6 +20,15 @@ from mindspeed.patch_utils import MindSpeedPatchesManager
 
 
 class MLAFeature(MindSpeedFeature):
+    """Multi-head latent attention (MLA) argument mapping.
+
+    Requires optimization_level >= 2. Requires
+    --kv-lora-rank, --v-head-dim, --qk-rope-head-dim and --qk-nope-head-dim, and maps
+    --qk-nope-head-dim to qk_head_dim and --qk-rope-head-dim to qk_pos_emb_head_dim.
+    MLA runs through
+    Megatron's native implementation, so no patches are registered.
+    """
+
     def __init__(self):
         super().__init__('multi-latent-attention', optimization_level=2)
 
@@ -34,8 +43,18 @@ class MLAFeature(MindSpeedFeature):
             help='Use Multi-head Latent Attention(MLA)',
         )
         # mla arguments
-        group.add_argument('--qk-rope-head-dim', type=int, default=None, help='The qk head dim for rope')
-        group.add_argument('--qk-nope-head-dim', type=int, default=None, help='The qk head dim for only self-attn')
+        group.add_argument(
+            '--qk-rope-head-dim',
+            type=int,
+            default=None,
+            help='Per-head dimension rotated by RoPE (default: None; required for MLA).',
+        )
+        group.add_argument(
+            '--qk-nope-head-dim',
+            type=int,
+            default=None,
+            help='Per-head non-positional dimension of QK (default: None; required for MLA).',
+        )
 
     def is_need_apply(self, args):
         return (
@@ -66,6 +85,5 @@ class MLAFeature(MindSpeedFeature):
                 args.multi_latent_attention = args.multi_head_latent_attention
 
     def register_patches(self, patch_manager: MindSpeedPatchesManager, args: Namespace):
-        # MLA 走 Megatron 原生实现（TE 和 local 均由 torch_npu 保证算子可用），
-        # 不注册任何 MLA 补丁。
+        # MLA uses Megatron's native implementation with torch_npu kernels, so no patch is needed.
         return

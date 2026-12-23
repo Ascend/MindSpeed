@@ -20,6 +20,12 @@ _QUANT_STATE_CHOICES = ('fp8', 'hif8', 'mxfp8')
 
 
 class LowPrecisionOptimizerFeature(MindSpeedFeature):
+    """Enable low-precision optimizer states and/or quantized gradients for Adam.
+
+    Supports Adam only, and is incompatible with optimizer CPU offload and ``--swap-optimizer``;
+    ``--quant-grads`` is also incompatible with ``--gradient-accumulation-fusion``.
+    """
+
     def __init__(self):
         super().__init__('low-precision-optimizer', optimization_level=0)
 
@@ -69,13 +75,13 @@ class LowPrecisionOptimizerFeature(MindSpeedFeature):
                 '--quant-states',
                 choices=_QUANT_STATE_CHOICES,
                 default=None,
-                help='Select quantization format for optimizer states (default: disabled).',
+                help='quantization format for optimizer states (default: None disables state quantization)',
             )
         if '--quant-grads' not in option_strings:
             group.add_argument(
                 '--quant-grads',
                 action='store_true',
-                help='Enable gradient quantization; dtype inferred from main_grads or defaults to fp16.',
+                help='quantize gradients to fp16; incompatible with --gradient-accumulation-fusion',
             )
 
     def validate_args(self, args):

@@ -27,6 +27,12 @@ _RELEASE = False
 
 
 def save_checkpoint_layer_wise_optimizer_wrapper(func):
+    """Wrap ``save_checkpoint`` to also save per-DP-rank layer-wise optimizer state.
+
+    Applies only to ``use_layer_wise_distributed_optimizer`` with the ``torch`` checkpoint
+    format; each DP rank writes ``layer_wise_optimizer_<dp_rank>.pt`` next to the checkpoint.
+    """
+
     @wraps(func)
     def save_checkpoint_layer_wise_optimizer(*func_args, **kwargs):
         args = get_args()
@@ -55,6 +61,8 @@ def save_checkpoint_layer_wise_optimizer_wrapper(func):
 
 
 def load_base_checkpoint_layer_wise_optimizer_wrapper(func):
+    """Wrap ``_load_base_checkpoint`` to record the returned checkpoint path and release flag."""
+
     @wraps(func)
     def load_base_checkpoint_layer_wise_optimizer(*args, **kwargs):
         global _CHECKPOINT_NAME, _RELEASE
@@ -68,6 +76,13 @@ def load_base_checkpoint_layer_wise_optimizer_wrapper(func):
 
 
 def load_checkpoint_layer_wise_optimizer_wrapper(func):
+    """Wrap ``load_checkpoint`` to restore per-DP-rank layer-wise optimizer state.
+
+    For ``use_layer_wise_distributed_optimizer`` with the ``torch`` checkpoint format, the
+    inline optimizer state load is skipped and each rank loads its own state file after the
+    regular checkpoint load completes.
+    """
+
     @wraps(func)
     def load_checkpoint_layer_wise_optimizer(*func_args, **kwargs):
         global _CHECKPOINT_NAME, _RELEASE
@@ -94,6 +109,7 @@ def load_checkpoint_layer_wise_optimizer_wrapper(func):
             def load_state_dict(*_args, **_kwargs):
                 return None
 
+            # Skip Megatron's inline optimizer restore; the layer-wise state loads below.
             optimizer.load_state_dict = load_state_dict
             try:
                 result = func(*func_args, **kwargs)

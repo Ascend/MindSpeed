@@ -59,6 +59,14 @@ def _register_moonep_core_patches(patch_manager, dispatcher):
 
 
 class MoonepFeature(MindSpeedFeature):
+    """Enable the Ascend MoonEP synchronous MoE transport backend.
+
+    Selected by ``--moe-flex-dispatcher-backend moonep`` with the Flex token
+    dispatcher. Per-operation switches choose UDMA instead of MTE; the
+    zero-copy switch enforces caller-owned activation buffers. Replaced by
+    ``MoonEPFwdBwdOverlapFeature`` when ``--moe-fb-overlap`` is also enabled.
+    """
+
     def __init__(self):
         super().__init__("moonep", 2)
 

@@ -16,6 +16,13 @@ import torch
 
 
 class SwappableTensor(torch.Tensor):
+    """Lightweight Tensor subclass holding a swappable reference to a real tensor.
+
+    Only a single-element placeholder is allocated at construction so the
+    object has its own identity in the autograd graph; the real tensor is
+    attached later via ``set_tensor`` and can be moved between device and
+    pinned host memory without changing the graph's references.
+    """
 
     @classmethod
     def __new__(cls, tensor, *args, **kwargs):
@@ -65,17 +72,19 @@ class SwappableTensor(torch.Tensor):
         :return:
         """
         with torch.no_grad():
+            # Copy to host first, then release device storage; slice tensors
+            # share storage with other views so they must not be resized.
             self.inner_tensor_cpu_data = self.inner_tensor.cpu()
             self.inner_tensor.storage().resize_(0)
             self._location = "cpu"
 
     def slice_tensor_trans_to_cpu(self):
         """
-        translate slice tensor to host memory        
+        translate slice tensor to host memory
         """
         with torch.no_grad():
             self.inner_tensor_cpu_data = self.inner_tensor.cpu()
-            self._location = "cpu"        
+            self._location = "cpu"
 
     def trans_to_device(self, resize_flag):
         """
@@ -83,6 +92,7 @@ class SwappableTensor(torch.Tensor):
         :return:
         """
         with torch.no_grad():
+            # Only the storage owner resizes; slice tensors copy into shared storage.
             if resize_flag:
                 self.inner_tensor.storage().resize_(self.inner_tensor_origin_storage_size)
             if self.is_slice_tensor:
@@ -93,10 +103,9 @@ class SwappableTensor(torch.Tensor):
 
     def get_location(self):
         return self._location
-    
+
     def get_slice_tensor(self):
         return self.is_slice_tensor
-    
+
     def get_tensor_origin_storage(self):
         return self.inner_tensor_origin_storage_size * self.inner_tensor_origin_storage_ele_size
-    

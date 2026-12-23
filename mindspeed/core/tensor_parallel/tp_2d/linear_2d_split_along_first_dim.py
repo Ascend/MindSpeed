@@ -14,7 +14,7 @@
 # ============================================================================
 
 import torch
-import torch_npu
+import torch_npu  # noqa: F401
 from torch import distributed as torch_dist
 from torch.cuda.amp import custom_bwd
 from torch.cuda.amp import custom_fwd
@@ -27,17 +27,16 @@ from mindspeed.core.tensor_parallel.comm_utils import sync_gather_along_first_di
 from mindspeed.core.tensor_parallel.comm_utils import sync_reduce_scatter_along_first_dim
 
 
-
-def get_comm_domain_rank(devid, ag_size, rs_size, para_type=0):  # 在RS domain做agv2
+def get_comm_domain_rank(devid, ag_size, rs_size, para_type=0):  # all_gather_matmul_v2 inside RS domain
     if para_type == 0:  # TFTF
-        if ag_size == 2:    # RS=8, [0 1 2 ... 7], [8 9 10 ... 15]
+        if ag_size == 2:  # RS=8, [0 1 2 ... 7], [8 9 10 ... 15]
             return str(10 + devid // rs_size), devid % rs_size
-        else:               # RS=2, [0, 8], [1, 9] ... [7, 15]
+        else:  # RS=2, [0, 8], [1, 9] ... [7, 15]
             return str(20 + devid % ag_size), devid // ag_size
-    else:               # FTFT
-        if ag_size == 2:    # RS=8, [0 2 4 ... 14], [1 3 5 ... 15]
+    else:  # FTFT
+        if ag_size == 2:  # RS=8, [0 2 4 ... 14], [1 3 5 ... 15]
             return str(10 + devid % ag_size), devid // ag_size
-        else:               # RS=2, [0 1], [2 3], [4 5]...
+        else:  # RS=2, [0 1], [2 3], [4 5]...
             return str(20 + devid // rs_size), devid % rs_size
 
 
@@ -60,7 +59,7 @@ class Linear2DSplitAlongFirstDim(torch.autograd.Function):
         gradient_accumulation_fusion=False,
         enable_backward_overlap_ag_with_matmul=False,
         partition_dim=0,
-        coc_fused_kernel=False
+        coc_fused_kernel=False,
     ):
         """
         :param ctx: context to save some tensors or vars for backward use.
@@ -107,6 +106,7 @@ class Linear2DSplitAlongFirstDim(torch.autograd.Function):
                 matmul_res += bias
         elif ctx.coc_fused_kernel:
             from mindspeed.ops.lcal_functional import coc_ops, TP2DConfig
+
             inner_dim_is_ag = True
             if partition_dim == 0:
                 inner_dim_is_ag = True
@@ -115,18 +115,21 @@ class Linear2DSplitAlongFirstDim(torch.autograd.Function):
             # [s/(x*cp), b, H/y] -> [s/cp, b, H/y] -> [s/(cp*y), b, H/x]
             s, b, h = activation_input.shape
             # Convert the tensor shapes to 2D for execution compatibility
-            activation_input = activation_input.view(
-                s * b, h
-            )
+            activation_input = activation_input.view(s * b, h)
             res_shape_0 = s * ag_comm_intf.get_comm_group_world_size() // rs_comm_intf.get_comm_group_world_size()
             res_shape_1 = weight.shape[0]
-            matmul_res = torch.empty(res_shape_0, res_shape_1, dtype=activation_input.dtype, device=torch.cuda.current_device())
-            coc_ops.all_gather_matmul_reduce_scatter(activation_input, weight, matmul_res,
+            matmul_res = torch.empty(
+                res_shape_0, res_shape_1, dtype=activation_input.dtype, device=torch.cuda.current_device()
+            )
+            coc_ops.all_gather_matmul_reduce_scatter(
+                activation_input,
+                weight,
+                matmul_res,
                 TP2DConfig(
-                    ag_comm_intf.get_comm_group_world_size(),
-                    rs_comm_intf.get_comm_group_world_size(),
-                    inner_dim_is_ag),
-                bias=bias)
+                    ag_comm_intf.get_comm_group_world_size(), rs_comm_intf.get_comm_group_world_size(), inner_dim_is_ag
+                ),
+                bias=bias,
+            )
             return matmul_res.view(-1, b, res_shape_1)
         else:
             # [s/(x*cp), b, H/y] -> [s/cp, b, H/y]
@@ -159,7 +162,7 @@ class Linear2DSplitAlongFirstDim(torch.autograd.Function):
         """
         # activation_input shape: [s/(x*cp), b, h/y]
         # weight shape: [h/y, E/x]
-        activation_input, = ctx.saved_tensors
+        (activation_input,) = ctx.saved_tensors
         weight = ctx.weight
         use_bias = ctx.use_bias
         s, b, h = grad_output.shape
@@ -169,26 +172,32 @@ class Linear2DSplitAlongFirstDim(torch.autograd.Function):
         grad_output = grad_output.contiguous()
         if ctx.enable_backward_overlap_ag_with_matmul and ctx.coc_fused_kernel:
             from mindspeed.ops.lcal_functional import coc_ops, CoCConfig
+
             # prepare total activation_input for computing grad weight.
             # [s/(x*cp), b, h/y]---AG(X)--->[s/cp, b, h/y]
             activation_input = activation_input.contiguous()
             gather_input_handle, gathered_tensors = async_gather_tensors(
                 local_rank_input=activation_input, ag_comm_intf=ctx.ag_comm_intf
             )
-            
+
             # Convert the tensor shapes to 2D for execution compatibility
             grad_output = grad_output.view(s * b, h)
             ag_size = ctx.ag_comm_intf.get_comm_group_world_size()
             rs_size = ctx.rs_comm_intf.get_comm_group_world_size()
             res_shape_0 = s * b * rs_size
-            
+
             res_shape_1 = weight.shape[1]
-            partial_grad_input = torch.empty(res_shape_0, res_shape_1, dtype=grad_output.dtype, device=torch.cuda.current_device())
+            partial_grad_input = torch.empty(
+                res_shape_0, res_shape_1, dtype=grad_output.dtype, device=torch.cuda.current_device()
+            )
 
             total_grad_output = torch.empty(res_shape_0, h, dtype=grad_output.dtype, device=torch.npu.current_device())
             comm_domain, coc_rank = get_comm_domain_rank(total_grad_output.device.index, ag_size, rs_size)
             coc_ops.set_comm_config(CoCConfig(coc_rank, rs_size, comm_domain))
-            coc_ops.all_gather_matmul_v2(input1=grad_output, input2=weight, output=partial_grad_input, comm_output=total_grad_output)
+            # Fuse the all-gather with the weight matmul through the CoC op.
+            coc_ops.all_gather_matmul_v2(
+                input1=grad_output, input2=weight, output=partial_grad_input, comm_output=total_grad_output
+            )
             partial_grad_input = partial_grad_input.view(-1, b, partial_grad_input.shape[1])
         else:
             total_grad_output = sync_gather_along_first_dim(grad_output, ctx.rs_comm_intf, buffer_name="mpu-sync-tp-2d")
@@ -202,9 +211,9 @@ class Linear2DSplitAlongFirstDim(torch.autograd.Function):
             # [s/cp, b, E/x] @ [E/x, H/y]--> [s/cp, b, H/y] (partial sum)
             partial_grad_input = total_grad_output.matmul(weight).contiguous()
 
-        # Convert the tensor shapes to 2D for execution compatibility
+            # Convert the tensor shapes to 2D for execution compatibility
             sb = total_grad_output.shape[0] * total_grad_output.shape[1]
-        # [s/cp, b, E/x]--view--> [sb/cp, E/x]
+            # [s/cp, b, E/x]--view--> [sb/cp, E/x]
             total_grad_output = total_grad_output.view(sb, total_grad_output.shape[2])
 
         # [s/cp, b, H/y] (partial sum)---RS(X)--->[s/cp, b, H/(xy)] (full sum)
@@ -213,6 +222,8 @@ class Linear2DSplitAlongFirstDim(torch.autograd.Function):
         )
 
         if gather_input_handle:
+            # Wait for the activation all-gather only here so it overlaps with
+            # the reduce-scatter launched above; both precede the dW GEMM.
             gather_input_handle.wait()
 
         # [s/(x*cp), b, h/y]---AG(X)--->[s/cp, b, h/y]
@@ -221,6 +232,7 @@ class Linear2DSplitAlongFirstDim(torch.autograd.Function):
         total_activation_input = total_activation_input.view(-1, total_activation_input.shape[2])
         if ctx.gradient_accumulation_fusion:
             import fused_weight_gradient_mlp_cuda
+
             total_grad_output = total_grad_output.contiguous()
             if weight.main_grad.dtype == torch.float32:
                 fused_weight_gradient_mlp_cuda.wgrad_gemm_accum_fp32(
@@ -282,7 +294,7 @@ class Linear2DSplitAlongFirstDim(torch.autograd.Function):
         ag_overlap_comm_group = ag_overlap_comm_intf.get_comm_group()
         cur_step_tensor_to_send = part_left_tensor
 
-        # 下一次要计算的数据（本次要从上一个 rank 接收的 tensor。）
+        # Input to be consumed next step (received from the previous rank this step).
         cur_step_rcv_input = torch.empty_like(part_left_tensor)
         all_ag_res = None
         if return_ag_res:
@@ -291,12 +303,10 @@ class Linear2DSplitAlongFirstDim(torch.autograd.Function):
 
         # first_linear forward: [H/y, e/x] -> [H/(xy), e/x]
         for step in range(ag_world_sz):
-            if step < ag_world_sz - 1 and cur_ag_rank % 2 == 0:  # 偶数 rank 先发再收
+            if step < ag_world_sz - 1 and cur_ag_rank % 2 == 0:  # even ranks send first
                 torch_dist.isend(cur_step_tensor_to_send, next_rank, ag_comm_group)
-                cur_step_rcv_handle = torch_dist.irecv(
-                    cur_step_rcv_input, prev_rank, ag_overlap_comm_group
-                )
-            elif step < ag_world_sz - 1 and cur_ag_rank % 2 == 1:  # 奇数 rank 先收再发
+                cur_step_rcv_handle = torch_dist.irecv(cur_step_rcv_input, prev_rank, ag_overlap_comm_group)
+            elif step < ag_world_sz - 1 and cur_ag_rank % 2 == 1:  # odd ranks receive first
                 cur_step_rcv_handle = torch_dist.irecv(cur_step_rcv_input, prev_rank, ag_comm_group)
                 torch_dist.isend(cur_step_tensor_to_send, next_rank, ag_overlap_comm_group)
 
@@ -311,6 +321,7 @@ class Linear2DSplitAlongFirstDim(torch.autograd.Function):
             matmul_res[cur_tensor_idx] = cur_step_matmul_res
 
             if step < ag_world_sz - 1:
+                # Wait for this step's receive before reusing its buffer next step.
                 cur_step_rcv_handle.wait()
                 cur_step_tensor_to_send = cur_step_rcv_input.clone()
 
@@ -332,6 +343,8 @@ class Linear2DSplitAlongFirstDim(torch.autograd.Function):
         chunk_size = seq_len // chunk_num
         input_chunks = torch.reshape(total_input.view(chunk_size, -1, h).transpose(0, 1), (chunk_num, -1, h))
         rs_res = torch.empty((chunk_size, b, weight.size(1)), dtype=weight.dtype, device=weight.device)
+        # Launch chunked matmul + reduce-scatter asynchronously first, then wait
+        # and assemble the chunks in order below.
         for idx in range(chunk_num):
             input_chunk = input_chunks[idx].reshape(chunk_size, -1, h)
             # [s/(cp*y), b, H/y] @  [H/y, e/x]  -> [s/(cp*y), b, e/x]
@@ -340,9 +353,7 @@ class Linear2DSplitAlongFirstDim(torch.autograd.Function):
                 chunk_matmul_res += bias
 
             # [s/(cp*y), b, e/x]--rs--> [s/(cp*y*y), b, e/x]
-            rs_handle, rs_chunk = async_reduce_scatter_along_first_dim(
-                chunk_matmul_res, rs_comm_intf
-            )
+            rs_handle, rs_chunk = async_reduce_scatter_along_first_dim(chunk_matmul_res, rs_comm_intf)
             rs_chunks.append(rs_chunk)
             rs_handle_and_tmp_tensors.append((idx, rs_handle, chunk_matmul_res))
 
@@ -352,11 +363,13 @@ class Linear2DSplitAlongFirstDim(torch.autograd.Function):
             if rs_handle:
                 rs_handle.wait()
                 chunk_matmul_res_tensor.untyped_storage().resize_(0)
-                rs_res[offset:offset + sub_chunk_size] = rs_chunks[idx]
+                rs_res[offset : offset + sub_chunk_size] = rs_chunks[idx]
                 offset += sub_chunk_size
 
         # [s / (cp * y * y), b, e / x] ->  [s/(cp*y), b, e/x]
-        final_res = torch.reshape(rs_res.view(chunk_num, -1, weight.size(1)).transpose(0, 1), (chunk_size, -1, weight.size(1)))
+        final_res = torch.reshape(
+            rs_res.view(chunk_num, -1, weight.size(1)).transpose(0, 1), (chunk_size, -1, weight.size(1))
+        )
         return final_res
 
     @staticmethod
@@ -379,7 +392,7 @@ class Linear2DSplitAlongFirstDim(torch.autograd.Function):
         """
         # activation_input shape: [s/(x*cp), b, h/y]
         # weight shape: [h/y, E/x]
-        activation_input, = ctx.saved_tensors
+        (activation_input,) = ctx.saved_tensors
         weight = ctx.weight
         use_bias = ctx.use_bias
         # first we prepare the total inputs needed to compute grad_input, grad_weight.
@@ -399,7 +412,7 @@ class Linear2DSplitAlongFirstDim(torch.autograd.Function):
         rs_comm_group = rs_comm_intf.get_comm_group()
         rs_overlap_comm_group = rs_overlap_comm_intf.get_comm_group()
         cur_step_tensor_to_send = grad_output
-        # 下一次要计算的数据（本次要从上一个 rank 接收的 tensor。）
+        # Input to be consumed next step (received from the previous rank this step).
         cur_step_rcv_input = torch.empty_like(grad_output)
         # first_linear forward: [H/y, e/x] -> [H/(xy), e/x]
         # collect total_grad_output
@@ -407,12 +420,10 @@ class Linear2DSplitAlongFirstDim(torch.autograd.Function):
         grad_output_list[cur_rs_rank] = grad_output
         gather_input_handle, gathered_tensors = None, None
         for step in range(rs_world_sz):
-            if step < rs_world_sz - 1 and cur_rs_rank % 2 == 0:  # 偶数 rank 先发再收
+            if step < rs_world_sz - 1 and cur_rs_rank % 2 == 0:  # even ranks send first
                 torch_dist.isend(cur_step_tensor_to_send, next_rank, rs_comm_group)
-                cur_step_rcv_handle = torch_dist.irecv(
-                    cur_step_rcv_input, prev_rank, rs_overlap_comm_group
-                )
-            elif step < rs_world_sz - 1 and cur_rs_rank % 2 == 1:  # 奇数 rank 先收再发
+                cur_step_rcv_handle = torch_dist.irecv(cur_step_rcv_input, prev_rank, rs_overlap_comm_group)
+            elif step < rs_world_sz - 1 and cur_rs_rank % 2 == 1:  # odd ranks receive first
                 cur_step_rcv_handle = torch_dist.irecv(cur_step_rcv_input, prev_rank, rs_comm_group)
                 torch_dist.isend(cur_step_tensor_to_send, next_rank, rs_overlap_comm_group)
 
@@ -429,7 +440,8 @@ class Linear2DSplitAlongFirstDim(torch.autograd.Function):
                 cur_step_rcv_handle.wait()
                 cur_step_tensor_to_send = cur_step_rcv_input.clone()
             if step == 0:
-                # prepare total activation_input for computing grad weight.
+                # Launch the activation all-gather at step 0 so it overlaps with
+                # the remaining ring matmuls.
                 # [s/(x*cp), b, h/y]---AG(X)--->[s/cp, b, h/y]
                 activation_input = activation_input.contiguous()
                 gather_input_handle, gathered_tensors = async_gather_tensors(
@@ -450,6 +462,8 @@ class Linear2DSplitAlongFirstDim(torch.autograd.Function):
         total_grad_output = total_grad_output.view(sb, total_grad_output.shape[2])
 
         if gather_input_handle:
+            # Wait for the activation all-gather only here so it overlaps with
+            # the reduce-scatter launched above; both precede the dW GEMM.
             gather_input_handle.wait()
 
         # [s/(x*cp), b, h/y]---AG(X)--->[s/cp, b, h/y]
@@ -458,6 +472,7 @@ class Linear2DSplitAlongFirstDim(torch.autograd.Function):
         total_activation_input = total_activation_input.view(sb, total_activation_input.shape[2])
         if ctx.gradient_accumulation_fusion:
             import fused_weight_gradient_mlp_cuda
+
             total_grad_output = total_grad_output.contiguous()
             if weight.main_grad.dtype == torch.float32:
                 fused_weight_gradient_mlp_cuda.wgrad_gemm_accum_fp32(

@@ -14,21 +14,13 @@
 # limitations under the License.
 
 from typing import List
-from torch import Tensor
 
-from .transformer_block import (
-    transformer_block_backward
-)
-from .modules.utils import (
-    LayerGraph
-)
+from .transformer_block import transformer_block_backward
+from .modules.utils import LayerGraph
 
 
-
-def gpt_model_backward(
-    model_grad,
-    layer_graphs: List[LayerGraph]
-):
+def gpt_model_backward(model_grad, layer_graphs: List[LayerGraph]):
+    """Run the recorded transformer block backward for GPTModel and return its input gradient."""
     block_input_grad = transformer_block_backward(model_grad, layer_graphs)
 
     return block_input_grad

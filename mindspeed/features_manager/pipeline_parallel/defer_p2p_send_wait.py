@@ -20,6 +20,16 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class DeferP2PSendWaitFeature(MindSpeedFeature):
+    """Defer interleaved forward P2P send waits until after adjacent receives.
+
+    Enabled by default via ``--defer-p2p-send-wait`` (use
+    ``--no-defer-p2p-send-wait`` to opt out); send buffers stay alive past
+    Megatron's immediate output deallocation. Automatically disabled unless the
+    final configuration uses PP > 1 with virtual stages, overlapping P2P
+    communication, non-batched P2P and the default schedule, and no feature that
+    replaces the interleaved schedule or P2P API is enabled.
+    """
+
     def __init__(self):
         super().__init__("defer-p2p-send-wait", optimization_level=2)
 
