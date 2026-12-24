@@ -55,6 +55,7 @@
     - [Megatron MoE alltoall dispatcher分支内存优化](./features/megatron_moe/megatron-moe-zero-memory.md)
     - [MoE 固定路由](./features/megatron_moe/megatron-moe-fix-router.md)
     - [Ascend Megatron MoE GMM](./features/megatron_moe/megatron-moe-gmm.md)
+    - [Ascend MegaMoe 融合 MoE 算子](./features/megatron_moe/megamoe.md)
     - [Ascend Megatron MoE Allgather Dispatcher性能优化](./features/megatron_moe/megatron-moe-allgather-dispatcher.md)
     - [Ascend Megatron MoE Alltoall Dispatcher性能优化](./features/megatron_moe/megatron-moe-alltoall-dispatcher.md)
     - [Megatron MoE Allgather Dispatcher分支通信隐藏优化](./features/megatron_moe/megatron-moe-allgather-overlap-comm.md)

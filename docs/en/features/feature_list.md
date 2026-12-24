@@ -138,7 +138,7 @@ This document describes the features related to MindSpeed Core.
       <td><a href="../features/async-log-allreduce.md">Async Log Allreduce</a></td>
     </tr>
     <tr>
-      <td rowspan="9">Mcore MoE Features</td>
+      <td rowspan="10">Mcore MoE Features</td>
       <td><a href="../features/megatron_moe/megatron-moe-gmm.md">Ascend Megatron MoE GMM</a></td>
     </tr>
     <tr>
@@ -164,6 +164,9 @@ This document describes the features related to MindSpeed Core.
     </tr>
     <tr>
       <td><a href="../features/megatron_moe/megatron-moe-fix-router.md">MoE Fixed Routing</a></td>
+    </tr>
+    <tr>
+      <td><a href="../features/megatron_moe/megamoe.md">Ascend MegaMoe Fused MoE Operator</a></td>
     </tr>
     <tr>
       <td rowspan="4">Key Scenario</td>

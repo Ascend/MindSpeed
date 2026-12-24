@@ -45,6 +45,7 @@ from mindspeed.core.transformer.moe.moe_feature.mc2moe.legacy_a2a_token_dispatch
 from mindspeed.core.transformer.moe.moe_feature.mc2moe.token_dispatcher import MoEAlltoAllMC2TokenDispatcher
 from mindspeed.core.transformer.moe.moe_feature.mc2moe.experts import GmmExpertsMC2Impl
 from mindspeed.core.transformer.moe.moe_feature.mc2moe.moe_layer import AlltoAllMC2MoeLayer
+from mindspeed.core.transformer.moe.moe_feature.megamoe.moe_layer import MegaMoeLayer
 
 
 class MindSpeedMOEAlltoAllSEQTptoEpTokenDispatcher(All2AllSeqTp2epDispatcherImpl):
@@ -89,6 +90,12 @@ class MindSpeedAlltoAllMC2MoeLayerAdaptor(AlltoAllMC2MoeLayer, MegatronMoELayer)
 
     def __init__(self, *args, **kwargs):
         AlltoAllMC2MoeLayer.__init__(self, *args, **kwargs)
+
+
+class MindSpeedMegaMoeLayerAdaptor(MegaMoeLayer, MegatronMoELayer):
+    # MoELayer of the MegaMoe BF16 fused operator (SHMEM, fwd+bwd).
+    def __init__(self, *args, **kwargs):
+        MegaMoeLayer.__init__(self, *args, **kwargs)
 
 
 class MoEAlltoAllSEQMC2TokenDispatcherAdaptor(MoEAlltoAllSEQMC2TokenDispatcher):

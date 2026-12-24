@@ -55,6 +55,7 @@
     - [Megatron MoE Alltoall Dispatcher Memory Optimization](./features/megatron_moe/megatron-moe-zero-memory.md)
     - [MoE Fixed Router](./features/megatron_moe/megatron-moe-fix-router.md)
     - [Ascend Megatron MoE GMM](./features/megatron_moe/megatron-moe-gmm.md)
+    - [Ascend MegaMoe Fused MoE Operator](./features/megatron_moe/megamoe.md)
     - [Ascend Megatron MoE Allgather Dispatcher Performance Optimization](./features/megatron_moe/megatron-moe-allgather-dispatcher.md)
     - [Ascend Megatron MoE Alltoall Dispatcher Performance Optimization](./features/megatron_moe/megatron-moe-alltoall-dispatcher.md)
     - [Communication Overlap for Megatron MoE Allgather Dispatcher](./features/megatron_moe/megatron-moe-allgather-overlap-comm.md)
