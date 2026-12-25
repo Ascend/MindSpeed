@@ -1,4 +1,4 @@
-name: PR-pipeline_MindSpeed
+name: PR-pipeline_mindspeed
 
 concurrency:
   enable: true
@@ -43,7 +43,7 @@ stages:
             with:
               ref: refs/merge-requests/${{ env.pr_id }}/merge
               fetch-depth: 0
-          - name: Only_doc_commit
+          - name: paths-changes-filter
             id: filter
             uses: paths-changes-filter
             with:
@@ -67,7 +67,7 @@ stages:
                   - '!**/*.eddx'
                   - '!**/*.svg'
 
-          - name: set build skip flag
+          - name: Determine test scope
             id: set-skip
             run: |
               echo "changed: ${{ steps.filter.outputs.changed_files }}"
@@ -88,7 +88,7 @@ stages:
         steps:
           - name: associate-pr-comment
             uses: associate-pr-comment
-          - name: pre_pipeline
+          - name: pre-pipeline
             id: pre_pipeline
             uses: cann/.gitcode/actions/pre-pipeline@689551d6b29a77d8c2a005b8f1b3883db24820ef
             with:
@@ -126,7 +126,7 @@ stages:
               wget --no-host-directories -c --no-check-certificate https://pytorch-package.obs.cn-north-4.myhuaweicloud.com/pta-codecheck/gitleaks
               chmod +x gitleaks
               cd -
-          - name: Run pre-commit
+          - name: pre-commit
             uses: openlibing/pre-commit-action@v1.0.0
             env:
               SKIP: clang-tidy
@@ -189,6 +189,7 @@ stages:
               echo "API-Miner Success ..."
 
       sca-pr:
+        name: SCA_PR
         permissions:
           repository: read
           id-token: write
@@ -197,12 +198,13 @@ stages:
         steps:
           - name: checkout
             uses: checkout
-          - name: Run SCA PR scan
+          - name: SCA
             uses: openlibing/sca-action/sca-pr-action@v1.0.0
             with:
               project-name: MindSpeed
 
       malicious-scan:
+        name: Antipoison_PR
         permissions:
           repository: read
           id-token: write
@@ -211,7 +213,7 @@ stages:
         steps:
           - name: checkout
             uses: checkout
-          - name: Run malicious code scan
+          - name: Antipoison
             uses: openlibing/malicious-code-scan-action/malicious-code-pr-scan-action@v1.0.0
             with:
               repository-name: ${{ atomgit.repository }}
@@ -223,21 +225,21 @@ stages:
     select: selected_by_default
     jobs:
       UT-pool:
-        name: UT-pool
+        name: UT_mindspeed
         select: selected_by_default
         if: ${{ jobs.Detect_file_changes.outputs.need_build_ut == 'yes' }}
         runs-on: [ self-hosted, mindspeed, npu=8 ]
         container:
           image: swr.cn-north-4.myhuaweicloud.com/mindspeed/pr-mindspeed:910b-openeuler24.03-py3.12-torch-2.9.0-aarch64-v1
         steps:
-          - name: Checkout
+          - name: checkout
             uses: checkout
             with:
               ref: refs/merge-requests/${{ env.pr_id }}/merge
               path: CODE
               fetch-depth: 0
 
-          - name: run UT_pool
+          - name: UT_mindspeed
             run: |
               ls
               cd CODE
@@ -253,7 +255,7 @@ stages:
         container:
           image: swr.cn-north-4.myhuaweicloud.com/mindspeed/pr-mindspeed:910b-openeuler24.03-py3.12-torch-2.9.0-aarch64-v1
         steps:
-          - name: Checkout
+          - name: checkout
             uses: checkout
             with:
               ref: refs/merge-requests/${{ env.pr_id }}/merge
@@ -275,7 +277,7 @@ post:
         repository: read
         action: read
       steps:
-        - name: query_pipeline
+        - name: query-pipeline
           id: query_pipeline
           uses: cann/.gitcode/actions/query-pipeline@689551d6b29a77d8c2a005b8f1b3883db24820ef
           with:

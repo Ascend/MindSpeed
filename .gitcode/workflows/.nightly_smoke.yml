@@ -41,10 +41,10 @@ jobs:
       case-logs-fail: ${{ steps.run-nightly-smoke.outputs.case-logs-fail }}
       case-env-log-fail: ${{ steps.run-nightly-smoke.outputs.case-env-log-fail }}
     steps:
-      - name: fast_checkout
+      - name: checkout
         uses: checkout
 
-      - name: run nightly smoke test
+      - name: pytest-orch_nightly
         id: run-nightly-smoke
         uses: openlibing/test-action/pytest-orch@v1.0.10
         continue-on-error: true
@@ -59,7 +59,7 @@ jobs:
           oidc-config: ${{ secrets.OIDC_CONFIG }}
           archive-log-dir: /tmp/pytest-orch/workspace/nightly-artifacts
 
-      - name: 上传所有用例执行日志
+      - name: upload-artifact_case_logs
         id: upload-case-logs
         identifier: upload-case-logs
         if: ${{ steps.run-nightly-smoke.outputs.case-logs != '' }}
@@ -72,7 +72,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: 上传所有用例环境日志
+      - name: upload-artifact_case_env_logs
         id: upload-case-env-log
         identifier: upload-case-env-log
         if: ${{ steps.run-nightly-smoke.outputs.case-env-log != '' }}
@@ -85,7 +85,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: 上传所有失败用例执行日志
+      - name: upload-artifact_failed_case_logs
         id: upload-case-logs-fail
         identifier: upload-case-logs-fail
         if: ${{ steps.run-nightly-smoke.outputs.case-logs-fail != '' }}
@@ -98,7 +98,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: 上传所有失败用例环境日志
+      - name: upload-artifact_failed_case_env_logs
         id: upload-case-env-log-fail
         identifier: upload-case-env-log-fail
         if: ${{ steps.run-nightly-smoke.outputs.case-env-log-fail != '' }}
