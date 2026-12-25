@@ -60,6 +60,32 @@ def transformer_layer_forward_moe(
     checkpoint=False,
 ):
     # hidden_states: [s, b, h]
+    """
+    Run the MoE transformer-layer forward and record a replayable layer graph.
+
+    Executes attention, router, token permutation, async All-to-All dispatch and
+    combine, and the grouped expert MLP (with optional shared experts), releasing
+    no-longer-needed tensor storages while keeping the graphs needed by the
+    overlapped backward.
+
+    Args:
+        self: Transformer layer being executed.
+        hidden_states: Input hidden states of shape [s, b, h].
+        attention_mask: Attention mask for self-attention.
+        context: Encoder hidden states for cross-attention.
+        context_mask: Mask for cross-attention.
+        rotary_pos_emb: Rotary position embeddings.
+        rotary_pos_cos: Cosine part of rotary embeddings in interleaved format.
+        rotary_pos_sin: Sine part of rotary embeddings in interleaved format.
+        attention_bias: Optional attention bias tensor.
+        inference_params: Inference parameters used during generation.
+        packed_seq_params: Packed sequence metadata for THD inputs.
+        input_ids: Token ids forwarded to hash-routing routers.
+        checkpoint: Whether the forward runs under activation checkpointing.
+
+    Returns:
+        Tuple of (output, context, recorded layer graph).
+    """
     args = get_full_args()
     use_shared_experts = hasattr(self.mlp, 'shared_experts') and self.mlp.shared_experts is not None
     recomp_norm = getattr(args, 'recompute_norm', False)
@@ -322,6 +348,30 @@ def transformer_layer_forward_dense(
     checkpoint=False,
 ):
     # hidden_states: [s, b, h]
+    """
+    Run the dense transformer-layer forward and record a replayable layer graph.
+
+    Same layout as the MoE forward but skips token dispatching and uses the dense
+    ``mlp`` for the feed-forward block.
+
+    Args:
+        self: Transformer layer being executed.
+        hidden_states: Input hidden states of shape [s, b, h].
+        attention_mask: Attention mask for self-attention.
+        context: Encoder hidden states for cross-attention.
+        context_mask: Mask for cross-attention.
+        rotary_pos_emb: Rotary position embeddings.
+        rotary_pos_cos: Cosine part of rotary embeddings in interleaved format.
+        rotary_pos_sin: Sine part of rotary embeddings in interleaved format.
+        attention_bias: Optional attention bias tensor.
+        inference_params: Inference parameters used during generation.
+        packed_seq_params: Packed sequence metadata for THD inputs.
+        input_ids: Token ids forwarded to hash-routing routers.
+        checkpoint: Whether the forward runs under activation checkpointing.
+
+    Returns:
+        Tuple of (output, context, recorded layer graph).
+    """
     args = get_full_args()
     recomp_norm = getattr(args, 'recompute_norm', False)
     recomp_dense_mlp = getattr(args, 'recompute_dense_mlp', False) and self.training and torch.is_grad_enabled()
@@ -448,6 +498,30 @@ def transformer_layer_forward_noop(
     input_ids: Tensor = None,
     checkpoint=False,
 ):
+    """
+    Run a noop layer forward that passes hidden states through unchanged.
+
+    Used for pipeline-layout padding stages; records a ``NoopLayerGraph`` so that
+    the paired backward can also be scheduled.
+
+    Args:
+        self: Transformer layer being executed.
+        hidden_states: Input hidden states of shape [s, b, h].
+        attention_mask: Attention mask for self-attention.
+        context: Encoder hidden states for cross-attention.
+        context_mask: Mask for cross-attention.
+        rotary_pos_emb: Rotary position embeddings.
+        rotary_pos_cos: Cosine part of rotary embeddings in interleaved format.
+        rotary_pos_sin: Sine part of rotary embeddings in interleaved format.
+        attention_bias: Optional attention bias tensor.
+        inference_params: Inference parameters used during generation.
+        packed_seq_params: Packed sequence metadata for THD inputs.
+        input_ids: Token ids forwarded to hash-routing routers.
+        checkpoint: Whether the forward runs under activation checkpointing.
+
+    Returns:
+        Tuple of (output, context, recorded layer graph).
+    """
     detached_layer_input = hidden_states
     output = IdentityOPFunc.apply(detached_layer_input)
 

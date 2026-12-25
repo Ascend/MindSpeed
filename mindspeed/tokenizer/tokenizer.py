@@ -22,7 +22,7 @@ from megatron.core.datasets.megatron_tokenizer import MegatronTokenizer
 
 
 def build_tokenizer_wrapper(build_tokenizer):
-    """Initialize tokenizer."""
+    """Build the tokenizer, using MindSpeed's _AutoTokenizer for PretrainedFromHF and delegating otherwise."""
     @wraps(build_tokenizer)
     def wrapper(args, **kargs):
         if args.tokenizer_type == "PretrainedFromHF":
@@ -146,7 +146,7 @@ class _AutoTokenizer(MegatronTokenizer):
 
     @property
     def additional_special_tokens_ids(self):
-        """ All the additional special tokens you may want to use (list of strings)."""
+        """All the additional special tokens you may want to use (list of strings)."""
         return self.tokenizer.additional_special_tokens_ids
 
     @staticmethod

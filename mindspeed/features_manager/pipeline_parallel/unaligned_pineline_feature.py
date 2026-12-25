@@ -26,11 +26,11 @@ def parse_string_to_array(input_string):
         stack = []
         while tokens:
             token = tokens.pop(0)
-            if token == "[":
+            if token == "[":  # nosec B105
                 stack.append(parse(tokens))
-            elif token == "]":
+            elif token == "]":  # nosec B105
                 return stack
-            elif token == "*":
+            elif token == "*":  # nosec B105
                 multiplier = int(tokens.pop(0))
                 last_element = stack.pop()
                 stack.extend([last_element] * multiplier)
@@ -43,6 +43,12 @@ def parse_string_to_array(input_string):
 
 
 class UnalignedPipelineFeature(MindSpeedFeature):
+    """Assign custom transformer layer counts per pipeline and virtual stage.
+
+    Accepts per-PP/VPP layer counts (nested lists with ``*`` repetition are accepted). Each stage entry
+    must match the configured PP/VPP sizes and the total must not exceed ``--num-layers``. Incompatible
+    with ``--noop-layers`` and ``--num-layer-list``.
+    """
 
     def __init__(self):
         super().__init__("pipeline-num-transformer-layers")
@@ -50,7 +56,7 @@ class UnalignedPipelineFeature(MindSpeedFeature):
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument("--pipeline-num-transformer-layers", type=str,
-                           help="Set pipeline nums for transformer layers.")
+                           help="per-PP/VPP transformer layer counts, e.g. '[[2],[2]]' or '[[1,2],[2,1]]' (default: None)")
 
     def validate_args(self, args):
         self.incompatible_check(args, "noop_layers")

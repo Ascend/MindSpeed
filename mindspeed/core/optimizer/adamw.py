@@ -77,6 +77,8 @@ def adamw(
 
 
 class FusedTorchAdamW(TorchAdamW):
+    """TorchAdamW subclass that forces the fused AdamW path for single-tensor updates."""
+
     def __init__(
         self,
         params,
@@ -108,6 +110,10 @@ class FusedTorchAdamW(TorchAdamW):
 
 
 class AdamW(Optimizer):
+    """MindSpeed AdamW whose ``step`` is monkey-patched by features such as virtual optimizer
+    and compress optimizer.
+    """
+
     def __init__(
         self, params, lr=1e-3, betas=(0.9, 0.999), eps=1e-8, weight_decay=1e-2, amsgrad=False, *, maximize: bool = False
     ):
@@ -138,6 +144,7 @@ class AdamW(Optimizer):
 
     @torch.no_grad()
     def step(self, closure=None):
+        """Run one AdamW step using the fused NPU kernel."""
         loss = None
         if closure is not None:
             with torch.enable_grad():

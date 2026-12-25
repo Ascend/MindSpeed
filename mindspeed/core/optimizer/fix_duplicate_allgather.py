@@ -50,6 +50,8 @@ def start_param_sync(self, *unused, force_sync: bool = False, force_dispatch: bo
 
 
 def step_with_ready_grads_distrib_opti_wrapper(func):
+    """Wrap optimizer step to avoid duplicate all-gather by scoping start_param_sync to dense or MoE groups."""
+
     @wraps(func)
     def wrapper(*args, **kwargs):
         self = args[0]
@@ -73,6 +75,8 @@ def step_with_ready_grads_distrib_opti_wrapper(func):
 
 
 def get_megatron_optimizer_wrapper(func):
+    """Wrap ``get_megatron_optimizer`` to tag chained optimizer group types for duplicate all-gather handling."""
+
     @wraps(func)
     def wrapper(*args, **kwargs):
 
@@ -85,7 +89,7 @@ def get_megatron_optimizer_wrapper(func):
                 model_chunks = args[1]
             else:
                 return chained_optimizer
-        
+
             for optimizer in chained_optimizer.chained_optimizers:
                 optimizer.is_moe_param = 'dense'
 

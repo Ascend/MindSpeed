@@ -25,14 +25,14 @@ FP32_MIN_NORMAL = 2 ** (-FP32_EXPONENT_BIAS + 1)
 def w4a16_fake_quant(tensor, ebits, mbits, qdim=-1):
     """Fake Quantization Function
 
-        Args:
-            tensor (torch.Tensor required): The original tensor to be fake quantized.
-            ebits (int required): Number of bits assigned to the exponent in the quantization format.
-            mbits (int required): Number of bits assigned to the mantissa in the quantization format.
-            qdim  (int optional): Dimension along which quantization is applied. Default is -1, indicating the last dim.
+    Args:
+        tensor (torch.Tensor required): The original tensor to be fake quantized.
+        ebits (int required): Number of bits assigned to the exponent in the quantization format.
+        mbits (int required): Number of bits assigned to the mantissa in the quantization format.
+        qdim  (int optional): Dimension along which quantization is applied. Default is -1, indicating the last dim.
 
-        Return:
-            output (torch.Tensor): The tensor after fake quantization.
+    Return:
+        output (torch.Tensor): The tensor after fake quantization.
     """
     emax = 2 ** (ebits - 1)
     max_norm = 2 ** emax * (2 ** (mbits - 1) - 1) / 2 ** (mbits - 2)
@@ -70,6 +70,8 @@ def w4a16_fake_quant(tensor, ebits, mbits, qdim=-1):
 
 
 class W4A16FakeQuantization(Function):
+    """Autograd fake-quantization op for W4A16 QAT weights."""
+
     @staticmethod
     def forward(ctx, fp32_tensor, block_size, transpose):
         ebits, mbits = 2.0, 3.0

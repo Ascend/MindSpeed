@@ -11,3 +11,9 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+"""Balanced MoE feature.
+
+Splits experts into local and hot (replicated) groups to rebalance token load
+across expert-parallel ranks, with overlapping forward/backward layer execution
+and dedicated parallel-state initialization for hot expert groups.
+"""

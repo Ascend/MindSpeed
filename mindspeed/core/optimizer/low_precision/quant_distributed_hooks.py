@@ -21,6 +21,10 @@ from megatron.training import get_args
 
 
 def collect_main_grad_data_for_unscaling_quant(self):
+    """``DistributedOptimizer._collect_main_grad_data_for_unscaling`` replacement for quant grads.
+
+    Returns the unique param grads plus quantized-grad tensors to unscale.
+    """
     main_grads = []
     seen_ids = set()
     for group in self.optimizer.param_groups:
@@ -38,6 +42,11 @@ def collect_main_grad_data_for_unscaling_quant(self):
 
 
 def copy_model_grads_to_main_grads_quant(self):
+    """``DistributedOptimizer._copy_model_grads_to_main_grads`` replacement for quant grads.
+
+    Binds model grad shards as ``quant_grad``/``grad`` and propagates quant metadata
+    when ``--quant-grads`` is enabled.
+    """
     args = get_args()
 
     def copy_group_grads(model_groups, shard_main_groups):
@@ -65,6 +74,8 @@ def copy_model_grads_to_main_grads_quant(self):
 
 
 def ddp_make_backward_post_hook_wrapper(make_hook_func):
+    """Wrap ``DDP._make_backward_post_hook`` to accumulate grads into quantized ``main_grad``."""
+
     @wraps(make_hook_func)
     def _make_backward_post_hook(self, param: torch.nn.Parameter):
         # Use Megatron's native FP16 main_grad accumulation. This avoids the

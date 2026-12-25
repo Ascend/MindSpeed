@@ -18,6 +18,11 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class BuildTokenizerFeature(MindSpeedFeature):
+    """Support HuggingFace tokenizers for ``PretrainedFromHF``.
+
+    Requires optimization_level >= 2 and --tokenizer-name-or-path pointing to an existing local
+    path. The tokenizer path is canonicalized in validate_args.
+    """
 
     def __init__(self):
         super().__init__('tokenizer-type', optimization_level=2)
@@ -31,9 +36,9 @@ class BuildTokenizerFeature(MindSpeedFeature):
 
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument("--tokenizer-name-or-path", type=str, default=None,
-                           help="Name or path of the huggingface tokenizer.")
+                           help="Name or path of the HuggingFace tokenizer (default: None; required for PretrainedFromHF).")
         group.add_argument("--tokenizer-not-use-fast", action='store_false',
-                           help="HuggingFace tokenizer not use the fast version.")
+                           help="Configure the HuggingFace tokenizer to use the slow version; fast tokenizers are enabled by default.")
 
     def validate_args(self, args):
         tokenizer_path = getattr(args, 'tokenizer_name_or_path', None)

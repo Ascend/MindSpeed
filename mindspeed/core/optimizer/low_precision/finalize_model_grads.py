@@ -68,6 +68,7 @@ def _maybe_adjust_quant_scale(
 
 
 def _allreduce_word_embedding_grads(model: List[torch.nn.Module], config: TransformerConfig):
+    """All-reduce shared embedding grads across the embedding group with quant scale sync."""
     if (
         parallel_state.is_rank_in_embedding_group(ignore_virtual=True)
         and torch.distributed.get_world_size(parallel_state.get_embedding_group()) > 1
@@ -93,6 +94,7 @@ def _allreduce_word_embedding_grads(model: List[torch.nn.Module], config: Transf
 
 
 def _allreduce_position_embedding_grads(model: List[torch.nn.Module], config: TransformerConfig):
+    """All-reduce position embedding grads across the position embedding group with quant scale sync."""
     if (
         parallel_state.is_rank_in_position_embedding_group()
         and torch.distributed.get_world_size(parallel_state.get_position_embedding_group()) > 1
@@ -148,6 +150,7 @@ def _accumulate_quant_grad(target: torch.Tensor, source: torch.Tensor) -> None:
 
 
 def _allreduce_layernorm_grads(model: List[torch.nn.Module], config: TransformerConfig):
+    """All-reduce qk-layernorm/sequence-parallel grads across TP, syncing quant scales first."""
     if parallel_state.get_tensor_model_parallel_world_size() > 1 and (
         config.sequence_parallel or config.qk_layernorm
     ):
@@ -211,6 +214,7 @@ def _allreduce_layernorm_grads(model: List[torch.nn.Module], config: Transformer
 
 
 def _allreduce_conditional_embedding_grads(model: List[torch.nn.Module], config: TransformerConfig) -> None:
+    """All-reduce conditional-embedder grads across PP, accumulating quantized duplicates safely."""
     if parallel_state.get_pipeline_model_parallel_world_size() <= 1 or not getattr(
         config, "has_cond_embedder", False
     ):
@@ -282,6 +286,7 @@ def _allreduce_conditional_embedding_grads(model: List[torch.nn.Module], config:
 
 
 def _update_router_expert_bias(model: List[torch.nn.Module], config: TransformerConfig) -> None:
+    """Update MoE router expert bias from local token counts after the optimizer step."""
     if not getattr(config, "moe_router_enable_expert_bias", False):
         return
 

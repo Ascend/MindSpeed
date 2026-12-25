@@ -707,6 +707,8 @@ def _scatter_hccl(recv_tensor, send_tensors, source_rank, data_parallel_group):
 
 def check_param_hashes_across_dp_replicas_hccl(model: List[torch.nn.Module]) -> bool:
     # Compute per-parameter hashes on this rank.
+    """Check parameter-hash consistency across DP replicas using HCCL instead of Gloo."""
+
     params = []
     local_param_hashes = []
     for model_chunk_id, model_chunk in enumerate(model):

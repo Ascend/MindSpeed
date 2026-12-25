@@ -24,7 +24,7 @@ from mindspeed.optimizer.distrib_optimizer import (
     get_parameter_state_dp_zero,
     load_parameter_state_from_dp_zero,
 )
-from .reuse_optimizer import _copy_model_params_to_main_params 
+from .reuse_optimizer import _copy_model_params_to_main_params
 from .reuse_distrib_optimizer import (
     fp16_tensor_convert_to_fp32_tensor_dis,
     fp32_tensor_convert_to_fp16_tensor_dis,
@@ -103,6 +103,12 @@ def step_with_ready_grads(self) -> bool:
 
 # distrib
 def reuse_fp32_param_distrib_optimizer_init_wrapper(init_func):
+    """Wrap ``DistributedOptimizer.__init__`` to alias fp32 main params onto bf16 buffers.
+
+    When ``--reuse-fp32-param`` is enabled, bind the storage-reuse helpers and override
+    parameter-state get/load and fp32<->bf16 conversion methods on the instance.
+    """
+
     @wraps(init_func)
     def reuse_fp32_param_distrib_optimizer_init(*args, **kwargs):
         init_func(*args, **kwargs)
@@ -132,7 +138,7 @@ def reuse_fp32_param_distrib_optimizer_init_wrapper(init_func):
             self.get_parameter_state_dp_zero_func = self.get_parameter_state_dp_zero
             self.get_parameter_state_dp_zero = types.MethodType(get_parameter_state_dp_zero, self)
             self.fp16_tensor_convert_to_fp32_tensor = types.MethodType(fp16_tensor_convert_to_fp32_tensor_dis, self)
-            self.fp32_tensor_convert_to_fp16_tensor = types.MethodType(fp32_tensor_convert_to_fp16_tensor_dis, self)    
+            self.fp32_tensor_convert_to_fp16_tensor = types.MethodType(fp32_tensor_convert_to_fp16_tensor_dis, self)
     return reuse_fp32_param_distrib_optimizer_init
 
 
@@ -202,6 +208,8 @@ def reuse_buffer_dis(self, data_parallel_world_size):
 
 
 def optimizer_config_init_wrapper(init_func):
+    """Wrap ``OptimizerConfig.__init__`` to read ``--reuse-fp32-param`` from runtime args."""
+
     @wraps(init_func)
     def optimizer_config_init(*args, **kwargs):
         init_func(*args, **kwargs)
@@ -213,6 +221,12 @@ def optimizer_config_init_wrapper(init_func):
 
 
 def reuse_fp32_param_init_wrapper(init_func):
+    """Wrap ``Float16OptimizerWithFloat16Params.__init__`` to alias fp32 main-param storage.
+
+    Allocates bf16/residual/int32 buffers and makes fp32 main params alias their storage,
+    then binds the conversion methods used around the optimizer step.
+    """
+
     @wraps(init_func)
     def reuse_fp32_param_init(*args, **kwargs):
         init_func(*args, **kwargs)
@@ -235,7 +249,7 @@ def reuse_fp32_param_init_wrapper(init_func):
                         torch.empty((fp32_from_fp16_param.numel() * 2), dtype=torch.bfloat16, device=fp32_from_fp16_param.device))
                     int32_float32_params_this_group.append(
                         torch.empty((fp32_from_fp16_param.numel() * 1), dtype=torch.int32, device=fp32_from_fp16_param.device))
-                    self.convert_func.init_and_reuse_storage_of_tensors(fp32_from_float16_group[i],  
+                    self.convert_func.init_and_reuse_storage_of_tensors(fp32_from_float16_group[i],
                                 float16_float32_params_this_group[-1],
                                 res_float16_params_this_group[-1],
                                 float16_params_this_group[i],
@@ -247,14 +261,20 @@ def reuse_fp32_param_init_wrapper(init_func):
             self._copy_model_params_to_main_params = _copy_model_params_to_main_params
             if args.npu_deterministic:
                 self.fp16_tensor_convert_to_fp32_tensor = types.MethodType(self.convert_func.fp16_tensor_convert_to_fp32_tensor_deterministic, self)
-                self.fp32_tensor_convert_to_fp16_tensor = types.MethodType(self.convert_func.fp32_tensor_convert_to_fp16_tensor_deterministic, self)    
+                self.fp32_tensor_convert_to_fp16_tensor = types.MethodType(self.convert_func.fp32_tensor_convert_to_fp16_tensor_deterministic, self)
             else:
                 self.fp16_tensor_convert_to_fp32_tensor = types.MethodType(self.convert_func.fp16_tensor_convert_to_fp32_tensor, self)
-                self.fp32_tensor_convert_to_fp16_tensor = types.MethodType(self.convert_func.fp32_tensor_convert_to_fp16_tensor, self)    
+                self.fp32_tensor_convert_to_fp16_tensor = types.MethodType(self.convert_func.fp32_tensor_convert_to_fp16_tensor, self)
     return reuse_fp32_param_init
 
 
 def reuse_fp32_param_param_and_grad_buffer_init_wrapper(init_func):
+    """Wrap ``_ParamAndGradBuffer.__init__`` to round bucket sizes up to even.
+
+    Storage reuse aliases fp32 main params onto 2x bf16 buffers, so bucket sizes must be even
+    when ``--reuse-fp32-param`` is used with the distributed optimizer.
+    """
+
     @wraps(init_func)
     def reuse_fp32_param_param_and_grad_buffer_init(*args, **kwargs):
         global_args = get_args()
@@ -262,6 +282,7 @@ def reuse_fp32_param_param_and_grad_buffer_init_wrapper(init_func):
         if global_args.reuse_fp32_param and global_args.use_distributed_optimizer:
             def ceil_even(x):
                 return math_ceil(math_ceil(x) / 2) * 2
+            # Temporarily patch math.ceil for the duration of buffer initialization.
             math.ceil = ceil_even
         init_func(*args, **kwargs)
         if global_args.reuse_fp32_param and global_args.use_distributed_optimizer:

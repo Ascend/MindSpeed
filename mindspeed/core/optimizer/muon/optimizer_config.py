@@ -41,6 +41,8 @@ _MUON_OPTIMIZER_CONFIG_DEFAULTS = {
 
 
 def optimizer_config_init_wrapper(init_func):
+    """Wrap ``OptimizerConfig.__init__`` to populate missing Muon settings from runtime args."""
+
     @wraps(init_func)
     def optimizer_config_init(*args, **kwargs):
         init_func(*args, **kwargs)

@@ -15,6 +15,8 @@ import torch.nn as nn
 
 
 class MindSpeedTELayernorm(nn.LayerNorm):
+    """Lightweight LayerNorm replacement for Transformer Engine; zero-centered gamma is unsupported."""
+
     def __init__(self, hidden_size, eps=1e-5, sequence_parallel=False, zero_centered_gamma=False, **kwargs):
         super(MindSpeedTELayernorm, self).__init__(hidden_size, eps=eps)
         self.sequence_parallel = sequence_parallel

@@ -20,6 +20,8 @@ from mindspeed.core.optimizer.utils import _distributed_group_rank
 
 
 def distributed_optimizer_checkpoint_init_wrapper(init_func):
+    """Wrap ``DistributedOptimizer.__init__`` to rebuild checkpoint lookup in optimizer shard order."""
+
     @wraps(init_func)
     def wrapper(self, *args, **kwargs):
         init_func(self, *args, **kwargs)
@@ -40,6 +42,8 @@ def distributed_optimizer_checkpoint_init_wrapper(init_func):
 
 
 def restore_optimizer_parameter_state_wrapper(restore_func):
+    """Wrap parameter-state restore to run under ``torch.no_grad``."""
+
     @wraps(restore_func)
     def wrapper(self, model_param, tensors):
         # A native FP32 shard is a view of the trainable model parameter.

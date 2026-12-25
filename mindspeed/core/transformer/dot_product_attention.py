@@ -70,6 +70,12 @@ def dot_product_attention_init(
     softmax_scale: float = None,
     cp_comm_type: str = None,
 ):
+    """Initialize Megatron DotProductAttention with MLA and ALiBi adaptations.
+
+    Context parallelism size is temporarily reset to 1 because this implementation
+    does not support CP; MLA adjusts the projection/scale factors and ALiBi builds
+    the PSE tensor or slopes according to --alibi-fusion-attn-type.
+    """
     cp_size = config.context_parallel_size
     config.context_parallel_size = 1
 
@@ -157,6 +163,8 @@ def dot_product_attention_init(
 
 
 def dot_product_attention_init_wrapper(fn):
+    """Default num_query_groups to num_attention_heads and recompute per-partition head count."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         fn(self, *args, **kwargs)

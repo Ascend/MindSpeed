@@ -28,9 +28,14 @@ LOG = getLogger(__name__)
 
 
 class LayerZeroFeature(MindSpeedFeature):
-    """Layer Zero feature."""
+    """Enable LayerZeRO sharding and overlap for row/column parallel parameters.
 
-    def __init__(
+    Requires optimization_level >= 2. Optional LayerZeRO YAML config describes sharding and cast
+    behavior. Patches model/optimizer setup, model-parallel initialization, gradient finalization
+    and checkpoint saving.
+    """
+
+    def __init__(  # pylint: disable=useless-parent-delegation
         self,
         feature_name: str = "layerzero",
         optimization_level: int = 2,
@@ -43,11 +48,9 @@ class LayerZeroFeature(MindSpeedFeature):
             '--layerzero',
             action='store_true',
             default=False,
-            help='Use this flag to enable layerzero, including the segmentation of the parameters, gradients, and '
-                 'optimizers of the row-parallel and column-parallel models, as well as the overlap optimization of '
-                 'the gradient reduce sactter and weight all gather.')
+            help='enable LayerZeRO sharding of row/column-parallel parameters, gradients and optimizer states with reduce-scatter/weight-all-gather overlap')
         group.add_argument('--layerzero-config', type=str,
-                           help='Use this yaml file to config layerzero behaviours')
+                           help='path to the YAML file configuring LayerZeRO behavior (default: None)')
 
     def register_patches(
         self,

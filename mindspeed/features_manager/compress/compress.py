@@ -20,13 +20,17 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class CompressActivationFeature(MindSpeedFeature):
+    """Compress transformer layer activations with NPU compression to reduce activation memory."""
+
     def __init__(self):
         super().__init__('compress-activation', 2)
 
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument('--compress-activation', type=str, default='',
-                           help='Compress activation in each layer.')
+                           help='layers to compress activation (default: empty string disables it); '
+                           "'0' selects all layers, otherwise comma-separated indices or "
+                           "ranges such as '1-4,6'")
 
     def validate_args(self, args):
         if args.compress_activation != "":
@@ -50,13 +54,19 @@ class CompressActivationFeature(MindSpeedFeature):
 
 
 class CompressOptimizerFeature(MindSpeedFeature):
+    """Compress Adam optimizer states with NPU compression to reduce optimizer memory.
+
+    Requires torch_npu HanS encode/decode and ``empty_with_swapped_memory``; incompatible with
+    ``--optimizer-selection fused_ema_adamw``.
+    """
+
     def __init__(self):
         super().__init__('compress-optimizer', 2)
 
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument('--compress-optimizer', action='store_true', default=False,
-                       help='Compress optimizer states.')
+                       help='compress Adam optimizer states.')
 
     def validate_args(self, args):
         if getattr(args, "compress_optimizer", False):

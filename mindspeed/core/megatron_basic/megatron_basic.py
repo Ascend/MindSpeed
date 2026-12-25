@@ -32,6 +32,7 @@ param_group_identifier_keys = ('wd_mult', 'lr_mult', 'is_expert_parallel', 'is_d
 
 
 def _set_cuda_rng_state(new_state: torch.Tensor, device: int = -1, graph_safe: bool = False):
+    """Wrap PyTorch RNG state restore to use NPU default generators."""
     if hasattr(_C, '_cuda_setRNGState') and callable(_C._cuda_setRNGState):
         # older PyTorch
         def cb():
@@ -63,6 +64,7 @@ def _set_cuda_rng_state(new_state: torch.Tensor, device: int = -1, graph_safe: b
 
 
 def _compile_dependencies():
+    """Compile dataset index helpers on rank 0."""
     if torch.distributed.get_rank() == 0:
         start_time = time.time()
         print('> compiling dataset index builder ...')
@@ -76,6 +78,7 @@ def _compile_dependencies():
 
 
 def add_layer_norm_sp_support(config, instance):
+    """Attach the config and sequence-parallel flags expected by Megatron layer norms."""
     setattr(instance, 'config', config)
     sequence_parallel = False if not hasattr(config, 'sequence_parallel') else config.sequence_parallel
     persist_layer_norm = False if not hasattr(config, 'persist_layer_norm') else config.persist_layer_norm
@@ -86,6 +89,12 @@ def add_layer_norm_sp_support(config, instance):
 
 
 class PTNorm:
+    """Factory replacing Megatron layer norm classes with MindSpeed norm implementations.
+
+    Builds LayerNorm/RMSNorm from ``config.normalization``, using 2D-TP variants when
+    ``config.tp_2d`` is set.
+    """
+
     def __new__(cls, config, hidden_size: int, eps: float = 1e-5):
         if config.normalization == "LayerNorm":
             if getattr(config, "tp_2d", False):
@@ -124,6 +133,8 @@ class PTNorm:
 
 
 def get_device_wrapper(func):
+    """Wrap ``get_device`` to map the HCCL backend to a CUDA-compatible device object."""
+
     @wraps(func)
     def wrapper(*args, **kwargs):
         backend = torch.distributed.get_backend()
@@ -141,6 +152,7 @@ def get_device_wrapper(func):
 
 
 def get_device_arch_version():
+    """Return the NPU-reported compute capability version for Megatron checks."""
     return 8
 
 

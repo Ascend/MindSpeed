@@ -18,6 +18,12 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class FusedEmaAdamwFeature(MindSpeedFeature):
+    """Fused EMA AdamW optimizer implementation.
+
+    Replaces ``apex.optimizers.FusedAdam`` with the fused EMA AdamW implementation and, at
+    optimization level >= 2, adds EMA checkpoint and DistributedOptimizer hooks. Incompatible with
+    ``--reuse-fp32-param`` and ``--virtual-optimizer``.
+    """
 
     def __init__(self):
         super().__init__('optimizer-selection')
@@ -26,7 +32,7 @@ class FusedEmaAdamwFeature(MindSpeedFeature):
         group = parser.add_argument_group(title=self.feature_name)
 
         group.add_argument('--ema-decay', type=float, default=0.9999,
-                           help='Set ema_decay of fused_ema_adamw optimizer.')
+                           help='exponential moving average decay for fused_ema_adamw (default: 0.9999); must be within [0, 1]')
 
     def pre_validate_args(self, args):
         if args.optimizer_selection == 'fused_ema_adamw' and args.ema_decay < 0 or args.ema_decay > 1:

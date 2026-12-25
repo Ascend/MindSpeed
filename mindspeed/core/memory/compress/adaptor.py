@@ -24,13 +24,17 @@ from mindspeed.core.memory.compress.compress_activation import CompressHook, Glo
 
 
 def compress_optimizer_step(self, closure=None):
+    """``AdamW.step`` replacement that compresses optimizer states to save memory."""
     with torch.no_grad():
         loss = compress_optimizer_step_impl(self, closure)
     return loss
 
 
 def layer_forward_wrapper(forward) -> Callable:
-    """ Main enterence of adaptive activation compression.
+    """Wrap a TransformerLayer forward to compress activations on selected layers.
+
+    Layers listed in ``--compress-activation`` pack their boundary activations, register a
+    backward hook to unpack them, and read statistics periodically to refresh the PDF config.
     """
     @wraps(forward)
     def wrapper(self, *args, **kwargs):
@@ -67,7 +71,7 @@ def get_global_context() -> GlobalContext:
         config = GlobalContextConfig(
             get_moe_average_token_num(),
             get_args().num_experts,
-            filter_funcs, 
+            filter_funcs,
             async_funcs
         )
         setattr(args, "global_context", GlobalContext(config))
@@ -75,14 +79,13 @@ def get_global_context() -> GlobalContext:
 
 
 def get_statistic() -> int:
-    """ Determine whether each encoding requires re-statistical analysis of the PDF.
-    """
+    """Determine whether each encoding requires re-statistical analysis of the PDF."""
     increment = get_args().curr_iteration - get_args().iteration
     return increment <= 3 or increment % 100 == 0
 
 
 def get_moe_average_token_num() -> int:
-    """ Calculate the average number of tokens allocated per card 
+    """Calculate the average number of tokens allocated per card
     for the MoE model based on configuration.
     """
     args = get_args()
@@ -95,8 +98,7 @@ def get_absolute_order(ctx: GlobalContext) -> int:
 
 
 def filter_func(tensor: torch.Tensor) -> bool:
-    """ Exclude tensors that do not require compression.
-    """
+    """Exclude tensors that do not require compression."""
     if tensor.grad_fn is None:
         return False
     if tensor.dtype == torch.float32:

@@ -12,3 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""Adaptive recomputation for activation memory.
+
+Selectively recomputes forward activations during backward based on a memory
+solver pass, trading compute for lower peak activation memory. Submodules
+provide the solver, swap manager, prefetching, and Megatron patch helpers.
+"""

@@ -758,7 +758,7 @@ def alltoall_token_permutation_new(
     save_tensors.append(self.num_global_tokens_per_local_expert_cpu)
     moe_ctx.sort_input_by_local_experts = self.sort_input_by_local_experts
 
-    # token 重排2 input
+    # Schedule token permutation 2 ahead of expert compute, detaching the input for save/recompute.
     (global_input_tokens), global_input_tokens_detach = forward_func(alltoall_token_permutation2,
                                                                      global_input_tokens)
     save_tensors.append(global_input_tokens_detach)

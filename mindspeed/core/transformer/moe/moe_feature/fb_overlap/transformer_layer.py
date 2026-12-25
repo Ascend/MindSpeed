@@ -13,6 +13,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""Forward-backward MoE overlap feature.
+
+Records each MoE transformer layer's forward as a graph, frees activations
+early, and replays the graph during backward while overlapping All-to-All
+communication with expert computation. Public patch entry points live in the
+package ``__init__``.
+"""
+
 from contextlib import nullcontext
 import torch
 from torch import Tensor
@@ -88,6 +96,7 @@ class bwd_synchronize_check(torch.autograd.Function):
 
 
 def transformer_layer_forward(*args, **kwargs):
+    """Dispatch a transformer layer forward to its MoE, balanced-MoE, dense or noop implementation."""
     self = args[0]
     if kwargs['checkpoint']:
         checkpoint_context = torch.no_grad()
@@ -122,6 +131,7 @@ def transformer_layer_backward(
     layer_output_grad,
     layer_graph,
 ):
+    """Recompute a checkpointed layer when needed, then run its backward."""
     args = get_args()
     if layer_graph.checkpointed:
         with torch.enable_grad():
@@ -161,6 +171,7 @@ def transformer_layer_backward(
 
 
 def should_run_fb_overlap(fwd_layer, bwd_layer_graph: LayerGraph = None):
+    """Return whether forward and backward layers can overlap; both must be MoE layers."""
     fwd_is_moe = (not isinstance(fwd_layer, NoopTransformerLayer)) and hasattr(fwd_layer.mlp, 'experts')
     bwd_is_moe = (bwd_layer_graph is not None) and bwd_layer_graph.is_moe_layer
 
@@ -188,6 +199,12 @@ def transformer_layer_forward_backward_overlaping(
     input_ids: Tensor = None,
     checkpoint=False,
 ):
+    """Execute a layer forward and an optional backward graph with overlap where supported.
+
+    MoE/dense/balanced-MoE combinations pick a matching overlap kernel; noop or
+    missing backward graphs skip overlap and run forward (and backward when a graph
+    exists) sequentially.
+    """
     if (
         isinstance(fwd_layer, NoopTransformerLayer)
         or bwd_layer_graph is None
@@ -369,6 +386,7 @@ def transformer_layer_forward_backward_overlaping(
 
 
 def hc_repeat(x: torch.Tensor, enable_mhc=False, hc_mult=1):
+    """Repeat hidden states along the mHC stream dimension when mHC is enabled."""
     if enable_mhc:
         # x:[s, b, h]
         return x.unsqueeze(2).repeat(1, 1, hc_mult, 1)

@@ -38,21 +38,22 @@ ADAPTIVE_CP_MASK_LIST_SET_BY_USER = None
 ADAPTIVE_CP_GRID_MASK_SET_BY_USER = None
 
 
-# SBH -> TND
 def sbh_to_tnd(x, n):
+    """Reshape ``[s, b, n * d]`` (SBH) to ``[b * s, n, d]`` (TND)."""
     s, b, h = x.shape
     d, t = h // n, int(b * s)
     return x.transpose(0, 1).view(t, h).view(t, n, d)
 
 
-# TND -> SBH
 def tnd_to_sbh(x, b):
+    """Reshape ``[b * s, n, d]`` (TND) back to ``[s, b, n * d]`` (SBH)."""
     t, n, d = x.shape
     s, h = t // b, int(n * d)
     return x.view(b, s, n, d).transpose(0, 1).view(s, b, h)
 
 @lru_cache(maxsize=8)
 def get_selection_indices_for_tnd_softmax_update(t, n, sub_seq_len):
+    """Cache indices selecting the previous-window softmax stats in TND order."""
     full_indices = list(range(t * n))
     cur_seq_start_idx = 0
     indices = []
@@ -63,12 +64,13 @@ def get_selection_indices_for_tnd_softmax_update(t, n, sub_seq_len):
             end = seq_start + seq_len * 2 * (i + 1)
             indices.extend(full_indices[start:end])
         seq_start += seq_len * n * 2
-    
+
     return torch.tensor(indices)
 
 
 def flatten_softmax(x, sub_seq_len):
-    orig_shape = x.shape 
+    """Reorder TND softmax stats into flattened per-subsequence order."""
+    orig_shape = x.shape
     section_len = [s * orig_shape[1] for s in sub_seq_len]
     splits = x.view(-1, orig_shape[-1]).split(section_len, dim=0)
     merged = [item.view(orig_shape[1], -1, orig_shape[-1]).transpose(0, 1) for item in splits]
@@ -77,7 +79,8 @@ def flatten_softmax(x, sub_seq_len):
 
 
 def unflatten_softmax(x, sub_seq_len):
-    orig_shape = x.shape 
+    """Inverse of :func:`flatten_softmax`."""
+    orig_shape = x.shape
     section_len = [s * orig_shape[1] for s in sub_seq_len]
     splits = x.view(-1, orig_shape[-1]).split(section_len, dim=0)
     merged = [item.view(-1, orig_shape[1], orig_shape[-1]).transpose(0, 1) \
@@ -88,6 +91,7 @@ def unflatten_softmax(x, sub_seq_len):
 
 def forward_update_without_fused(prev_attn_out, prev_softmax_max, prev_softmax_sum,
                                  cur_attn_out, cur_softmax_max, cur_softmax_sum, actual_seq_qlen=None, layout='SBH'):
+    """Merge ring-attention partials on the framework path without fused NPU ops."""
     if layout == 'TND':
         cur_softmax_max = flatten_softmax(cur_softmax_max, actual_seq_qlen)
         cur_softmax_sum = flatten_softmax(cur_softmax_sum, actual_seq_qlen)
@@ -132,6 +136,8 @@ def forward_update_without_fused(prev_attn_out, prev_softmax_max, prev_softmax_s
 
 
 class RingP2P:
+    """Ring topology helper for exchanging K/V blocks between ring CP ranks."""
+
     def __init__(self, ring_global_ranks, group, group_for_send_recv_overlap=None, is_backward=False) -> None:
         self.group = group
         self.group_for_send_recv_overlap = group
@@ -152,6 +158,8 @@ class RingP2P:
     def async_send_recv(self, orig_send_tensor, orig_recv_tensor, shapes=None):
         send_tensor, recv_tensor = orig_send_tensor, orig_recv_tensor
 
+        # List-based K/V transfer handles MLA, where K and V have different head
+        # dimensions (qk_head_dim vs v_head_dim) and cannot be concatenated.
         enable_mla = isinstance(orig_send_tensor, (list, tuple))
         if enable_mla:
             if shapes is not None:
@@ -207,7 +215,7 @@ class RingP2P:
             # to prevent data races or corrupted memory.
             orig_recv_tensor[0] = recv_tensor[:k_numel].view(*k_shape)  # [k_numel] -> k_shape
             orig_recv_tensor[1] = recv_tensor[k_numel:].view(*v_shape)  # [v_numel] -> v_shape
-    
+
     def wait(self):
         if len(self.send_recv_ops) > 0:
             for op in self.send_recv_ops:
@@ -256,13 +264,11 @@ def forward_update(prev_attn_out, prev_softmax_max, prev_softmax_sum,
     _args = get_args()
     if hasattr(_args, 'use_fused_ring_attention_update') and _args.use_fused_ring_attention_update:
         def accumulate_list(input_list):
-            """
-            借助numpy库将列表转换为numpy数组进行元素累加，再转换回列表并在开头添加0
-            """
+            """Compute cumulative endpoints with a leading 0 via numpy."""
             np_array = np.array(input_list)
             cumsum_result = np.cumsum(np_array)
             return torch.tensor([0] + list(cumsum_result), dtype=torch.int64).to(prev_attn_out.device)
-        
+
         if layout == "TND":
             actual_seq_qlen = accumulate_list(actual_seq_qlen)
         return npu_ring_attention_update(prev_attn_out, prev_softmax_max, prev_softmax_sum, cur_attn_out,
@@ -273,6 +279,7 @@ def forward_update(prev_attn_out, prev_softmax_max, prev_softmax_sum,
 
 
 def tnd_out_update(q_block_id, kv_block_id, cur_attn_outs, global_attn_outs, q_index, softmax_indices, cur_sub_out_seq_len):
+    """Merge ring partials for one Q/KV block pair in TND layout."""
     cur_attn_out, cur_softmax_max, cur_softmax_sum = cur_attn_outs[0], cur_attn_outs[1], cur_attn_outs[2]
     attn_out, softmax_max, softmax_sum, rng_states = global_attn_outs
 
@@ -305,11 +312,12 @@ def tnd_out_update(q_block_id, kv_block_id, cur_attn_outs, global_attn_outs, q_i
         softmax_max = softmax_max.view(-1, 8).index_copy(0, softmax_indices, softmax_max_updated.view(-1, 8)).view(-1, n, 8)
         softmax_sum = softmax_sum.view(-1, 8).index_copy(0, softmax_indices, softmax_sum_updated.view(-1, 8)).view(-1, n, 8)
 
-    
+
     return [attn_out, softmax_max, softmax_sum, rng_states]
 
 
 def causal_out_update(q_block_id, kv_block_id, cur_attn_outs, global_attn_outs):
+    """Merge ring partials for causal masks in SBH layout."""
     cur_attn_out, cur_softmax_max, cur_softmax_sum = cur_attn_outs[0], cur_attn_outs[1], cur_attn_outs[2]
     attn_out, softmax_max, softmax_sum, rng_states = global_attn_outs
     layout = 'SBH'
@@ -348,11 +356,12 @@ def causal_out_update(q_block_id, kv_block_id, cur_attn_outs, global_attn_outs):
                                         softmax_max.shape[-1])
         softmax_sum = softmax_sum.view(softmax_sum.shape[0], softmax_sum.shape[1], -1,
                                         softmax_sum.shape[-1])
-    
+
     return [attn_out, softmax_max, softmax_sum, rng_states]
 
 
 def general_out_update(q_block_id, kv_block_id, cur_attn_outs, global_attn_outs):
+    """Merge ring partials for general masks in SBH layout."""
     cur_attn_out, cur_softmax_max, cur_softmax_sum = cur_attn_outs[0], cur_attn_outs[1], cur_attn_outs[2]
     attn_out, softmax_max, softmax_sum, rng_states = global_attn_outs
     layout = 'SBH'
@@ -367,29 +376,29 @@ def general_out_update(q_block_id, kv_block_id, cur_attn_outs, global_attn_outs)
             cur_attn_out, cur_softmax_max, cur_softmax_sum, layout=layout
         )
         attn_out, softmax_max, softmax_sum = attn_out_updated, softmax_max_updated, softmax_sum_updated
-    
+
     return [attn_out, softmax_max, softmax_sum, rng_states]
 
-        
+
 class SchedulingInfo:
     def __init__(self, round_idx, recv_q_src: int = -1, recv_kv_src: int = -1, recv_o_src: list = None,
                  send_q_dst=None, send_kv_dst: list = None, send_o_dst: int = -1, comm_unit_limit=6):
         self.round_idx = round_idx
-        self.recv_q_src = recv_q_src  # 下一轮计算需要的来自别处的Q，-1代表不需要
-        self.recv_kv_src = recv_kv_src  # 下一轮计算需要的来自别处的KV，-1代表不需要
-        self.recv_o_src = [] if recv_o_src is None else recv_o_src  # 本轮计算中哪些device帮本机算了
-        self.send_q_dst = [] if send_q_dst is None else send_q_dst  # 下一轮计算中哪些device需要本机的Q
-        self.send_kv_dst = [] if send_kv_dst is None else send_kv_dst  # 下一轮计算中哪些device需要本机的KV
-        self.send_o_dst = send_o_dst  # 本轮计算帮哪个device算
+        self.recv_q_src = recv_q_src  # Q received from another device for the next round; -1 means none
+        self.recv_kv_src = recv_kv_src  # KV received from another device for the next round; -1 means none
+        self.recv_o_src = [] if recv_o_src is None else recv_o_src  # Devices that helped this device compute in the current round
+        self.send_q_dst = [] if send_q_dst is None else send_q_dst  # Devices that need this device's Q in the next round
+        self.send_kv_dst = [] if send_kv_dst is None else send_kv_dst  # Devices that need this device's KV in the next round
+        self.send_o_dst = send_o_dst  # Device on whose behalf this device computed in the current round
         self.comm_unit_limit = comm_unit_limit
         self.cnt_comm_unit_forward = -1
         self.check_eligibility()
 
     def check_eligibility(self):
-        # 检查不能同时收Q和KV
+        # A round cannot receive both Q and KV
         if self.recv_q_src > -1 and self.recv_kv_src > -1:
             raise ValueError("only receive one of q and kv in a single round")
-        # 检查总通信量是否符合限制
+        # Verify that total communication units stay within the limit
         self.count_comm_units()
         if self.cnt_comm_unit_forward > self.comm_unit_limit:
             raise ValueError(f"comm unit exceed limit: round {self.round_idx}, device {torch.npu.current_device()}")
@@ -401,7 +410,7 @@ class SchedulingInfo:
 
 
 def coarsen_attn_mask_npu(attn_mask, coarse_ratio):
-    # 输出mask中0为需要计算的，1为不需要计算的
+    # In the output mask, 0 marks positions to compute and 1 marks positions to skip
     orig_size = attn_mask.shape[0]
     attn_mask_reshaped = (~attn_mask)
     attn_mask_reshaped = attn_mask_reshaped.view(orig_size // coarse_ratio, coarse_ratio,
@@ -482,23 +491,23 @@ def process_single_scheduling_info(local_rank, device_num, round_idx, round_sche
         rank_list = get_context_parallel_global_ranks()
     else:
         rank_list = get_context_parallel_for_hybrid_ring_global_ranks()
-    for execute_device_id, task_id in enumerate(round_scheduling_info):  # 当前任务和实际执行当前任务的设备
+    for execute_device_id, task_id in enumerate(round_scheduling_info):  # Current task and device that actually executes it
         if task_id == -1:
             continue
-        origin_device_id = rank_list[int(task_id / device_num)]  # 原本应该执行当前任务的设备
-        kv_device_id = rank_list[task_id % device_num]  # 存储当前任务kv的设备
+        origin_device_id = rank_list[int(task_id / device_num)]  # Device that originally owns the current task
+        kv_device_id = rank_list[task_id % device_num]  # Device that stores the KV for the current task
         execute_device_id = rank_list[execute_device_id]
-        if execute_device_id != origin_device_id:  # 需要收发qo
-            if execute_device_id == local_rank:  # 当前rank对应的device是执行任务的device
+        if execute_device_id != origin_device_id:  # Q/O transfer is needed
+            if execute_device_id == local_rank:  # This rank is the device executing the task
                 processed_scheduling_info[round_idx].recv_q_src = origin_device_id
                 processed_scheduling_info[round_idx + 1].send_o_dst = origin_device_id
-            elif origin_device_id == local_rank:  # 当前rank对应的device是原始的device
+            elif origin_device_id == local_rank:  # This rank is the device that originally owns the task
                 processed_scheduling_info[round_idx].send_q_dst.append(execute_device_id)
                 processed_scheduling_info[round_idx + 1].recv_o_src.append(execute_device_id)
-        else:  # 需要收发kv
-            if execute_device_id == local_rank:  # 当前rank对应的device是执行任务的device
+        else:  # KV transfer is needed
+            if execute_device_id == local_rank:  # This rank is the device executing the task
                 processed_scheduling_info[round_idx].recv_kv_src = kv_device_id
-            elif kv_device_id == local_rank:  # 当前rank对应的device是存储kv的device
+            elif kv_device_id == local_rank:  # This rank is the device storing the KV
                 processed_scheduling_info[round_idx].send_kv_dst.append(execute_device_id)
     processed_scheduling_info[round_idx].check_eligibility()
 
@@ -660,7 +669,7 @@ class AdaptiveCpOps:
         if args.attention_mask_on_cpu != (attn_mask.device.type == 'cpu'):
             raise RuntimeError("args.attention_mask_on_cpu does not match the device of set attention mask")
 
-        # 生成重映射后的序列和重排后的gird mask，输出tensor(npu/cpu) opt_grid_mask和list opt_seq
+        # Generate the remapped sequence and reordered grid mask (opt_grid_mask tensor and opt_seq list)
         if not args.adaptive_cp_only_reschedule:
             if args.adaptive_cp_dynamic_attn_mask or CACHED_GRID_MASK is None:
                 opt_grid_mask, opt_seq = self.adaptive_remap(attn_mask, cp_size)
@@ -676,7 +685,7 @@ class AdaptiveCpOps:
             else:
                 opt_grid_mask = CACHED_GRID_MASK
 
-        # 生成调度方案
+        # Generate the communication schedule
         opt_scheduling = adaptive_reschedule_task(opt_grid_mask, cp_size)
 
         return opt_seq, opt_scheduling
@@ -718,18 +727,21 @@ class AdaptiveCpOps:
 
         CACHED_MASK_LIST = mask_list
         return mask_list
-        
+
 
 def round_up(x, n):
+    """Round each element of ``x`` up to the nearest multiple of ``n``."""
     return (x + n - 1) // n * n
 
 
 def divisible(tensor, divisor):
+    """Whether every element of ``tensor`` is divisible by ``divisor``."""
     rem = tensor % divisor
     return torch.all(rem == 0).item()
 
 
 def pad_data(actual_seq_len, batch, cp_size, tp_size):
+    """Pad each EOD document in ``batch`` to ``lcm(2, tp_size) * cp_size``."""
     from math import lcm
     pad_to = lcm(2, tp_size) * cp_size
 

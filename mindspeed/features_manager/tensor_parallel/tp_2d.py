@@ -18,6 +18,13 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class TP2dFeature(MindSpeedFeature):
+    """2D tensor parallelism that replaces Megatron's 1D TP.
+
+    Requires tensor_model_parallel_size = tp_x * tp_y and CP algorithm megatron_cp_algo or
+    ulysses_cp_algo; megatron_cp_algo requires --use-flash-attn, otherwise CP falls back to
+    ulysses_cp_algo. Incompatible with --sequence-parallel, --use-fused-rmsnorm, --use-nanopipe,
+    --use-ascend-coc and MoE (expert_model_parallel_size > 1).
+    """
 
     def __init__(self):
         super().__init__('tp-2d')
@@ -25,17 +32,17 @@ class TP2dFeature(MindSpeedFeature):
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument('--tp-2d', action='store_true', default=False,
-                           help='use use-2d-tp to replace megatron-style tensor parallel')
+                           help='Enable 2D tensor parallelism instead of Megatron 1D tensor parallel.')
         group.add_argument('--tp-x', type=int, default=1,
-                           help='the fist dim tensor parallel size for Linear')
+                           help='First-dimension tensor parallel size for linear layers (default: 1).')
         group.add_argument('--tp-y', type=int, default=1,
-                           help='the second dim tensor parallel size for Linear')
+                           help='Second-dimension tensor parallel size for linear layers (default: 1).')
         group.add_argument('--enable-overlap-ag-with-matmul', action='store_true', default=False,
-                           help='use enable-overlap-ag-with-matmul to overlap all-gather with matmul')
+                           help='Overlap all-gather with matmul in forward.')
         group.add_argument('--enable-overlap-matmul-with-rs', action='store_true', default=False,
-                           help='use enable-overlap-matmul-with-rs to overlap matmul with reduce-scatter')
+                           help='Overlap matmul with reduce-scatter in forward.')
         group.add_argument('--enable-backward-overlap-ag-with-matmul', action='store_true', default=False,
-                           help='use enable-backward-overlap-ag-with-matmul to overlap all-gather with matmul in backward')
+                           help='Overlap all-gather with matmul in backward.')
 
     def validate_args(self, args):
         self.incompatible_check(args, 'sequence_parallel')
@@ -86,11 +93,11 @@ class TP2dFeature(MindSpeedFeature):
 
             from mindspeed.core.tensor_parallel.tp_2d.adaptor import mindspeed_initialize_model_parallel_wrapper
             patch_manager.register_patch('megatron.core.parallel_state.initialize_model_parallel', mindspeed_initialize_model_parallel_wrapper)
-            
+
             from mindspeed.core.tensor_parallel.tp_2d.adaptor import MindSpeedRotaryEmbedding2D
             patch_manager.register_patch('megatron.core.models.common.embeddings.rotary_pos_embedding.RotaryEmbedding',
                                     MindSpeedRotaryEmbedding2D)
-            
+
             # mcore_transformer_adaptation(l2)
             from mindspeed.core.tensor_parallel.tp_2d.adaptor import mindspeed_attention_init, mindspeed_self_attention_init_wrapper
             patch_manager.register_patch('megatron.core.transformer.attention.SelfAttention.__init__', mindspeed_self_attention_init_wrapper)
@@ -100,7 +107,7 @@ class TP2dFeature(MindSpeedFeature):
         self.more_patches_for_tp2d(patch_manager, args)
 
     def more_patches_for_tp2d(self, patch_manager, args):
-        """common features"""
+        """Register patches applied regardless of whether tp-2d is enabled."""
         # mcore_transformer_adaptation(l2)
         from mindspeed.core.transformer.module import megatron_module_init_wrapper
         patch_manager.register_patch('megatron.core.transformer.module.MegatronModule.__init__', megatron_module_init_wrapper)

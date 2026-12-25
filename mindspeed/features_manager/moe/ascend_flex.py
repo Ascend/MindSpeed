@@ -19,7 +19,7 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 def flex_init_wrapper(original):
-    """Select a manager using Core 0.12.1's two-stage Flex dispatcher."""
+    """Wrap ``MoEFlexTokenDispatcher.__init__`` to initialize the selected Ascend Flex backend."""
 
     @wraps(original)
     def init(dispatcher, num_local_experts, local_expert_indices, config):
@@ -81,13 +81,31 @@ def close_ascend_flex(args):
 
 
 class AscendFlexFeature(MindSpeedFeature):
+    """Select the Ascend Flex token dispatcher backend for MoE communication.
+
+    Active when ``--moe-flex-dispatcher-backend`` is set to ``deepepv2`` or ``moonep``;
+    requires ``--moe-token-dispatcher-type flex``, BF16, EP > 1, TP/ETP/CP = 1, and no
+    synchronous MoE overlap or capacity options. Patches ``MoEFlexTokenDispatcher.__init__``
+    to create the selected backend manager; MoonEP also patches MoE, checkpoint, and
+    parallel-state hooks.
+    """
+
     def __init__(self):
         super().__init__("ascend-flex", optimization_level=2)
 
     def register_args(self, parser):
         group = parser.add_argument_group("Ascend Flex")
-        group.add_argument("--moe-flex-dispatcher-backend", choices=("deepepv2", "moonep"))
-        group.add_argument("--moe-deepep-v2-max-tokens-per-rank", type=int, default=8192)
+        group.add_argument(
+            "--moe-flex-dispatcher-backend",
+            choices=("deepepv2", "moonep"),
+            help="Ascend Flex token dispatcher backend (default: None, disabled); choices: deepepv2, moonep",
+        )
+        group.add_argument(
+            "--moe-deepep-v2-max-tokens-per-rank",
+            type=int,
+            default=8192,
+            help="maximum source tokens per rank in the DeepEP V2 elastic buffer (default: 8192)",
+        )
 
     def is_need_apply(self, args):
         return getattr(args, "moe_flex_dispatcher_backend", None) is not None

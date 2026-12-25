@@ -53,6 +53,8 @@ def _set_explicit_expert_comm_attrs(param, partition_dim):
 
 
 class MindSpeedTEPerformanceGroupedLinear(torch.nn.Module):
+    """High-performance grouped linear module selected by ``--te-gmm-mode performance``."""
+
     def __init__(
         self,
         num_gemms: int,

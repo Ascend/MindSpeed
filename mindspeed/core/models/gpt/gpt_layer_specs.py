@@ -29,6 +29,8 @@ from mindspeed.model.transformer import should_recompute_norm
 
 
 def get_gpt_decoder_block_spec_wrapper(fn):
+    """Force TENorm as the decoder block layer norm on NPU."""
+
     @wraps(fn)
     def wrapper(
     config: TransformerConfig,
@@ -44,6 +46,8 @@ def get_gpt_decoder_block_spec_wrapper(fn):
 
 
 def get_gpt_layer_local_spec_wrapper(fn):
+    """Patch local layer specs with TENorm and the MLA attention submodule set."""
+
     @wraps(fn)
     def wrapper(num_experts: Optional[int] = None,
                 moe_grouped_gemm: Optional[bool] = False,
@@ -77,6 +81,8 @@ def get_gpt_layer_local_spec_wrapper(fn):
 
 
 def build_layers_wrapper(fn, column_forward, row_forward):
+    """Bind non-MC2 linear forwards onto local experts of MoE layers after layer construction."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         fn(self, *args, **kwargs)
@@ -89,6 +95,8 @@ def build_layers_wrapper(fn, column_forward, row_forward):
 
 
 def build_norm_recompute_layer_wrapper(fn):
+    """Bind the norm-recompute forward onto layers selected by ``should_recompute_norm``."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         fn(self, *args, **kwargs)

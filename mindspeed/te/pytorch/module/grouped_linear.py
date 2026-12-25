@@ -157,6 +157,8 @@ class MindSpeedTEGroupedLinearMXFP832x32GMM(MXFP832x32GMMFunction):
 
 
 class MindSpeedTEGroupedLinear(torch.nn.Module):
+    """MindSpeed grouped linear module using NPU GMM with optional FP8 quantization."""
+
     def __init__(
         self,
         num_gemms: int,

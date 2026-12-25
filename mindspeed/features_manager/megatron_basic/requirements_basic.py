@@ -19,6 +19,13 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class RequirementsBasicFeature(MindSpeedFeature):
+    """Provide baseline adaptation patches required to run Megatron on NPU.
+
+    Always applied (optimization_level=0). Registers optimizer-selection and
+    optimization-level flags, then installs TE/Apex/torch compatibility shims and
+    selects the FusedAdam implementation before Megatron is imported.
+    """
+
     def __init__(self):
         super().__init__('requirements-basic', optimization_level=0)
 
@@ -29,16 +36,16 @@ class RequirementsBasicFeature(MindSpeedFeature):
             type=str,
             default='fused_adamw',
             choices=['fused_adamw', 'fused_torch_adamw', 'fused_ema_adamw'],
-            help='Select from the former fused AdamW optimizer and Torch fused AdamW optimizer',
+            help='optimizer implementation to expose as apex.optimizers.FusedAdam '
+            '(default: fused_adamw); choices: fused_adamw, fused_torch_adamw, fused_ema_adamw',
         )
         group.add_argument(
             '--optimization-level',
             type=int,
             choices=[0, 1, 2],
             default=2,
-            help='0: The minimum patch set for megatron to adapt to NPU,'
-            '1: Affinity optimization (fusion operator, etc.), '
-            '2: Advanced acceleration algorithm',
+            help='0: minimum patch set for Megatron on NPU; 1: affinity fusion/operator optimizations; '
+            '2: advanced acceleration algorithms (default: 2)',
         )
 
     def pre_register_patches(self, patch_manager, args):

@@ -17,6 +17,13 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class FusedRoPEFeature(MindSpeedFeature):
+    """Replace Megatron's RoPE application with the MindSpeed NPU implementation.
+
+    Patches are applied unconditionally at optimization level 0; ``--use-fused-rotary-pos-emb``
+    switches the BH/SH/D path from the eager rotate_half computation to
+    ``npu_rotary_position_embedding``. ``apply_rope_fusion`` is disabled for MLA with yarn scaling.
+    """
+
     def __init__(self):
         super().__init__(
             'use-fused-rotary-pos-emb',
@@ -29,7 +36,7 @@ class FusedRoPEFeature(MindSpeedFeature):
         group.add_argument(
             "--use-fused-rotary-pos-emb",
             action='store_true',
-            help="Use fused rotary-pos-emb."
+            help="Apply rotary position embedding with the fused NPU kernel instead of the eager compute."
         )
 
     def validate_args(self, args: Namespace):

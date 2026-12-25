@@ -16,6 +16,13 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class FusedSwigluFeature(MindSpeedFeature):
+    """Use the fused NPU SwiGLU kernels in Megatron's fused bias SwiGLU paths.
+
+    Always active; replaces SwiGLU/BiasSwiGLU and the weighted SwiGLU math
+    helpers with NPU fused implementations without changing Megatron's
+    WeightedSwiGLUFunction autograd protocol.
+    """
+
     def __init__(self):
         super().__init__('use-swiglu', optimization_level=0)
 

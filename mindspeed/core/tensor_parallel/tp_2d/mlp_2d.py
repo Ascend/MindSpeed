@@ -79,6 +79,7 @@ def mlp_init_2d(self,
                 config,
                 _initialize_affine_weight_gpu: Callable = None,
                 **kwargs):
+    """Build the 2D-TP MLP projections; requires config.tp_2d."""
     torch.nn.Module.__init__(self)
     self.config = config
     if not self.config.tp_2d:

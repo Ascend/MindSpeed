@@ -91,15 +91,13 @@ class TensorArrangerBase:
 
     def set_swapin_free_stage_to_candidate(self, cur_time, candidate):
         swap_in_free_stage_index = self.stage_map[candidate.swap_in_stage_actual]["index"]
-        # 首先swap_in后实际释放的时机设置为swap_in_stage_actual的后一个
-        # 由于在排布时为了减少实际执行中计算流等待swap流swap in的情况，
-        # 所有candidate的swap_in_stage_actual设置都至少比理论上计算流需要的stage提前了一个stage
-        # 因此这里将所有candidate实际swap in释放的stage设置为swap_in_stage_actual的后一个stage，一定不会超出所有stage的边界
+        # Default the actual swap-in free stage to the one after swap_in_stage_actual.
+        # Scheduling places swap_in_stage_actual at least one stage earlier than the
+        # compute stream needs, so releasing one stage later still stays in bounds.
         candidate.swap_in_free_stage = self.stage_index_map[swap_in_free_stage_index + 1]
         for index, stage in self.stage_index_map.items():
-            # 如果当前candidate在排布中实际swap in结束时间所在stage，
-            # 加上延迟free的stage数后没有超过总stage数边界，
-            # 则将实际swap in 释放stage设置为排布获得的swap in结束时间所在stage再往后延swap_in_free_stage_delay个stage
+            # If delaying the free by swap_in_free_stage_delay stages stays within bounds,
+            # use the stage containing the actual swap-in completion plus that delay.
             if (
                 index < len(self.stage_index_map) - swap_policy_config.swap_in_free_stage_delay
                 and cur_time < self.stage_end_time[index]

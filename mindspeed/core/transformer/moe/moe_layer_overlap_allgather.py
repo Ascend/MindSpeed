@@ -61,7 +61,7 @@ class MoELayerOverlapAllGather(torch.autograd.Function):
 
             global_probs_tuple = (global_probs, gp_handle)
 
-        # 专家 ep group allgather hidden_states
+        # All-gather hidden_states across the expert EP group
         global_hidden_states_tuple = None
         if moe_layer.config.sequence_parallel or moe_layer.config.expert_model_parallel_size > 1:
             device_name = torch_npu.npu.get_device_name()
@@ -167,7 +167,7 @@ class MoELayerOverlapAllGather(torch.autograd.Function):
             ag_share_experts_handle.wait()
 
         if share_experts_graph is not None:
-            # 反向 —— 共享专家
+            # Backward: shared experts
             share_experts_graph.backward(ag_share_experts_grad_input)
         device_name = torch_npu.npu.get_device_name()
         if ('910B' in device_name or 'A2G' in device_name) or share_experts_graph is None:
@@ -177,12 +177,12 @@ class MoELayerOverlapAllGather(torch.autograd.Function):
 
         ag_experts_grad_input = ag_share_experts_grad_input.view(token_unpermutation_output_shape)
         ag_share_experts_grad_input = None
-        # token 重排反向 function set
+        # Record tensors needed by the token permutation backward
         set_gemm_backward_need_tensors(
             (dispatched_input, global_hidden_states_detach, local_map, reversed_local_input_permutation_mapping)
         )
 
-        # 反向 —— token 反重排 expert
+        # Backward: expert token unpermutation
         output.backward(ag_experts_grad_input)
 
         global_probs_grad = global_probs_detach.grad
@@ -193,7 +193,7 @@ class MoELayerOverlapAllGather(torch.autograd.Function):
         rs_global_probs_grad_handle.wait()
         global_probs_grad.untyped_storage().resize_(0)
 
-        # 反向 —— router
+        # Backward: router
         backward_func(scores, rs_global_probs_grad)
 
         rs_global_hidden_states_grad, rs_handle = get_rs_global_hidden_states_grad_with_handle()  # pylint: disable=E0633

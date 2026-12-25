@@ -18,6 +18,13 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class ContextParallelKvCacheFeature(MindSpeedFeature):
+    """Configure context-parallel KV caching and Ulysses allgather-KV.
+
+    ``--context-parallel-kv-cache-policy`` caches K/V across CP layers and requires CP > 1
+    with flash attention; ``--context-parallel-cache-interval`` controls the layer interval.
+    ``--use-ulysses-allgather-kv`` requires CP > 1, ``ulysses_cp_algo``, and
+    ``--group-query-attention``.
+    """
 
     def __init__(self):
         super().__init__('context-parallel-kv-cache-policy')
@@ -27,15 +34,12 @@ class ContextParallelKvCacheFeature(MindSpeedFeature):
         # context parallelism kv cache
         group.add_argument('--context-parallel-kv-cache-policy', type=str, default=None,
                            choices=['full', 'half'],
-                           help='Selectivity cache K, V in process of cp.'
-                                'Default is None, means not used cache K, V.'
-                                'If para is full, cache all K, V.'
-                                'If para is half, cache only K')
+                           help='KV cache policy for context parallelism (default: None, disabled); '
+                           "'full' caches all K and V, 'half' caches only K")
         group.add_argument('--context-parallel-cache-interval', type=int, default=0,
-                           help='Set the interval of cache layers in cp.'
-                                'Default is 0, means cache K, V in all layers.')
+                           help='cache every N layers in context parallelism (default: 0, cache all layers)')
         group.add_argument('--use-ulysses-allgather-kv', action='store_true',
-                           help='use this flag to enable allgather kv + repeat all2all q in ulysses cp.')
+                           help='enable allgather KV and repeat all2all Q in Ulysses CP')
 
 
     def validate_args(self, args):

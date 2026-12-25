@@ -291,6 +291,25 @@ def param_and_grad_buffer_init_pad(
         gradient_scaling_factor: float,
         param_indices: List[int],
 ):
+    """
+    Initialize a param-and-grad buffer with Ascend-aware bucket padding.
+
+    Replaces Megatron-LM's ``_ParamAndGradBuffer.__init__``: assigns bucket ranges
+    with alignment padding suitable for distributed-optimizer reduce-scatter and
+    optionally converts gradient dtype when ``quant_grads`` is enabled.
+
+    Args:
+        self: Buffer instance being initialized.
+        ddp_config: Distributed data parallel configuration.
+        param_dtype: Dtype of model parameters.
+        grad_dtype: Dtype of gradient buffer (may be overridden by quant_grads).
+        params: Parameters stored in this buffer.
+        data_parallel_group: Data-parallel process group.
+        bucket_size: Maximum number of elements per bucket.
+        param_to_name: Mapping from parameter to its name, used for logging.
+        gradient_scaling_factor: Scaling factor applied to gradients.
+        param_indices: Index of each parameter in the global parameter list.
+    """
     quant_args = get_full_args()
     if getattr(quant_args, 'quant_grads', False):
         requested_dtype = getattr(quant_args, 'quant_grads_dtype', None)

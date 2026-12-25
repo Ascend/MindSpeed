@@ -27,7 +27,13 @@ LOG = getLogger(__name__)
 
 
 class TorchFullyShardedDataParallelFeature(MindSpeedFeature):
-    """Torch Fully Sharded Data Parallel feature."""
+    """Enable PyTorch FSDP2.
+
+    The optional FSDP2 config supplies the configuration used when Megatron initializes
+    ``TorchFullyShardedDataParallel``. Patches cover FSDP2 init/config, torch_dcp checkpoint
+    load/save, meta initialization, DTensor data-parallel group lookup and multi-backend distributed
+    arguments.
+    """
 
     def __init__(self):
         super().__init__(feature_name='use-torch-fsdp2', optimization_level=2)
@@ -35,7 +41,7 @@ class TorchFullyShardedDataParallelFeature(MindSpeedFeature):
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument('--fsdp2-config-path',
-                           type=str)
+                           type=str, help='path to the FSDP2 configuration file used with --use-torch-fsdp2 (default: None)')
 
     def validate_args(self, args):
         if not getattr(args, 'use_torch_fsdp2', False) and getattr(args, 'fsdp2_config_path', None):

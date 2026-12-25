@@ -223,7 +223,7 @@ class TTPReplicaOptimizer(DistributedOptimizer):
         return super().step_with_ready_grads()
 
     _TTP_LAST_STEP_TIME = 0.0
-    _TTP_STEP_INTERVAL_THRESHOLD = 10.0  # > 1微批内 8 次调用的 ~7s 跨度, < 步间 ~60s 间隙
+    _TTP_STEP_INTERVAL_THRESHOLD = 10.0  # above the ~7s span of 8 microbatch calls, below the ~60s step gap
 
     @classmethod
     def _get_current_iteration(cls) -> int:

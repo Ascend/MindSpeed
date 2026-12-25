@@ -17,6 +17,8 @@ from megatron.core.transformer.cuda_graphs import is_graph_capturing
 
 
 def distributed_data_parallel_init_wrapper(fn):
+    """Initialize the bucket-group order list used by the bucket-order reset pre-hook."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         res = fn(self, *args, **kwargs)

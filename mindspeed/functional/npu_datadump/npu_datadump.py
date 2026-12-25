@@ -28,6 +28,8 @@ LOG = getLogger(__name__)
 
 
 def dump_start_wrapper(fn):
+    """Wrap ``train_step`` to start MSTT data dump before training step."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         MSTT_DEBUGGER.start(model=args[2])
@@ -36,6 +38,8 @@ def dump_start_wrapper(fn):
 
 
 def dump_end_wrapper(fn):
+    """Wrap ``on_training_step_end`` to stop and advance the MSTT dump step."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         fn(*args, **kwargs)

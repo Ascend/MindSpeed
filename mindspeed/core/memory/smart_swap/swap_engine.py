@@ -37,13 +37,13 @@ from .swap_cpp_adaptor import (
 
 class SwapEngine:
     def __init__(self, models, optimizer, get_optimizer_tensors_fcn, config: SwapConfig, custom_policy_fcn):
-        # 相关模块
+        # model/optimizer modules
         self.models = models
         self.optimizer = optimizer
         self.get_optimizer_tensors_fcn = get_optimizer_tensors_fcn
         self.custom_policy_fcn = custom_policy_fcn
 
-        # 控制参数
+        # control parameters
         self.config = config
         self.rank = swap_policy_config.rank
         self.output_root_path = swap_policy_config.output_root_path
@@ -54,18 +54,18 @@ class SwapEngine:
         self.step_parameters = {}
         self.all_step_duration = {}
 
-        # profiling 数据
+        # profiling data
         self.profiler_op_step: ProfilerDataOneStep = None
-        self.profiler_all_step: Dict[int, ProfilerDataOneStep] = dict()  # 目前为止所有step的profiler数据
+        self.profiler_all_step: Dict[int, ProfilerDataOneStep] = dict()  # profiler data of all steps so far
 
-        # 处理后的数据，用于生成策略
+        # processed tensor data used to generate policies
         self.tensor_info_dict: Dict[UniqueSwapPtr, TensorInfoDetail] = dict()
 
-        # 当前生成的最新policy
+        # latest generated policy
         self.newest_policy_result: PolicyResult = PolicyResult()
         self.map_unique_ptr2tensor_type = dict()
 
-        # 用户policy策略函数
+        # user policy function
         if self.custom_policy_fcn is None:
             print_with_rank("User policy is missing, skip user policy.", print_level=PrintLevel.INFO)
             self.use_custom_policy = False
@@ -103,7 +103,7 @@ class SwapEngine:
 
     def record_tensor_types(self):
         self.map_unique_ptr2tensor_type.clear()
-        # 针对优化器状态的特殊类tensor，将其记录在C++侧的map映射中，方便其执行匹配
+        # Record optimizer-state tensors in the C++ hook map for matching during execution.
         if self.optimizer and self.get_optimizer_tensors_fcn:
             tensors = self.get_optimizer_tensors_fcn(self.optimizer)
             unique_ptrs = record_tensor_ptr_with_types(tensors, SwapTensorType.OPTIM, 1, False)
@@ -132,11 +132,11 @@ class SwapEngine:
     @timer
     def process_profiler_data(self):
         self.print_with_rank("Processing data ... ", print_level=PrintLevel.INFO)
-        # 获取特殊类tensor的unique_ptr信息
+        # Collect unique pointers of optimizer-state tensors.
         self.record_tensor_types()
-        # 将profiler_op_step中的UniquePtr全部映射为最新的ptr
+        # Map all unique pointers in this profiler step to the latest pointers.
         self.profiler_op_step.map_unique_ptr_as_latest()
-        # 刷新tensor type
+        # Refresh tensor types
         self.profiler_op_step.update_tensor_types(self.map_unique_ptr2tensor_type)
         self.print_with_rank(str(self.profiler_op_step))
 
@@ -149,9 +149,7 @@ class SwapEngine:
             profiler_op_step if is_new_op_sequence else self.profiler_all_step[self.newest_policy_result.policy_step]
         )
 
-        # 汇总参数 上一步的参数，运行时间，policy结果
-        # 自适应迭代 fun，分优先级
-        # 更新参数
+        # Summarize previous step parameters, duration, and policy result, then adapt parameters.
         if is_new_op_sequence:
             self.process_profiler_data()
 
@@ -203,7 +201,7 @@ class SwapEngine:
     ) -> bool:
         """
         Compare how different cur_sequence is from target_sequence, and return a ratio.
-        暂时先只比较长度
+        Currently compares only the op sequence length.
         """
         if target_sequence is None:
             return False
@@ -294,9 +292,9 @@ class SwapEngine:
         else:
             policy_generator.compute_score()
             while not policy_generator.reduction_target_satisfied():
-                # 寻找能降内存的policy
+                # Find policies that can cover the remaining memory reduction.
                 policy_generator.get_intersect_candidates()
-                # 选不出来就退出
+                # Stop when no candidate covers the target.
                 if not policy_generator.intersect_candidates:
                     self.print_with_rank(f"Fail to reach reduction target ...", print_level=PrintLevel.INFO)
                     break

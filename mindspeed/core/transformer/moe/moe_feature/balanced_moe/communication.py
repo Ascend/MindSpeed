@@ -65,6 +65,8 @@ def _multiple_broadcast(src_rank_list, data_ptr_list, num_hot_experts, params):
     hot_expert_group_list_len = args.trans_hot_expert_group_num
     hot_expert_group_list = get_hot_expert_group_list()
 
+    # Broadcast each hot expert weight from its owner rank over the hot-expert
+    # group; handles live in params[4] and are awaited before the hot experts run.
     for weight_ofst in range(2):
         for offset in range(num_hot_experts):
             src_rank = src_rank_list[offset]
@@ -111,6 +113,8 @@ def _groupedmlp_hot_expert_gradient_reduce(hot_experts_list, hot_experts, params
     for weight_ofst in range(2):
         for offset in range(num_hot_experts):
             if weight_ofst == 0:
+                # Wait once per expert on the stream before either dW reduce
+                # starts, so reduction does not race with grouped-MLP finish.
                 expert_broadcast_streams[offset].wait_event(hot_expert_finish_events[offset])
 
             tgt_rank = tgt_rank_list[offset]

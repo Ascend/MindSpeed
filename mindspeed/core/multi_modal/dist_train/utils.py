@@ -18,6 +18,7 @@ from mindspeed.core.multi_modal.dist_train.dist_parallel_state import is_in_subw
 
 def need_inner_data_parallel():
     # only support for vit model
+    """Whether the ViT sub-world needs an inner data-parallel group."""
     if not is_in_subworld("vit"):
         return False
     if not any(cfg.main_dp for cfg in get_all_config().values()):

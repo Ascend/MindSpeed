@@ -40,6 +40,11 @@ def dot_product_attention_forward_impl(
     attention_bias: Tensor = None,
     packed_seq_params: Optional[PackedSeqParams] = None,
 ):
+    """Replace DotProductAttention.forward with the NPU fused-attention kernel.
+
+    Supports THD packed sequences (TND layout) and SBH layout; attention_bias is not
+    supported. no_mask forces sparse_mode 0, otherwise config.sparse_mode is used.
+    """
     assert attention_bias is None, \
         "Attention bias is not supported for DotProductAttention."
 

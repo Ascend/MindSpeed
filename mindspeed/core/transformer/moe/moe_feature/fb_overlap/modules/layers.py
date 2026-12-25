@@ -26,6 +26,7 @@ from .weight_grad_store import WeightGradStore
 
 
 def linear_backward_wgrad_detach(ctx, grad_output):
+    """Linear backward that can defer wgrad computation via grad_output_buffer or WeightGradStore."""
     input_, weight = ctx.saved_tensors
     use_bias = ctx.use_bias
     grad_output_buffer = ctx.grad_output_buffer

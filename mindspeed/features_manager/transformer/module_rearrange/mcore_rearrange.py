@@ -16,8 +16,11 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class MegatronMcoreRearrangeFeature(MindSpeedFeature):
-    """
-    rearrange attention's init&forward for overlap_param_gather.
+    """Rearrange attention module construction to support --overlap-param-gather.
+
+    Applied unconditionally at optimization_level 0. When overlap_param_gather is
+    enabled, a temporary linear_qkv placeholder is allocated and freed during module
+    initialization to avoid memory fragmentation.
     """
     def __init__(self):
         super().__init__('mcore-rearrange', optimization_level=0)

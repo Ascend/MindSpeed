@@ -184,6 +184,7 @@ def pretrain(
     get_position_embedding_ranks=None,
     non_loss_data_func=None,
 ):
+    """Run Megatron pretraining through MindSpeed's initialization flow."""
     if args_defaults is None:
         args_defaults = {}
     # Initalize and get arguments, timers, and Tensorboard writer.
@@ -397,6 +398,8 @@ def pretrain(
 
 
 def num_floating_point_wrapper(fn):
+    """Exclude no-op layers from Megatron's FLOP calculation."""
+
     @wraps(fn)
     def wrapper(args, batch_size):
         args.num_layers -= len(args.noop_layers) if isinstance(args.noop_layers, set) else 0

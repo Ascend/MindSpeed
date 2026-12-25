@@ -18,6 +18,12 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class UlyssesContextParallelFeature(MindSpeedFeature):
+    """Legacy Ulysses context-parallel argument and validation support.
+
+    When ``--context-parallel-algo ulysses_cp_algo`` is selected with CP > 1, validates
+    sequence-length and attention-head divisibility and enables flash attention. Registers no
+    runtime patches.
+    """
 
     def __init__(self):
         super().__init__('context-parallel-size')
@@ -31,11 +37,10 @@ class UlyssesContextParallelFeature(MindSpeedFeature):
         )
 
         # ulysses context parallel
-        group.add_argument('--ulysses-degree-in-cp', type=int, default=None)
+        group.add_argument('--ulysses-degree-in-cp', type=int, default=None, help='Ulysses degree inside context parallelism for hybrid CP (default: None)')
 
 
     def validate_args(self, args):
-        # ulysses context parallel
         if args.context_parallel_size > 1 and args.context_parallel_algo == 'ulysses_cp_algo':
             if args.seq_length % args.context_parallel_size != 0:
                 raise AssertionError("sequence length must be divisible by context_parallel_size")

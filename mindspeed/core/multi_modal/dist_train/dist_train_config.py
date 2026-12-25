@@ -31,6 +31,8 @@ _SUPPORT_MODEL_NAME = {"internvl2": ["vit", "gpt"], "opensoraplan1.3": ["vae", "
 
 
 class ContextKey:
+    """Key names used in the DistTrain JSON configuration."""
+
     DIST_CONFIG = 'dist_config'
     # global config keys
     MODEL_CONFIG = 'model_config'
@@ -52,6 +54,8 @@ CK = ContextKey()
 
 
 class ModelConfig:
+    """Validated rank range and parallel sizes for one sub-model in DistTrain."""
+
     def __init__(self, config_dict: dict, start_rank):
         self._keys = {CK.NAME, CK.MODEL_INDEX, CK.WORLD_SIZE, CK.TENSOR_MODEL_PARALLEL_SIZE,
                       CK.PIPELINE_MODEL_PARALLEL_SIZE, CK.CONTEXT_PARALLEL_SIZE, CK.FORWARD_ONLY, CK.MAIN_DP, CK.AUTO_TUNING_FLAG}
@@ -128,6 +132,7 @@ class ModelConfig:
 
 
 def validate_configs_world_size(args):
+    """Check that configured sub-model world sizes sum to the actual world size."""
     world_size = 0
     for cfg in _ALL_CONFIG.values():
         world_size += cfg[CK.WORLD_SIZE]
@@ -136,22 +141,27 @@ def validate_configs_world_size(args):
 
 
 def get_all_config():
+    """Return the name -> ModelConfig mapping for all sub-models."""
     return _ALL_CONFIG
 
 
 def get_all_config_size():
+    """Return the number of configured sub-models."""
     return len(_ALL_CONFIG)
 
 
 def get_rank_number_to_model_index():
+    """Return global-rank -> model-index mapping."""
     return _RANK_NUMBER_TO_MODEL_INDEX
 
 
 def get_rank_number_to_model_name():
+    """Return global-rank -> model-name mapping."""
     return _RANK_NUMBER_TO_MODEL_NAME
 
 
 def get_dist_model_name(rank: int = None, global_index: int = None) -> str:
+    """Return a sub-model name resolved by global index or rank."""
     if global_index is not None:
         if not (0 - _NUMBER_OF_MODELS <= global_index < _NUMBER_OF_MODELS):
             raise ValueError(f'`global_index` must between `0 - _NUMBER_OF_MODELS` ({0 - _NUMBER_OF_MODELS}) '
@@ -180,6 +190,7 @@ def get_dist_model_name(rank: int = None, global_index: int = None) -> str:
 
 
 def get_dist_model_config(name: str = None, rank: int = None, global_index: int = None):
+    """Return the ModelConfig selected by name, rank or global model index."""
     if global_index is not None:
         if not (0 - _NUMBER_OF_MODELS <= global_index < _NUMBER_OF_MODELS):
             raise ValueError(f'`global_index` must between `0 - _NUMBER_OF_MODELS` ({0 - _NUMBER_OF_MODELS}) '
@@ -190,12 +201,13 @@ def get_dist_model_config(name: str = None, rank: int = None, global_index: int 
                 raise RuntimeError(f'{rank=}, `{name}` should equals `{get_dist_model_name(rank, global_index)}`')
     else:
         name = get_dist_model_name(rank, global_index)
-    if name not in _ALL_CONFIG.keys():
+    if name not in _ALL_CONFIG.keys():  # pylint: disable=consider-iterating-dictionary
         raise KeyError(f'{name=} not in {_ALL_CONFIG.keys()=}')
     return _ALL_CONFIG[name]
 
 
 def get_dist_model_index(rank: int = None) -> int:
+    """Return the sub-model index running on the given (or current) rank."""
     if rank is None:
         rank = torch.distributed.get_rank()
     if not (0 - len(_RANK_NUMBER_TO_MODEL_INDEX) <= rank < len(_RANK_NUMBER_TO_MODEL_INDEX)):
@@ -205,18 +217,20 @@ def get_dist_model_index(rank: int = None) -> int:
 
 
 def get_dist_global_model_index(rank: int = None) -> int:
+    """Return the ordered global index of the sub-model on this rank."""
     name = get_dist_model_name(rank)
     keys = _ALL_CONFIG.keys()
     return list(keys).index(name)
 
 
 def is_use_multiparam_send_recv():
+    """Whether dist-train exchanges multiple tensors per cross-sub-model send."""
     return _USE_MULTIPARAM_SEND_RECV
 
 
 def _read_json(json_path):
     try:
-        with open(json_path, mode="r") as f:
+        with open(json_path, mode="r") as f:  # pylint: disable=unspecified-encoding
             json_file = f.read()
         configs_list = json.loads(json_file)
         return configs_list
@@ -270,7 +284,7 @@ def _check_config(config_dict):
     if not all(_ALL_DIST_MODEL_INDEX[i] - _ALL_DIST_MODEL_INDEX[i - 1] == 1 for i in range(1, len(_ALL_DIST_MODEL_INDEX))):
         raise ValueError(f"`{CK.MODEL_INDEX}` must be continuous.")
 
-    # 把model_index升序的name保存
+    # Sort configs by model_index so downstream rank/name mappings stay ordered.
     combined = list(zip(_ALL_DIST_MODEL_INDEX, _ALL_DIST_MODEL_CONFIG))
     combined.sort(key=lambda x: x[0])
     _, _ALL_DIST_MODEL_CONFIG = list(zip(*combined))
@@ -322,6 +336,7 @@ def _clear_dist_config():
 
 
 def merge_dist_train_args(path):
+    """Load the dist_config section from a MindSpeed-MM JSON file into globals."""
     real_path = os.path.realpath(path)
     if real_path.endswith(".json"):  # MindSpeed-MM use json config
         config = _read_json(real_path)
@@ -336,4 +351,5 @@ def merge_dist_train_args(path):
 
 
 def is_forward_only_model(name: str = None, rank: int = None, global_index: int = None):
+    """Whether the selected sub-model runs inference-only in the pipeline."""
     return get_dist_model_config(name, rank, global_index)[CK.FORWARD_ONLY]

@@ -145,6 +145,7 @@ def transformer_block_forward(
     *,
     inference_params: Optional[BaseInferenceContext] = None,
 ):
+    """Forward pass of a Transformer block with MindSpeed FP8-aware checkpoint handling."""
     from megatron.core import tensor_parallel
     from megatron.core.enums import Fp8Recipe
     from megatron.core.fp8_utils import get_fp8_context
@@ -204,7 +205,7 @@ def transformer_block_forward(
                 rotary_pos_emb=rotary_pos_emb,
                 attention_bias=attention_bias,
                 packed_seq_params=packed_seq_params,
-                # 引入130的修改, fix 内层低精度缺失
+                # Backport from Megatron core 1.3.0: fixes missing inner low-precision context.
                 use_inner_fp8_context=use_inner_fp8_context
             )
         else:

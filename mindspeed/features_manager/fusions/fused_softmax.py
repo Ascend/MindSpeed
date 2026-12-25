@@ -16,6 +16,12 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class FusedSoftmaxFeature(MindSpeedFeature):
+    """Replace Megatron's fused softmax ops with MindSpeed NPU implementations.
+
+    Registered by default (optimization_level=0): patches kernel availability and forward
+    selection so masked/upper-triangular softmax uses the MindSpeed kernels.
+    """
+
     def __init__(self):
         super().__init__('fused-softmax', optimization_level=0)
 

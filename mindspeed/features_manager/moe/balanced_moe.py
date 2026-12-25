@@ -19,6 +19,11 @@ MAX_GROUP_NUM = 8
 
 
 class BalancedMoEFeature(MindSpeedFeature):
+    """Balance MoE expert workload across EP ranks by duplicating hot experts.
+
+    Requires ``--moe-fb-overlap``, ``--moe-grouped-gemm`` and the ``alltoall`` token dispatcher;
+    incompatible with ``--moe-expert-capacity-factor``.
+    """
 
     def __init__(self):
         super().__init__('balanced-moe-experts')
@@ -26,11 +31,11 @@ class BalancedMoEFeature(MindSpeedFeature):
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument("--balanced-moe-experts", action='store_true', default=False,
-                           help='Enable balanced MoE Experts Balance workload across EPs by duplicating experts.')
+                           help='Enable MoE expert load balancing across EP ranks by duplicating experts.')
         group.add_argument('--balanced-moe-hot-expert-num', type=int, default=3,
-                           help='The number of duplicated hot experts to balance MoE workloads.')
+                           help='Number of duplicated hot experts per EP rank; default 3, must not exceed the local expert count.')
         group.add_argument('--trans-hot-expert-group-num', type=int, default=3,
-                           help='trans hot expert group num')
+                           help='Number of hot-expert transmission groups; default 3, capped by the hot expert count and MAX_GROUP_NUM.')
 
     def validate_args(self, args):
         # 1. Check if balanced_moe_experts is enabled

@@ -56,7 +56,7 @@ def validate_args_wrapper(validate_args):
         # make prev validation and copy some args.
         MindSpeedFeaturesManager.pre_validate_features_args(args)
 
-        # make megatron args validation then restore args thar are copied.
+        # make megatron args validation then restore args that are copied.
         args = validate_args(args, defaults)
 
         # make post validation after megatron validation.
@@ -74,6 +74,8 @@ def validate_args_wrapper(validate_args):
 
 
 def print_args_wrapper(fn):
+    """Print arguments only from the post-validation call to _print_args."""
+
     @wraps(fn)
     def wrapper(title, args, after_validate=False):
         if after_validate:
@@ -83,6 +85,8 @@ def print_args_wrapper(fn):
 
 
 def transformer_config_post_init_wrapper(fn):
+    """Wrap ``TransformerConfig.__post_init__`` to run MindSpeed feature pre/post validation."""
+
     @wraps(fn)
     def wrapper(self):
         # make prev validation and copy some args.
@@ -98,6 +102,8 @@ def transformer_config_post_init_wrapper(fn):
 
 
 def transformer_config_init_wrapper(fn):
+    """Wrap ``TransformerConfig.__init__`` to accept unknown distributed args as dataclass fields."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         known_config = {}
@@ -126,6 +132,8 @@ def transformer_config_init_wrapper(fn):
 
 
 def transformer_config_init_subclass(cls, **kwargs):
+    """Classmethod hook that adds unknown distributed args as fields to TransformerConfig subclasses."""
+
     mutable_types = (list, dict, set, bytearray)
     unknown_config = {}
     full_args = vars(get_full_args()).copy()

@@ -21,11 +21,13 @@ _GLOBAL_ATTN_MASK = None
 
 
 def set_attention_mask(attn_mask):
+    """Override the process-wide cached attention mask."""
     global _GLOBAL_ATTN_MASK
     _GLOBAL_ATTN_MASK = attn_mask
 
 
 def generate_attention_mask(config, compress, device):
+    """Generate the cached attention mask for the current sequence configuration."""
     global _GLOBAL_ATTN_MASK
     if not getattr(config, 'use_flash_attn', False):
         if config.transformer_impl == 'transformer_engine' and config.attention_mask_type == 'causal':
@@ -39,15 +41,15 @@ def generate_attention_mask(config, compress, device):
                     [config.micro_batch_size, 1, config.seq_length, config.seq_length],
                     dtype=bool,
                     device=device
-                ), 
+                ),
                 diagonal=-(config.pre_tockens + 1)
-            ) + 
+            ) +
             torch.triu(
                 torch.ones(
                     [config.micro_batch_size, 1, config.seq_length, config.seq_length],
-                    dtype=bool, 
+                    dtype=bool,
                     device=device
-                ), 
+                ),
                 diagonal=config.next_tockens + 1
             )
         )
@@ -57,18 +59,19 @@ def generate_attention_mask(config, compress, device):
         seq_len = 2048
     else:
         seq_len = config.seq_length
-    
+
     _GLOBAL_ATTN_MASK = torch.triu(
         torch.ones(
-            (seq_len, seq_len), 
-            device=device, 
+            (seq_len, seq_len),
+            device=device,
             dtype=torch.bool
-        ), 
+        ),
         diagonal=1
     )
 
 
 def get_attention_mask(config):
+    """Return the cached attention mask, generating it on first use."""
     global _GLOBAL_ATTN_MASK
     if _GLOBAL_ATTN_MASK is not None:
         return _GLOBAL_ATTN_MASK

@@ -56,12 +56,14 @@ def has_pipeline_model_parallel_layout(config):
 
 
 def is_pipeline_first_stage_for_chunk(model_chunk_id, num_model_chunks, use_layout):
+    """Return whether this physical rank and virtual chunk own the pipeline input."""
     if use_layout:
         return parallel_state.is_pipeline_first_stage(ignore_virtual=True) and model_chunk_id == 0
     return parallel_state.is_pipeline_first_stage()
 
 
 def is_pipeline_last_stage_for_chunk(model_chunk_id, num_model_chunks, use_layout):
+    """Return whether this physical rank and virtual chunk own the pipeline output."""
     if use_layout:
         return parallel_state.is_pipeline_last_stage(ignore_virtual=True) and model_chunk_id == num_model_chunks - 1
     return parallel_state.is_pipeline_last_stage()
@@ -870,7 +872,7 @@ def forward_backward_pipelining_with_interleaving(
         else:
             checkpoint_activations_microbatch = None
 
-        #  按照绝对mbid 判断chunk无需修改
+        # Use the absolute microbatch id to select the chunk; no schedule change is needed here.
         cur_model_chunk_id = get_model_chunk_id(forward_k, forward=True)
         current_microbatch = get_microbatch_id_in_model_chunk(forward_k, forward=True)
 
@@ -896,7 +898,7 @@ def forward_backward_pipelining_with_interleaving(
                 extra_block_kwargs.setdefault('bwd_block_output_grad', input_tensor_grad)
 
             else:
-                # input_tensor_grad通过pp通信获得
+                # input_tensor_grad is obtained from pipeline-parallel communication.
                 output_tensor_grad = output_tensor_grads[backward_model_chunk_id][0]
                 extra_block_kwargs.setdefault('bwd_block_output_grad', output_tensor_grad)
 

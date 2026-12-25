@@ -18,12 +18,19 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class DistTrainFeature(MindSpeedFeature):
+    """Enable multi-modal distributed training across separate model sub-worlds.
+
+    Requires optimization_level >= 2 and MindSpeed-MM's ``mm_model`` argument and derives parallel sizes
+    from per-rank model configs. Patches schedules, P2P ops, parallel-state queries and checkpoint
+    naming/format so each sub-world uses its own process groups.
+    """
+
     def __init__(self):
         super().__init__('dist-train', 2)
 
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
-        group.add_argument('--dist-train', action='store_true', help='Enable dist-train feature.')
+        group.add_argument('--dist-train', action='store_true', help='enable dist-train multi-model distributed training (requires MindSpeed-MM)')
 
     def validate_args(self, args):
         if args.dist_train:

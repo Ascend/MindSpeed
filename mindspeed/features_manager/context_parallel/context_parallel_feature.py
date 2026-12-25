@@ -19,6 +19,15 @@ from mindspeed.patch_utils import is_megatron_training_available
 
 
 class ContextParallelFeature(MindSpeedFeature):
+    """Configure and validate MindSpeed context parallelism.
+
+    Applies when ``--context-parallel-size > 1``, or when 2D TP expands ring CP
+    (``--tp-2d`` with ``--tp-y > 1`` and ``megatron_cp_algo``). Validates each
+    algorithm's sequence-length, attention-head, ring-window, mask-type and ALiBi
+    constraints, and patches MindSpeed attention, parallel-state, rotary-embedding
+    and batch-slicing entry points for the selected CP route.
+    """
+
     def __init__(self):
         super().__init__('context-parallel-size')
 
@@ -45,21 +54,26 @@ class ContextParallelFeature(MindSpeedFeature):
         )
 
         # ring context parallel
-        group.add_argument('--cp-window-size', type=int, default=1)
+        group.add_argument(
+            '--cp-window-size',
+            type=int,
+            default=1,
+            help='ring window size for ring/hybrid CP; must be in [1, ring size) and divide the ring size (default: 1)',
+        )
         group.add_argument(
             '--attention-mask-type',
             type=str,
             default='causal',
             choices=['causal', 'general'],
-            help='context parallel attention mask type',
+            help='context parallel attention mask type (default: causal)',
         )
         group.add_argument(
-            '--use-cp-send-recv-overlap', action='store_true', help='use this flag to enable cp send-recv-overlap.'
+            '--use-cp-send-recv-overlap', action='store_true', help='overlap CP send/recv with computation'
         )
         group.add_argument(
             "--use-fused-ring-attention-update", action='store_true', help="Use fused ring attention update."
         )
-        group.add_argument("--megatron-cp-in-bnsd", action='store_true', help="Megatron CP in bnsd.")
+        group.add_argument("--megatron-cp-in-bnsd", action='store_true', help="use Megatron CP in BNSD layout")
 
     def validate_args(self, args):
         # ring context parallel

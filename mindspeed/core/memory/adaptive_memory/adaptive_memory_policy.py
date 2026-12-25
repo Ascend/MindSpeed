@@ -52,7 +52,7 @@ class AdaptMemPolicyManager(metaclass=SingletonBase):
 
     def traversal_model_context(self, context):
         for layer_context in context.get(Key.SUBMODULES, []):
-            # 统计一下做自适应的总动态内存
+            # Accumulate total dynamic memory considered for adaptation
             if Key.IS_ADAPT_LAYER in layer_context and Key.MEMORY in context:
                 self.total_adapt_memory += context[Key.MEMORY]
             if Key.ALLOWED_ADAPT in layer_context and Key.MEMORY in layer_context:

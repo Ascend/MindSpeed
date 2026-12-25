@@ -18,6 +18,8 @@ from megatron.core.transformer.enums import AttnMaskType
 
 
 class ScaledUpperTriangMaskedSoftmax:
+    """Upper-triangular masked softmax backed by ``torch_npu.npu_scaled_masked_softmax``."""
+
     @staticmethod
     def apply(input_, scale):
         # npu_scaled_masked_softmax must be 4D
@@ -29,12 +31,16 @@ class ScaledUpperTriangMaskedSoftmax:
 
 
 class ScaledMaskedSoftmax:
+    """Masked softmax backed by ``torch_npu.npu_scaled_masked_softmax``."""
+
     @staticmethod
     def apply(input_, mask, scale):
         return torch_npu.npu_scaled_masked_softmax(input_, mask, scale, False)
 
 
 class ScaledSoftmax:
+    """Unmasked scaled softmax backed by ``torch_npu.npu_scaled_masked_softmax``."""
+
     @staticmethod
     def apply(input_, scale):
         dummy_mask = torch.zeros(input_.size()).bool().npu()
@@ -42,6 +48,7 @@ class ScaledSoftmax:
 
 
 def is_kernel_available(self, mask, b, np, sq, sk):
+    """Return whether the fused NPU softmax kernel supports this invocation."""
     return (
             self.scaled_masked_softmax_fusion  # user want to fuse
             and self.input_in_float16  # input must be fp16
@@ -52,6 +59,7 @@ def is_kernel_available(self, mask, b, np, sq, sk):
 
 
 def forward_fused_softmax(self, input_, mask):
+    """Run the fused NPU softmax and bypass Megatron's Triton kernel path."""
     b, np, sq, sk = input_.size()
     scale = self.scale if self.scale is not None else 1.0
 

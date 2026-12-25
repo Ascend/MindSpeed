@@ -52,6 +52,8 @@ class SwapTensor:
     def launch_d2h(self, stream):
         if self.stat != "device":
             return
+        # Copy on the prefetch stream after the producer's work is ordered by
+        # forward_event; the stat guard makes this call idempotent.
         forward_event = torch.npu.Event()
         forward_event.record()
         with torch.no_grad():
@@ -68,6 +70,8 @@ class SwapTensor:
         if self.stat != "d2h":
             return
         if need_wait:
+            # The first tensor of a group waits on both streams so any consumer
+            # on the default stream also observes the completed D2H copy.
             torch.npu.current_stream().wait_stream(stream)
             torch.npu.default_stream().wait_stream(stream)
         self.tensor.storage().resize_(0)
@@ -79,6 +83,7 @@ class SwapTensor:
             return
         backward_event = torch.npu.Event()
         backward_event.record()
+        # Only the owner tensor resizes the shared storage back before copying.
         if flag:
             self.tensor.storage().resize_(self.storage_size)
         with torch.no_grad():
@@ -133,6 +138,9 @@ class SwapPrefetch:
 
     @staticmethod
     def no_swap_tensor(ori_tensor):
+        # Skip tiny tensors (transfer overhead outweighs savings), tensors that
+        # do not participate in autograd or are already swapped out, and tensors
+        # with shared/sliced storage that must stay on device.
         if ori_tensor.numel() * ori_tensor.element_size() * 2 < 1024 * 1024:
             return True
         if ori_tensor.grad_fn is None:
@@ -162,7 +170,9 @@ class SwapPrefetch:
         swap_tensor = SwapTensor(ori_tensor, self.layer_name)
         if not self.swap_tensors:
             swap_tensor.first_tensor = True
-        # Records the slice tensor status.
+        # Slice tensors share one underlying storage; record which
+        # (microbatch, layer) slots own each storage so only the first owner
+        # resizes it and the others just copy data.
         if ori_tensor.storage().size() != ori_tensor.numel():
             swap_tensor.is_slice_tensor = True
             if ori_tensor.storage().data_ptr() not in self.slice_tensor_storage_ptr:
@@ -257,6 +267,8 @@ class SwapPrefetch:
                 swap_tensor.wait_d2h_finished(swap_tensor.stream, swap_tensor.first_tensor)
         self.swap_tensors[-1].last_tensor = True
         if self.swap_tensors[-1].stat == 'host':
+            # Enqueue this layer's swapped tensors into the VPP prefetch slot;
+            # append to the previous slot when crossing a virtual chunk boundary.
             if self.swap_tensors[0].layer_id > self.first_layer_id and self.prefetch_list:
                 self.prefetch_list[-1].append(self.swap_tensors)
                 self.prefetch_data_ptr_list[-1].append(self.data_ptr)
@@ -294,6 +306,7 @@ class SwapPrefetch:
             return
         if self.vpp != 1 and not self.forward_flag:
             self.cur_micro_num = self.pp * (self.vpp - 1 - self.remove_num // self.pp)
+        # Prefetch the layer `interval` ahead by copying its host tensors back.
         for swap_tensor_list in self.prefetch_list[self.cur_micro_num]:
             for swap_tensor in reversed(swap_tensor_list):
                 if swap_tensor.layer_id + self.interval == int(get_layer_id(module_name)) \

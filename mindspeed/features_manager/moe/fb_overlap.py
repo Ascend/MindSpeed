@@ -18,6 +18,15 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class MoEFwdBwdOverlapFeature(MindSpeedFeature):
+    """Overlap MoE forward/backward compute and communication across microbatches.
+
+    Requires ``--moe-grouped-gemm``, ETP=1, EP>1 and either PP=1, a virtual pipeline or the dualpipev
+    schedule; also owns the TE expert delayed-wgrad schedule. Excludes alltoall overlap,
+    allgather/alltoall_seq dispatchers, hierarchical alltoall, zero-memory level1 /
+    --moe-zero-memory-num-layers, use_nanopipe, automated_pipeline, recompute-in-bubble/advance,
+    ``--moe-tp-extend-ep``, swap attention, overlap grad reduce and ``--delay-wgrad-compute``.
+    """
+
     def __init__(self):
         super().__init__('moe-fb-overlap')
 
@@ -81,8 +90,14 @@ class MoEFwdBwdOverlapFeature(MindSpeedFeature):
 
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
-        group.add_argument('--moe-fb-overlap', action='store_true')
-        group.add_argument('--moe-unperm2-mem-optim-swap', action='store_true')
+        group.add_argument(
+            '--moe-fb-overlap', action='store_true', help='Enable MoE forward/backward overlap scheduling.'
+        )
+        group.add_argument(
+            '--moe-unperm2-mem-optim-swap',
+            action='store_true',
+            help='Swap during the second unpermute to reduce peak memory; requires --moe-fb-overlap.',
+        )
         group.add_argument(
             '--disable-fb-overlap-linear-dw-detach',
             action='store_true',

@@ -24,6 +24,7 @@ def vocab_parallel_embedding_forward_impl(
         input_,
         reduce_from_tensor_model_parallel_region: Callable = None,
         reduce_scatter_to_sequence_parallel_region: Callable = None):
+    """VocabParallelEmbedding.forward core shared by the NPU patch."""
     if self.tensor_model_parallel_size > 1:
         # Build the mask.
         input_mask = (input_ < self.vocab_start_index) | \
@@ -54,4 +55,3 @@ def vocab_parallel_embedding_forward_impl(
         # Reduce across all the model parallel GPUs.
         output = reduce_from_tensor_model_parallel_region(output_parallel)
     return output
-

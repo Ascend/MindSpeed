@@ -21,6 +21,14 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class FusedMoEPermuteFeature(MindSpeedFeature):
+    """Use fused NPU kernels for MoE token permute, unpermute and chunk sorting.
+
+    Requires optimization_level >= 2; Requires the alltoall dispatcher and CANN/PTA versions
+    exposing the fused routing-map ops; excludes quantization router padding and capacity-factor
+    without pad-to-capacity. The two flags are equivalent and both are cleared when the NPU ops are
+    unavailable.
+    """
+
     def __init__(self):
         super().__init__('moe-permute-fusion', optimization_level=2)
 
@@ -30,7 +38,8 @@ class FusedMoEPermuteFeature(MindSpeedFeature):
         group.add_argument(
             "--use-fused-moe-token-permute-and-unpermute",
             action='store_true',
-            help="Use fused moe permute and unpermute.",
+            help="Use fused MoE token permute and unpermute; alias of --moe-permute-fusion "
+            "(prefer --moe-permute-fusion).",
         )
 
     def is_need_apply(self, args):

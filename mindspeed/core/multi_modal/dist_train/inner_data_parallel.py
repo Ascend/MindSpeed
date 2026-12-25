@@ -65,6 +65,7 @@ def get_inner_data_parallel_src_rank():
 
 
 def gather_from_inner_dp_region(input_, inner_dp_parallel_output_grad=True):
+    """Gather an input across the inner data-parallel group with autograd support."""
     return _GatherFromInnerDataParallelRegion.apply(input_, inner_dp_parallel_output_grad)
 
 
@@ -95,7 +96,9 @@ class _GatherFromInnerDataParallelRegion(torch.autograd.Function):
 
 
 class InnerDPCollectiveComm(CollectiveCommIntf):
-    def __init__(self, name='inner-dp'):
+    """Collective communication interface bound to the inner data-parallel group."""
+
+    def __init__(self, name='inner-dp'):  # pylint: disable=useless-parent-delegation
         super().__init__(name)
 
     @classmethod
@@ -112,6 +115,7 @@ class InnerDPCollectiveComm(CollectiveCommIntf):
 
 
 def split_data(data: torch.Tensor, padding_val: int = 0):
+    """Pad and split a batch evenly across the inner data-parallel group."""
     data_num = data.shape[0]
     dp_size = get_inner_data_parallel_world_size()
     data_pad_num = (data_num + dp_size - 1) // dp_size * dp_size

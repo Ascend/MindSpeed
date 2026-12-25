@@ -23,6 +23,7 @@ from mindspeed.core.tensor_parallel.vocab_parallel.vocab_parallel import (
 
 
 def mindspeed_vocab_parallel_embedding_forward(self, input_):
+    """MindSpeed replacement for VocabParallelEmbedding.forward on NPU."""
     return vocab_parallel_embedding_forward_impl(
         self,
         input_,

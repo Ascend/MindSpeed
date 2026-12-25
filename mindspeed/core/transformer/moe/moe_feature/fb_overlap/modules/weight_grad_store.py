@@ -110,9 +110,13 @@ class WeightGradStore:
                     ]
                 if not getattr(weight, 'is_hot_experts', False):
                     weight.main_grad.data.add_(grad_weight.view(-1, weight.shape[-1]))
+            # dW is computed; release the activation/grad storage but keep the
+            # tensor objects for any later graph references.
             inputs.untyped_storage().resize_(0)
             grad_output.untyped_storage().resize_(0)
             if getattr(weight, 'is_hot_experts', False):
+                # Hot experts expose their local dW on weight.grad instead of
+                # accumulating into main_grad, so balanced-MoE can reduce it.
                 weight.grad = grad_weight.view(-1, weight.shape[-1])
         else:
             if len(grad_output.shape) > 2:
@@ -161,6 +165,8 @@ class WeightGradStore:
         else:
             grad_output, handle = gather(grad_output_slice, cls.gather_stream)
         cls.store_grad_cache = (input_, grad_output, weight, sequence_parallel, in_row)
+        # Software-pipeline the all-gathers: start the next gather before the
+        # current dW GEMM and only wait for its handle when it becomes current.
         while len(cls.cache) > 0:
             if handle is not None:
                 handle.wait()

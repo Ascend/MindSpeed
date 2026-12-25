@@ -41,6 +41,12 @@ from mindspeed.core.tensor_parallel.coc_feature.coc_row_parallel_linear import C
 
 
 class MindSpeedCoCColumnParallelLinear(CoCColumnParallelLinearImpl, ColumnParallelLinear):
+    """ColumnParallelLinear replacement that runs the CoC communication-overlap implementation.
+
+    Falls back to Megatron's ColumnParallelLinear.forward when CoC is disabled
+    (coc_mode == 0 and coc_fused_kernel off).
+    """
+
     def __init__(self, *args, **kwargs):
         if hasattr(kwargs, 'is_expert') and kwargs['is_expert']:
             kwargs['parallel_group'] = get_expert_tensor_and_model_parallel_group()
@@ -63,6 +69,12 @@ class MindSpeedCoCColumnParallelLinear(CoCColumnParallelLinearImpl, ColumnParall
 
 
 class MindSpeedCoCRowParallelLinear(CoCRowParallelLinearImpl, RowParallelLinear):
+    """RowParallelLinear replacement that runs the CoC communication-overlap implementation.
+
+    Falls back to Megatron's RowParallelLinear.forward when CoC is disabled
+    (coc_mode == 0 and coc_fused_kernel off) or coc_row_nocomm is set.
+    """
+
     def __init__(self, *args, **kwargs):
         if hasattr(kwargs, 'is_expert') and kwargs['is_expert']:
             kwargs['parallel_group'] = get_expert_tensor_and_model_parallel_group()
@@ -82,5 +94,3 @@ class MindSpeedCoCRowParallelLinear(CoCRowParallelLinearImpl, RowParallelLinear)
         kwargs['_gather_along_first_dim'] = _gather_along_first_dim
         kwargs['divide'] = divide
         CoCRowParallelLinearImpl.__init__(self, *args, **kwargs)
-
-

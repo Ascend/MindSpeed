@@ -159,7 +159,7 @@ class GroupedMlpWithCompAndCommOverlapAll2All(torch.autograd.Function):
         else:
             mm1_inputs_grad = torch.matmul(act_inputs.grad, weights1.t())
 
-        # 峰值
+        # Release the mm1 input storage after backward to lower peak memory.
         backward_func(permute2_graph, mm1_inputs_grad)
         mm1_inputs_grad.untyped_storage().resize_(0)
         ep_group = get_expert_model_parallel_group()

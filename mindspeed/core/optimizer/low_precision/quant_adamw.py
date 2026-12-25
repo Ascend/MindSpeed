@@ -26,6 +26,8 @@ from torch.optim.adamw import AdamW as TorchAdamW
 
 
 class ScaleMeta:
+    """Quantization metadata for one tensor: format, scale/scale_inv, and mxfp8 helpers."""
+
     def __init__(self, qtype, state, block_size=None):
         if qtype == "e4m3":
             self.fp8_max = 448
@@ -73,6 +75,7 @@ class ScaleMeta:
         self._mxfp8_converted = False
 
     def quantization(self, fp32_tensor: torch.Tensor):
+        """Quantize an fp32 tensor with this metadata's format, updating its scale and scale_inv."""
         if self.qtype == 4:
             if self.momentum_type == 1:
                 quant_tensor, sf = torch_npu.npu_dynamic_mx_quant(
@@ -126,6 +129,7 @@ class ScaleMeta:
         return quant_tensor
 
     def dequantization(self, quant_tensor: torch.Tensor):
+        """Dequantize a quantized tensor back to fp32 using the stored scale."""
         if self.qtype == 4:
             self.mxfp8_scale_convert()
         dequant_tensor = quant_tensor.float()
@@ -311,6 +315,11 @@ class FusedTorchAdamW(TorchAdamW):
 
 
 class AdamW(Optimizer):
+    """AdamW whose optimizer states are stored in a quantized format chosen by ``--quant-states``.
+
+    States of parameters marked ``keep_fp32`` stay in fp32.
+    """
+
     _DTYPE_ALIAS = {
         'fp32': torch.float32,
         'fp16': torch.float16,
@@ -390,6 +399,7 @@ class AdamW(Optimizer):
         return "fp32", "fp32"
 
     def load_state_dict(self, state_dict):
+        """Restore param groups and (re-quantized) optimizer states from a checkpoint dict."""
         state_dict = state_dict.copy()
         for pre_hook in self._optimizer_load_state_dict_pre_hooks.values():
             hook_result = pre_hook(self, state_dict)
@@ -457,6 +467,7 @@ class AdamW(Optimizer):
 
     @torch.no_grad()
     def step(self, closure=None):
+        """Run one quantized-state AdamW step."""
         loss = None
         if closure is not None:
             with torch.enable_grad():

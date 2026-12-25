@@ -26,6 +26,12 @@ from megatron.training.utils import unwrap_model
 
 
 def save_checkpoint_ema_wrapper(func):
+    """Wrap ``save_checkpoint`` to also serialize EMA weights.
+
+    EMA weights are generated on demand and passed to the checkpoint writer through a
+    temporary ``ema_model_state_dict`` attribute on the scheduler, then cleared.
+    """
+
     @wraps(func)
     def save_checkpoint_ema(*args, **kwargs):
         model, optimizer, opt_param_scheduler = args[1:4]
@@ -104,6 +110,8 @@ def ema_state_dict_to_cpu(state_dict, ema_key):
 
 
 def generate_state_dict_ema_wrapper(func):
+    """Wrap ``generate_state_dict`` to merge the pending EMA state dict when saving."""
+
     @wraps(func)
     def generate_state_dict_ema(*args, **kwargs):
         opt_param_scheduler = args[3]
@@ -118,6 +126,8 @@ def generate_state_dict_ema_wrapper(func):
 
 
 def get_megatron_optimizer_func_wrapper(func):
+    """Wrap ``get_megatron_optimizer`` to propagate ``--ema-decay`` to the built optimizer."""
+
     @wraps(func)
     def get_megatron_optimizer_func(*args, **kwargs):
         chained_optimizer = func(*args, **kwargs)
@@ -135,10 +145,13 @@ def get_megatron_optimizer_func_wrapper(func):
 
 
 def ema_distrib_optimizer_init_wrapper(init_func):
+    """Wrap ``DistributedOptimizer.__init__`` to save/load EMA state via DP-zero checkpoints."""
+
     @wraps(init_func)
     def ema_distrib_optimizer_init(*args, **kwargs):
         init_func(*args, **kwargs)
         self = args[0]
+        # Keep the originals and bind EMA-aware parameter-state methods on the instance.
         self.load_parameter_state_from_dp_zero_func_temp = self.load_parameter_state_from_dp_zero
         self.load_parameter_state_from_dp_zero = types.MethodType(load_ema_state_from_dp_zero, self)
         self.get_parameter_state_dp_zero_func_temp = self.get_parameter_state_dp_zero

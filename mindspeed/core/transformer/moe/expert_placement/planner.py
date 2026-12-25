@@ -21,6 +21,7 @@ from megatron.core import mpu
 
 
 def expert_placement_init(self, ep_size):
+    """Initialize per-layer expert-load tracking and, when enabled, placement state."""
     global_args = get_args()
     self.expert_load_prediction = torch.zeros(self.config.num_moe_experts, device=torch.cuda.current_device())
     self.num_tokens_per_expert_origin = torch.zeros(self.config.num_moe_experts, device=torch.cuda.current_device())
@@ -30,14 +31,19 @@ def expert_placement_init(self, ep_size):
         self.input_splits_for_expert_placement = np.zeros(self.ep_world_size, dtype=np.int32)
         self.output_splits_for_expert_placement = np.zeros(self.ep_world_size, dtype=np.int32)
 
-        self.local_resorted_relative_mapping_indices = torch.zeros(self.experts.num_local_experts, 
+        self.local_resorted_relative_mapping_indices = torch.zeros(self.experts.num_local_experts,
                                                                    dtype=torch.int, device=torch.cuda.current_device())
-        self.new_local_expert_sorted_indices = torch.zeros(self.experts.num_local_experts, 
+        self.new_local_expert_sorted_indices = torch.zeros(self.experts.num_local_experts,
                                                            dtype=torch.int, device=torch.cuda.current_device())
         self.expert_placement_optimizer = ExpertDynamicplacement()
 
 
 def predict_expert_load(self, num_tokens_per_expert):
+    """Update the exponential moving average of per-expert token load.
+
+    Placement steps (last iteration of each placement period) are skipped so
+    the prediction stays in the current expert ordering.
+    """
     with torch.no_grad():
         global_args = get_args()
         if getattr(global_args, "enable_expert_placement", False):
@@ -61,7 +67,7 @@ def gather_expert_load_data_parallel(num_tokens_per_expert):
 
         num_tokens_per_expert_overall = torch.empty(
                                     dim_size, dtype=num_tokens_per_expert.dtype, device=torch.cuda.current_device())
-        torch.distributed._all_gather_base(num_tokens_per_expert_overall, 
+        torch.distributed._all_gather_base(num_tokens_per_expert_overall,
                                             num_tokens_per_expert.contiguous(), group=data_parallel_group)
         num_tokens_per_expert_overall = num_tokens_per_expert_overall.sum(axis=0) / world_size
     else:
@@ -121,7 +127,7 @@ def print_expert_load(args, model, iteration):
                             f"details {expert_load_after_placement}\n"
                         )
 
- 
+
 class ExpertDynamicplacement:
     @staticmethod
     def expert_placement_greedy(experts, devices):
@@ -134,10 +140,10 @@ class ExpertDynamicplacement:
         experts_each_device = dict.fromkeys(devices, 0)
         # Initialize the placement of experts
         P = {key: [] for key in expert_keys}
-        
+
         # Sort the experts in descending order of their costs and get the sorted indices
         sorted_indices = sorted(expert_keys, key=lambda i: experts[i], reverse=True)
- 
+
         for i in sorted_indices:
             Ci = experts[i]
             # Initialize the minimum number of samples to infinity
@@ -154,15 +160,15 @@ class ExpertDynamicplacement:
             samples_each_device[q] += Ci
             # Update the number of experts on the selected device
             experts_each_device[q] += 1
-        
+
         Q = {key: [] for key in devices}
         P_duplicate = copy.deepcopy(P)
         for i in expert_keys:
             device = P_duplicate[i].pop()
             Q[device].append(i)
- 
+
         return P, Q
-    
+
     @staticmethod
     def expert_placement_dp(experts, devices, expert_per_device=0):
         # Generate all possible subsets of experts
@@ -173,7 +179,7 @@ class ExpertDynamicplacement:
         for r in range(num_experts + 1):
             subsets.extend(itertools.combinations(experts, r))
         subsets = [set(s) for s in subsets]
- 
+
         feasible_subsets = []
         if expert_per_device:
             feasible_subsets.extend(itertools.combinations(experts, expert_per_device))
@@ -181,15 +187,15 @@ class ExpertDynamicplacement:
             for r in range(num_experts + 1):
                 feasible_subsets.extend(itertools.combinations(experts, r))
         feasible_subsets = [set(s) for s in feasible_subsets]
- 
+
         # Initialize the dp table
         dp = {}
         placement = {}
- 
+
         # Base case: when using 0 devices, the cost is 0
         for s in subsets:
             dp[(0, frozenset(s))] = 0
- 
+
         # Fill the dp table
         for i in range(1, num_devices + 1):
             for s in subsets:
@@ -219,12 +225,12 @@ class ExpertDynamicplacement:
                             best_s0 = s0
                 dp[(i, frozenset(s))] = min_val
                 placement[(i, frozenset(s))] = best_s0
-                
+
         # Backtracking to find the placement
         P = {key: [] for key in expert_keys}
         current_subset = set(experts)
         current_devices = devices.copy()
- 
+
         for i in range(num_devices, 0, -1):
             placement_key = (i, frozenset(current_subset))
             if placement_key not in placement:
@@ -239,22 +245,22 @@ class ExpertDynamicplacement:
             for e in remaining_experts:
                 P[e].append(current_device)
             current_subset = s0
-        
+
         Q = {key: [] for key in devices}
         P_duplicate = copy.deepcopy(P)
         for i in expert_keys:
             device = P_duplicate[i].pop()
             Q[device].append(i)
- 
+
         return P, Q
-    
+
     @staticmethod
     def expert_placement_mix(experts, devices, num_virtual_devices):
         num_devices = len(devices)
- 
+
         num_devices_within = int(num_devices / num_virtual_devices)
         virtual_devices = list(range(num_virtual_devices))
- 
+
         # Call the expert_placement_greedy method to perform expert placement
         _, greedy_device_result = ExpertDynamicplacement.expert_placement_greedy(experts, virtual_devices)
         P = {}
@@ -270,7 +276,7 @@ class ExpertDynamicplacement:
             expert_per_device = int(len(experts_local) / num_devices_within)
             dp_expert_result, dp_device_result = ExpertDynamicplacement.expert_placement_dp(
                                                                         experts_local, devices_local, expert_per_device)
-            
+
             P.update(dp_expert_result)
             Q.update(dp_device_result)
         return P, Q

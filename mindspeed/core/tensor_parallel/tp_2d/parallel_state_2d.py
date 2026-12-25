@@ -44,8 +44,8 @@ def _ensure_var_is_not_initialized(var, name):
     """Make sure the input variable is not None."""
     if var is not None:
         raise AssertionError('{} is already initialized.'.format(name))
-        
-        
+
+
 def get_nccl_options(pg_name, nccl_comm_cfgs):
     """Set the NCCL process group options.
 
@@ -87,6 +87,7 @@ def initialize_model_parallel_impl(
         create_gloo_process_groups: bool = True,
         config=None
 ):
+    """Initialize the 2D-TP tp_x/tp_y groups and the tp_y+CP union group when tp_2d is enabled."""
     world_size = torch.distributed.get_world_size()
     data_parallel_size = world_size // (
             tensor_model_parallel_size * pipeline_model_parallel_size * context_parallel_size

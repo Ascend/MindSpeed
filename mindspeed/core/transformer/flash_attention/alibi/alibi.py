@@ -22,6 +22,8 @@ from mindspeed.core.transformer.flash_attention.alibi.alibi_utils import get_slo
 
 
 class Alibi:
+    """Process-wide lazy singleton holding shared ALiBi state."""
+
     _instance = None
     alibi = None
     matmul_result = None
@@ -37,6 +39,8 @@ class Alibi:
 
 
 class AlibiForFusionAttnSingleton:
+    """Cache ALiBi bias tensors and slopes for fused attention across layers."""
+
     _alibi_tensor_args = None
     _alibi_tensor = None
 
@@ -45,17 +49,17 @@ class AlibiForFusionAttnSingleton:
 
     @classmethod
     def get_alibi_tensor_for_fusion_attn(
-        cls, 
-        max_seq_len, 
-        num_attention_heads, 
-        dtype, 
+        cls,
+        max_seq_len,
+        num_attention_heads,
+        dtype,
         neg_diagonal_opposite=False,
         last_k=1024
     ):
         if (
-            cls._alibi_tensor is None or 
+            cls._alibi_tensor is None or
             cls._alibi_tensor_args != (
-                max_seq_len, num_attention_heads, 
+                max_seq_len, num_attention_heads,
                 neg_diagonal_opposite, last_k
             )
         ):
@@ -83,7 +87,7 @@ class AlibiForFusionAttnSingleton:
                 )
             )
             position_point = (
-                position_point - 
+                position_point -
                 diag.transpose(-1, -2)[:, -last_k:, :].expand(
                     current_head_num, last_k, max_seq_len
                 )
@@ -112,7 +116,7 @@ class AlibiForFusionAttnSingleton:
     @classmethod
     def get_alibi_slopes_for_fusion_attn(cls, n):
         if (
-            cls._alibi_slopes is None or 
+            cls._alibi_slopes is None or
             cls._alibi_slopes_headnum != n
         ):
             slopes = get_slopes(n)
@@ -125,7 +129,7 @@ class AlibiForFusionAttnSingleton:
             current_head_num = n // tp_world_size
             slopes = torch.Tensor(
                 slopes[
-                    tp_index * current_head_num: 
+                    tp_index * current_head_num:
                     tp_index * current_head_num + current_head_num
                 ]
             ).npu()

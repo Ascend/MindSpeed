@@ -136,6 +136,8 @@ def _save_dump_checkpoint(
         try:
             import torch_npu
 
+            # Quiesce the NPU device and resume it to flush pending work and
+            # release cached allocations before dumping checkpoint state.
             _device = torch.npu.current_device()
             torch.npu.set_device(_device)
             torch_npu.npu.stop_device(_device)

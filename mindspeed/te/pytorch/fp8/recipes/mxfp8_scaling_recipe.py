@@ -77,6 +77,8 @@ class MXFP8ScalingRecipe(Recipe):
 
 @dataclasses.dataclass
 class MXFP8BlockScaling(RecipeScaling):
+    """FP8 MXFP8 block-scaling recipe configuration."""
+
     recipe = MXFP8ScalingRecipe
 
 

@@ -35,11 +35,12 @@ logger = logging.getLogger(__name__)
 
 
 class TTPFeature(MindSpeedFeature):
-    """TTP feature — CLI args and patch registration.
+    """TTP fault recovery feature.
 
-    optimization_level=2 (standard): is_need_apply() checks getattr(args, 'ttp_enabled', False)
-    via the base class. In Phase 1 this is False (no --ttp-enabled in verl sys.argv);
-    in Phase 2 repatch sets ttp_enabled=True on the args namespace and patches are re-registered.
+    Requires optimization_level >= 2. The base is_need_apply checks ttp_enabled, which is False in the
+    initial verl import phase; repatch sets ttp_enabled=True and registers optimizer and
+    forward/backward schedule patches. TTP server, dump and heartbeat options are exported to TTPConfig
+    via args with environment variables taking precedence for worker processes.
     """
 
     def __init__(self):
@@ -47,20 +48,67 @@ class TTPFeature(MindSpeedFeature):
 
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title='ttp')
-        group.add_argument('--ttp-enabled', action='store_true', default=False, help='Enable TTP fault recovery')
-        group.add_argument('--ttp-server-ip', type=str, default='0.0.0.0', help='TTP server IP')
-        group.add_argument('--ttp-server-port', type=int, default=29500, help='TTP server port')
-        group.add_argument('--ttp-dump-dir', type=str, default='ttp_dump', help='Dump checkpoint directory')
-        group.add_argument('--ttp-max-dump-ckpt-to-keep', type=int, default=1, help='Max dump checkpoints to keep')
+        group.add_argument('--ttp-enabled', action='store_true', default=False, help='Enable TTP fault recovery.')
         group.add_argument(
-            '--ttp-save-optimizer', action='store_true', default=True, help='Save optimizer state in dump'
+            '--ttp-server-ip', type=str, default='0.0.0.0', help='TTP server listen IP (default: 0.0.0.0).'
         )
-        group.add_argument('--ttp-save-rng', action='store_true', default=True, help='Save RNG state in dump')
-        group.add_argument('--ttp-dump-timeout-seconds', type=int, default=60, help='Dump timeout in seconds')
-        group.add_argument('--ttp-wait-dump-file-timeout', type=int, default=60, help='Wait dump file timeout')
-        group.add_argument('--ttp-heartbeat-interval-ms', type=int, default=1000, help='Heartbeat interval in ms')
-        group.add_argument('--ttp-heartbeat-timeout-ms', type=int, default=3000, help='Heartbeat timeout in ms')
-        group.add_argument('--ttp-max-missed-count', type=int, default=3, help='Max missed heartbeats before fault')
+        group.add_argument(
+            '--ttp-server-port', type=int, default=29500, help='TTP server listen port (default: 29500).'
+        )
+        group.add_argument(
+            '--ttp-dump-dir',
+            type=str,
+            default='ttp_dump',
+            help='Directory for TTP dump checkpoints (default: ttp_dump).',
+        )
+        group.add_argument(
+            '--ttp-max-dump-ckpt-to-keep',
+            type=int,
+            default=1,
+            help='Maximum number of TTP dump checkpoints to keep (default: 1).',
+        )
+        group.add_argument(
+            '--ttp-save-optimizer',
+            action='store_true',
+            default=True,
+            help='Include optimizer state in TTP dumps (default: enabled).',
+        )
+        group.add_argument(
+            '--ttp-save-rng',
+            action='store_true',
+            default=True,
+            help='Include RNG state in TTP dumps (default: enabled).',
+        )
+        group.add_argument(
+            '--ttp-dump-timeout-seconds',
+            type=int,
+            default=60,
+            help='Timeout in seconds for dumping TTP state (default: 60).',
+        )
+        group.add_argument(
+            '--ttp-wait-dump-file-timeout',
+            type=int,
+            default=60,
+            help='Timeout in seconds waiting for the dump file (default: 60).',
+        )
+        group.add_argument(
+            '--ttp-heartbeat-interval-ms',
+            type=int,
+            default=1000,
+            help='Heartbeat send interval in milliseconds (default: 1000).',
+        )
+        group.add_argument(
+            '--ttp-heartbeat-timeout-ms',
+            type=int,
+            default=3000,
+            help='Heartbeat timeout in milliseconds (default: 3000).',
+        )
+        group.add_argument(
+            '--ttp-max-missed-count',
+            type=int,
+            default=3,
+            help='Number of missed heartbeats allowed before reporting a fault (default: 3).',
+        )
 
     def register_patches(self, patch_manager, args):
         if not getattr(args, 'ttp_enabled', False):

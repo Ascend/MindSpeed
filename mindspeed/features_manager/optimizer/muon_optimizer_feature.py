@@ -36,11 +36,18 @@ def _add_apply_wd_to_qk_layernorm_arg(group, parser: ArgumentParser) -> None:
     group.add_argument(
         "--apply-wd-to-qk-layernorm",
         action="store_true",
-        help="Apply weight decay to qk layernorm as a special case.",
+        help="apply weight decay to qk layernorm as a special case",
     )
 
 
 class MuonOptimizerFeature(MindSpeedFeature):
+    """Enable the Muon optimizer; the deprecated ``dist_muon`` alias is accepted.
+
+    Backports Muon support to Megatron 0.12.x and switches ``--use-distributed-optimizer`` to the
+    layer-wise distributed optimizer. Does not support fp16 or FSDP; ``--overlap-param-gather``
+    requires layer-wise distributed optimizer and ``--overlap-grad-reduce``.
+    """
+
     def __init__(self):
         super().__init__("muon-optimizer", optimization_level=0)
 

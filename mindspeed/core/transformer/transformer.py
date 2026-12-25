@@ -31,6 +31,12 @@ from mindspeed.te.pytorch.module.layernorm_column_parallel_linear import MindSpe
 
 
 def parallel_transformer_layer_init_wrapper(fn):
+    """Wrap ``TransformerLayer.__init__`` to attach layer metadata.
+
+    Propagates ``layer_number`` from the transformer layer to MLP modules, including MoE experts
+    and shared experts, so recomputation can resolve layer priority.
+    """
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         from megatron.core.transformer.moe.moe_layer import MoELayer
@@ -296,6 +302,31 @@ def norm_recompute_forward(
     # hidden_states: [s, b, h]
 
     # Residual connection.
+    """
+    Run a transformer-layer forward with input/pre-MLP layer-norm recomputation.
+
+    Wraps the layer norms with ``CheckpointWithoutOutput`` (or TE fused
+    recompute-norm) so their outputs are discarded after forward and recomputed
+    during backward, lowering activation memory.
+
+    Args:
+        self: Transformer layer being executed.
+        hidden_states: Input hidden states of shape [s, b, h].
+        attention_mask: Attention mask for self-attention.
+        context: Encoder hidden states for cross-attention.
+        context_mask: Mask for cross-attention.
+        rotary_pos_emb: Rotary position embeddings.
+        rotary_pos_cos: Cosine part of rotary embeddings.
+        rotary_pos_sin: Sine part of rotary embeddings.
+        attention_bias: Optional attention bias tensor.
+        inference_context: Inference context for generation.
+        inference_params: Inference parameters for generation.
+        packed_seq_params: Packed sequence metadata for THD inputs.
+
+    Returns:
+        Tuple of (hidden_states, context): the layer output and updated
+        cross-attention context.
+    """
     residual = hidden_states
 
     # Optional Input Layer norm

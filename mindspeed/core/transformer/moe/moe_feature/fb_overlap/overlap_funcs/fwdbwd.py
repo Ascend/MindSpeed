@@ -73,6 +73,38 @@ def transformer_layer_forward_dense_backward_moe_overlaping(
     input_ids: Tensor = None,
     checkpoint=False,
 ):
+    """
+    Run a dense layer forward overlapped with the backward of a MoE layer.
+
+    The forward of ``fwd_layer`` is issued while the backward of
+    ``bwd_layer_graph`` (a MoE layer recorded earlier) is replayed, and MoE
+    All-to-All communication is overlapped with the next forward computation.
+
+    Args:
+        fwd_layer: Layer whose forward pass is executed.
+        hidden_states: Input hidden states of shape [s, b, h].
+        attention_mask: Attention mask for the forward self-attention.
+        bwd_layer_output_grad: Gradient w.r.t. the output of the backward layer.
+        bwd_layer_graph: Recorded graph of the layer to backpropagate.
+        bwd_unperm_a2a_handle: Pending async All-to-All handle from the previous layer.
+        next_bwd_layer_graph: Graph of the next layer, used to prepare its backward.
+        context: Encoder hidden states for cross-attention.
+        context_mask: Mask for cross-attention.
+        rotary_pos_emb: Rotary position embeddings.
+        rotary_pos_cos: Cosine part of rotary embeddings in interleaved format.
+        rotary_pos_sin: Sine part of rotary embeddings in interleaved format.
+        attention_bias: Optional attention bias tensor.
+        inference_params: Inference parameters used during generation.
+        packed_seq_params: Packed sequence metadata for THD inputs.
+        pp_comm_params: Pipeline-parallel communication parameters for forward.
+        bwd_pp_comm_params: Pipeline-parallel communication parameters for backward.
+        input_ids: Token ids forwarded to hash-routing routers.
+        checkpoint: Whether the forward runs under activation checkpointing.
+
+    Returns:
+        Tuple of (output, context, recorded layer graph, next-layer backward
+        state, pipeline communication output).
+    """
     if checkpoint:
         checkpoint_context = torch.no_grad()
     else:
@@ -422,6 +454,38 @@ def transformer_layer_forward_moe_backward_dense_overlaping(
     input_ids: Tensor = None,
     checkpoint=False,
 ):
+    """
+    Run a MoE layer forward overlapped with the backward of a dense layer.
+
+    Issues the MoE forward (permute, All-to-All dispatch/combine, experts) of
+    ``fwd_layer`` while replaying the recorded backward graph of the dense
+    ``bwd_layer_graph``.
+
+    Args:
+        fwd_layer: Layer whose forward pass is executed.
+        hidden_states: Input hidden states of shape [s, b, h].
+        attention_mask: Attention mask for the forward self-attention.
+        bwd_layer_output_grad: Gradient w.r.t. the output of the backward layer.
+        bwd_layer_graph: Recorded graph of the layer to backpropagate.
+        bwd_unperm_a2a_handle: Pending async All-to-All handle from the previous layer.
+        next_bwd_layer_graph: Graph of the next layer, used to prepare its backward.
+        context: Encoder hidden states for cross-attention.
+        context_mask: Mask for cross-attention.
+        rotary_pos_emb: Rotary position embeddings.
+        rotary_pos_cos: Cosine part of rotary embeddings in interleaved format.
+        rotary_pos_sin: Sine part of rotary embeddings in interleaved format.
+        attention_bias: Optional attention bias tensor.
+        inference_params: Inference parameters used during generation.
+        packed_seq_params: Packed sequence metadata for THD inputs.
+        pp_comm_params: Pipeline-parallel communication parameters for forward.
+        bwd_pp_comm_params: Pipeline-parallel communication parameters for backward.
+        input_ids: Token ids forwarded to hash-routing routers.
+        checkpoint: Whether the forward runs under activation checkpointing.
+
+    Returns:
+        Tuple of (output, context, recorded layer graph, next-layer backward
+        state, pipeline communication output).
+    """
     args = get_full_args()
     tp_size = parallel_state.get_tensor_model_parallel_world_size()
     use_shared_experts = hasattr(fwd_layer.mlp, 'shared_experts') and fwd_layer.mlp.shared_experts is not None
@@ -726,6 +790,38 @@ def transformer_layer_forward_dense_backward_dense_overlaping(
     input_ids: Tensor = None,
     checkpoint=False,
 ):
+    """
+    Run a dense layer forward overlapped with the backward of a dense layer.
+
+    Used when consecutive pipeline layers are both dense: the forward of
+    ``fwd_layer`` is issued while the recorded backward graph of
+    ``bwd_layer_graph`` is replayed.
+
+    Args:
+        fwd_layer: Layer whose forward pass is executed.
+        hidden_states: Input hidden states of shape [s, b, h].
+        attention_mask: Attention mask for the forward self-attention.
+        bwd_layer_output_grad: Gradient w.r.t. the output of the backward layer.
+        bwd_layer_graph: Recorded graph of the layer to backpropagate.
+        bwd_unperm_a2a_handle: Pending async All-to-All handle from the previous layer.
+        next_bwd_layer_graph: Graph of the next layer, used to prepare its backward.
+        context: Encoder hidden states for cross-attention.
+        context_mask: Mask for cross-attention.
+        rotary_pos_emb: Rotary position embeddings.
+        rotary_pos_cos: Cosine part of rotary embeddings in interleaved format.
+        rotary_pos_sin: Sine part of rotary embeddings in interleaved format.
+        attention_bias: Optional attention bias tensor.
+        inference_params: Inference parameters used during generation.
+        packed_seq_params: Packed sequence metadata for THD inputs.
+        pp_comm_params: Pipeline-parallel communication parameters for forward.
+        bwd_pp_comm_params: Pipeline-parallel communication parameters for backward.
+        input_ids: Token ids forwarded to hash-routing routers.
+        checkpoint: Whether the forward runs under activation checkpointing.
+
+    Returns:
+        Tuple of (output, context, recorded layer graph, next-layer backward
+        state, pipeline communication output).
+    """
     if checkpoint:
         checkpoint_context = torch.no_grad()
     else:
@@ -888,6 +984,38 @@ def transformer_layer_forward_moe_backward_moe_overlaping(
     input_ids: Tensor = None,
     checkpoint=False,
 ):
+    """
+    Run a MoE layer forward overlapped with the backward of a MoE layer.
+
+    The heaviest case of forward-backward overlap: both ``fwd_layer`` and
+    ``bwd_layer_graph`` are MoE layers, so dispatch/combine All-to-All of the
+    forward is issued alongside the graded communication of the backward.
+
+    Args:
+        fwd_layer: Layer whose forward pass is executed.
+        hidden_states: Input hidden states of shape [s, b, h].
+        attention_mask: Attention mask for the forward self-attention.
+        bwd_layer_output_grad: Gradient w.r.t. the output of the backward layer.
+        bwd_layer_graph: Recorded graph of the layer to backpropagate.
+        bwd_unperm_a2a_handle: Pending async All-to-All handle from the previous layer.
+        next_bwd_layer_graph: Graph of the next layer, used to prepare its backward.
+        context: Encoder hidden states for cross-attention.
+        context_mask: Mask for cross-attention.
+        rotary_pos_emb: Rotary position embeddings.
+        rotary_pos_cos: Cosine part of rotary embeddings in interleaved format.
+        rotary_pos_sin: Sine part of rotary embeddings in interleaved format.
+        attention_bias: Optional attention bias tensor.
+        inference_params: Inference parameters used during generation.
+        packed_seq_params: Packed sequence metadata for THD inputs.
+        pp_comm_params: Pipeline-parallel communication parameters for forward.
+        bwd_pp_comm_params: Pipeline-parallel communication parameters for backward.
+        input_ids: Token ids forwarded to hash-routing routers.
+        checkpoint: Whether the forward runs under activation checkpointing.
+
+    Returns:
+        Tuple of (output, context, recorded layer graph, next-layer backward
+        state, pipeline communication output).
+    """
     if checkpoint:
         checkpoint_context = torch.no_grad()
     else:

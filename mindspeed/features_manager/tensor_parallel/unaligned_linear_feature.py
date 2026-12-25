@@ -18,6 +18,10 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class UnalignedLinearFeature(MindSpeedFeature):
+    """Tensor parallel support for layer dimensions not divisible by TP size.
+
+    Incompatible with --use-ascend-mc2, --tp-2d and MoE models (--num-experts > 1).
+    """
 
     def __init__(self):
         super().__init__('unaligned-linear')
@@ -27,8 +31,7 @@ class UnalignedLinearFeature(MindSpeedFeature):
         group.add_argument(
             "--unaligned-linear",
             action="store_true",
-            help="Replace ColumnParallelLinear/RowParallelLinear with "
-            "UnalignedColumnParallelLinearAdaptor/UnalignedRowParallelLinearAdaptor.",
+            help='Pad and split linear weights when dimensions are not divisible by TP size; replaces ColumnParallelLinear/RowParallelLinear with unaligned adaptors.',
         )
 
     def validate_args(self, args):

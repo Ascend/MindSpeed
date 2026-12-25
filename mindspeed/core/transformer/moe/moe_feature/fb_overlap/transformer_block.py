@@ -43,6 +43,11 @@ from .packed_mtp import mtp_block_packed_forward
 
 
 def mtp_block_fb_overlap_forward_wrapper(fwd):
+    """Strip FB-overlap-only kwargs before forwarding MTP block calls to Megatron.
+
+    The overlap scheduler passes backward graphs and P2P parameters alongside the
+    forward call; only arguments accepted by the original forward are kept.
+    """
     fb_overlap_kwargs = {
         'bwd_block_output_grad',
         'bwd_block_graphs',
@@ -133,6 +138,8 @@ def mtp_block_fb_overlap_forward_wrapper(fwd):
 
 
 def transformer_block_fb_overlap_init_wrapper(init_fn):
+    """Replace the block and layer forward methods with the FB-overlap scheduler entry points."""
+
     @wraps(init_fn)
     def wrapper(*args, **kwargs):
         init_fn(*args, **kwargs)
@@ -192,6 +199,7 @@ def transformer_block_forward(
     inference_params: Optional[BaseInferenceContext] = None,
     input_ids: Tensor = None,
 ):
+    """Run the forward pass and record per-layer backward graphs for later overlap scheduling."""
     args = get_args()
     if not self.pre_process:
         # See set_input_tensor()
@@ -290,6 +298,12 @@ def transformer_block_forward_backward_overlaping(
     bwd_pp_comm_params: P2PCommParams = None,
     input_ids: Tensor = None,
 ):
+    """Run one forward block while overlapping it with the backward of the previous microbatch.
+
+    Without backward graphs this degrades to a plain forward pass. Layer backward
+    graphs are consumed from the end of ``bwd_block_graphs`` and any remaining
+    graphs are drained after the forward loop.
+    """
     args = get_args()
     if bwd_block_graphs is None:
         return transformer_block_forward(
@@ -467,6 +481,7 @@ def transformer_block_forward_backward_overlaping(
 
 def transformer_block_backward(block_output_grad, layer_graphs: List[LayerGraph]):
     # should call backward first for final_layernorm and postprocess grad
+    """Run backward over recorded layer graphs from last to first, returning block input grad."""
     layer_output_grad = block_output_grad
     while len(layer_graphs) > 0:
         layer_graph = layer_graphs.pop(-1)

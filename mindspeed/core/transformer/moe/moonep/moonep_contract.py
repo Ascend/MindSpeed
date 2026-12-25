@@ -18,6 +18,7 @@ from __future__ import annotations
 
 
 def moonep_enabled(args) -> bool:
+    """Return whether the Flex dispatcher selected the MoonEP backend."""
     return (
         getattr(args, "moe_token_dispatcher_type", None) == "flex"
         and getattr(args, "moe_flex_dispatcher_backend", None) == "moonep"
@@ -33,7 +34,7 @@ def _enabled(args, name, default=False):
 
 
 def is_builtin_int(value) -> bool:
-    # Routing and recompute require an exact int, excluding bool and custom subclasses.
+    """Return True only for exact built-in ints (bool excluded)."""
     return type(value) is int  # pylint: disable=unidiomatic-typecheck
 
 

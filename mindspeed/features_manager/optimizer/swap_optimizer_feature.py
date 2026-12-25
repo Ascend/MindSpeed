@@ -18,17 +18,25 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class SwapOptimizerFeature(MindSpeedFeature):
+    """Offload optimizer states to host memory during forward/backward and swap them back
+    in batches during step to reduce peak memory.
+
+    Requires --use-distributed-optimizer or --use-layer-wise-distributed-optimizer,
+    and is incompatible with --reuse-fp32-param. Adam and Muon use different patch implementations.
+    """
+
     def __init__(self):
         super().__init__('swap-optimizer')
 
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
-        group.add_argument('--swap-optimizer', action='store_true', help='swap optimizer to cpu')
+        group.add_argument('--swap-optimizer', action='store_true', help='swap optimizer states to cpu')
         group.add_argument(
             '--swap-optimizer-times',
             type=int,
             default=16,
-            help='Each swap will be moved (len(shard_fp32_from_float16) // swap_optimizer_times) elements',
+            help='number of batches to split the step swap into (default: 16); '
+            'larger values reduce peak device memory but add more swap synchronization',
         )
 
     def validate_args(self, args):

@@ -66,6 +66,7 @@ def get_transformer_layer_offset(config: TransformerConfig):
 
 
 def dualpipev_fp16forward(self, *inputs, **kwargs):
+    """Convert inputs/outputs for the matching DualPipeV chunk boundaries."""
     dualpipe_first_stage = mpu.is_pipeline_first_stage() and get_dualpipe_chunk() == 0
     if dualpipe_first_stage:
         inputs = fp32_to_float16(inputs, self.float16_convertor)
@@ -343,7 +344,7 @@ def get_model(model_provider_func, model_type=ModelType.encoder_or_decoder, wrap
     if mpu.is_pipeline_first_stage():
         pre_process = True
         use_dualpipe_mtp = True
-        
+
     args.dualpipev_first_chunk = True
     if args.mtp_num_layers:
         first_model = model_provider_func(
@@ -484,7 +485,7 @@ def get_model(model_provider_func, model_type=ModelType.encoder_or_decoder, wrap
 
 
 def train_step(forward_step_func, data_iterator,
-               model, optimizer, opt_param_scheduler, config): 
+               model, optimizer, opt_param_scheduler, config):
     """Single training step."""
     args = get_args()
     timers = get_timers()
@@ -507,7 +508,7 @@ def train_step(forward_step_func, data_iterator,
             micro_batch_size=args.micro_batch_size,
             decoder_seq_length=args.decoder_seq_length,
             forward_only=False)
- 
+
     should_checkpoint, should_exit, exit_code = rerun_state_machine.should_checkpoint_and_exit()
     if should_exit:
         return {}, True, should_checkpoint, should_exit, exit_code, None, None
@@ -565,12 +566,13 @@ def train_step(forward_step_func, data_iterator,
                     numerator += val
                     denominator += 1
             loss_reduced[key] = numerator / denominator
-        
+
         return loss_reduced, skipped_iter, should_checkpoint, should_exit, exit_code, grad_norm, num_zeros_in_grad
     return {}, skipped_iter, should_checkpoint, should_exit, exit_code, grad_norm, num_zeros_in_grad
 
 
 def get_num_layers_to_build(config: TransformerConfig) -> int:
+    """Split the per-rank layer count evenly between the two DualPipeV chunks."""
 
     num_layers_per_pipeline_rank = (
         config.num_layers // parallel_state.get_pipeline_model_parallel_world_size()
@@ -582,6 +584,8 @@ def get_num_layers_to_build(config: TransformerConfig) -> int:
 
 
 def _allreduce_embedding_grads_wrapper(fn):
+    """Skip embedding all-reduce under DualPipeV, where both ends share one rank."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         if get_args().schedules_method == 'dualpipev':
@@ -724,6 +728,7 @@ def evaluate(forward_step_func,
 
 
 def get_batch_on_this_tp_rank(data_iterator):
+    """Build and broadcast the batch using DualPipeV-specific stage handling."""
 
     args = get_args()
 
@@ -801,7 +806,7 @@ def get_batch_on_this_tp_rank(data_iterator):
                 _broadcast(labels)
             else:
                 labels = None
-                loss_mask = None 
+                loss_mask = None
 
         elif mpu.is_pipeline_last_stage():
             # Multi-Token Prediction (MTP) layers need tokens and position_ids to calculate embedding.

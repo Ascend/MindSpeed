@@ -16,6 +16,12 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class ProfilerDefaultFeature(MindSpeedFeature):
+    """Add HCCL process-group info to profiling options.
+
+    Always applied (optimization_level=0): patches ``parallel_state.get_nccl_options`` to
+    attach the group name to HCCL options when supported by torch_npu.
+    """
+
     def __init__(self):
         super(ProfilerDefaultFeature, self).__init__('profiler-default', optimization_level=0)
 

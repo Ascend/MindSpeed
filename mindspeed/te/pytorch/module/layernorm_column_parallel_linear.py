@@ -71,6 +71,8 @@ def load_state_dict_post_hook(weight_keys):
 
 
 class MindSpeedTELayerNormColumnParallelLinear(torch.nn.Module):
+    """Fused LayerNorm and column-parallel linear replacement for Transformer Engine."""
+
     def __init__(
         self,
         input_size: int,

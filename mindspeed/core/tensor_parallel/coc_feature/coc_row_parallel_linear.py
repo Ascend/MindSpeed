@@ -28,6 +28,7 @@ from megatron.core.parallel_state import (
 
 
 class CoCRowParallelLinearImpl(torch.nn.Module):
+    """Row-parallel linear implementation with CoC communication-compute overlap."""
 
     def __init__(
         self,
@@ -182,6 +183,11 @@ class CoCRowParallelLinearImpl(torch.nn.Module):
         min_comm_config.register_function()
 
     def forward(self, input_: torch.Tensor, **kwargs):
+        """Row-parallel forward through the CoC overlap path.
+
+        Falls back to Megatron's RowParallelLinear.forward when CoC is disabled
+        (coc_mode == 0 and coc_fused_kernel off) or coc_row_nocomm is set.
+        """
         if (min_comm_config.coc_mode == 0 and not min_comm_config.coc_fused_kernel) or \
             (getattr(self.config, 'coc_row_nocomm', False)):
             return super().forward(input_)

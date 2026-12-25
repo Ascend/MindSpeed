@@ -44,9 +44,9 @@ def singleton(cls):
 
 
 class SwapRunningStage(Enum):
-    WARMUP_STAGE = 0  # Warmup阶段：opSequence不稳定
-    SEARCHING_POLICY_STAGE = 1  # 迭代策略阶段：opSequence稳定，可能有OOM，策略不稳定
-    STABLE_STAGE = 2  # 策略稳定阶段：opSequence稳定，策略稳定
+    WARMUP_STAGE = 0  # op sequence is unstable
+    SEARCHING_POLICY_STAGE = 1  # op sequence stable, policy may still OOM or change
+    STABLE_STAGE = 2  # op sequence and policy are stable
     RESERVED = 3
 
 

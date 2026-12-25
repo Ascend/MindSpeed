@@ -19,6 +19,15 @@ from mindspeed.patch_utils import MindSpeedPatchesManager
 
 
 class QATQuantEngineFeature(MindSpeedFeature):
+    """Quantization-aware training (QAT) fake-quantized linear layers.
+
+    Requires optimization_level >= 2. For the w4a16-mxfp4, w8a16-mxfp8 and w4a4-mxfp4 schemes, the
+    optimized linear forward/backward patches are installed only when --gradient-accumulation-fusion,
+    --async-tensor-model-parallel-allreduce or --sequence-parallel is enabled; otherwise a warning is
+    emitted and the default linear is kept. The -moe-only schemes quantize MoE expert GEMMs in the MoE
+    layer without patching the dense linear.
+    """
+
     def __init__(self):
         super().__init__('qat-quant-engine', optimization_level=2)
 
@@ -36,14 +45,16 @@ class QATQuantEngineFeature(MindSpeedFeature):
                 'w4a4-mxfp4',
                 'w4a8-moe-only',
             ],
-            help='Set the QAT quantization method',
+            help='QAT quantization scheme (default: None, QAT disabled). w4a16-mxfp4, w8a16-mxfp8 and '
+            'w4a4-mxfp4 patch the optimized linear for dense modules; the -moe-only variants quantize MoE '
+            'layers, and w4a8-moe-only is the only scheme that uses --qat-quant-block-size.',
         )
         group.add_argument(
             '--qat-quant-block-size',
             type=int,
             default=None,
             choices=[32, 128],
-            help='Set the QAT quantization block size (effective only when --qat-scheme=w4a8-moe-only)',
+            help='QAT quantization block size; only effective when --qat-scheme=w4a8-moe-only (default: None)',
         )
 
     def register_patches(self, patch_manager: MindSpeedPatchesManager, args):

@@ -20,6 +20,7 @@ from mindspeed.optimizer.adamw import adamw
 
 
 def virtual_optimizer_replace(optimizer, virtual_allocator):
+    """Move existing Adam moment states to virtual memory."""
     if not optimizer.state:
         return
     for group in optimizer.param_groups:
@@ -30,6 +31,7 @@ def virtual_optimizer_replace(optimizer, virtual_allocator):
 
 
 def virtual_optimizer_step_impl(self, closure=None):
+    """Run an AdamW update using states allocated from the virtual allocator."""
     loss = None
     if closure is not None:
         with torch.enable_grad():
@@ -101,8 +103,8 @@ class VirtualAllocator:
 
         Args:
             pp_rank (int): pipeline model rank number.
-            pp_stages (int): 
-            virtual_optimizer_size (float, List[float], Optional): 
+            pp_stages (int):
+            virtual_optimizer_size (float, List[float], Optional):
         """
         self.pp_stages = pp_stages
         self.pp_rank = pp_rank
@@ -129,7 +131,7 @@ class VirtualAllocator:
     def init_exp(self, p: torch.Tensor):
         """
         Create exp_avg and exp_avg_sq based on input param.
-        
+
         Args:
             p (tensor): param tensor.
         """
@@ -148,7 +150,7 @@ class VirtualAllocator:
             return self.get_swap_memory(p)
         else:
             return self.get_npu_memory(p)
-    
+
     def copy2swap(self, input_: torch.Tensor):
         """
         Copy input_ to swap tensor.
@@ -162,7 +164,7 @@ class VirtualAllocator:
 
     def get_swap_memory(self, p: torch.Tensor):
         """
-        Construct tensors in virtual memory. 
+        Construct tensors in virtual memory.
 
         Args:
             p (tensor): param tensor.
@@ -181,16 +183,16 @@ class VirtualAllocator:
         except Exception as e:
             print(f"[Warning] Swap memory alloc failed: {e}")
             return self.get_npu_memory(p)
-    
+
     def get_npu_memory(self, p: torch.Tensor):
         """
-        Construct tensors in hbm memory. 
+        Construct tensors in hbm memory.
 
         Args:
             p (tensor): param tensor.
         """
         return torch.zeros_like(p, memory_format=torch.preserve_format)
-    
+
     def print_swap_size(self, print_swap_flag):
         """
         Print swap size when `print_swap_flag` is true.

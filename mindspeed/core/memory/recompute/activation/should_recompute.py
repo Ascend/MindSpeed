@@ -16,6 +16,7 @@ from mindspeed.core.pipeline_parallel.ripipe_schedules import get_pipeline_check
 
 
 def should_recompute_activation(layer_number, config):
+    """Return whether the activation function of this layer should be recomputed."""
     if not config.recompute_activation_function or layer_number is None:
         return False
 

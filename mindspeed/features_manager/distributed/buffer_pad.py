@@ -17,6 +17,10 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class BufferPadFeature(MindSpeedFeature):
+    """Align parameter and gradient bucket starts to a required byte boundary.
+
+    Requires optimization_level >= 2. The alignment must be positive when set; use 512 on Ascend.
+    """
 
     def __init__(self):
         super().__init__('param-and-grad-buffer-pad', optimization_level=2)
@@ -24,7 +28,7 @@ class BufferPadFeature(MindSpeedFeature):
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument('--param-and-grad-buffer-pad', type=int, default=None,
-                           help='Use this argument to ensure that all buckets start at a memory address that is needed-byte. Set 512 for Ascend')
+                           help='byte alignment for parameter and gradient bucket starts; disabled if unset, set 512 on Ascend')
 
     def validate_args(self, args):
         if args.param_and_grad_buffer_pad and args.param_and_grad_buffer_pad <= 0:
@@ -35,6 +39,3 @@ class BufferPadFeature(MindSpeedFeature):
         if getattr(args, self.feature_name, None):
             patch_manager.register_patch('megatron.core.distributed.param_and_grad_buffer._ParamAndGradBuffer.__init__',
                                 param_and_grad_buffer_init_pad)
-
-
-

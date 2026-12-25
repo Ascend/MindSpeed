@@ -29,10 +29,10 @@ from megatron.core.parallel_state import (
     get_pipeline_model_parallel_next_rank,
     get_pipeline_model_parallel_prev_rank,
 )
-# _p2p_ops在某些特性中可能被替换
-# 需要保证communiacte_shape的时候使用的是原先的版本
+# Other features may replace _p2p_ops later; keep the original helpers so
+# shape communication never uses a wrapped version.
 from megatron.core.pipeline_parallel.p2p_communication import (
-    _batched_p2p_ops as _original_batched_p2p_ops, 
+    _batched_p2p_ops as _original_batched_p2p_ops,
     _p2p_ops as _original_p2p_ops)
 
 from .communicate import Shape, communicate_impl, communicate_shapes_impl
@@ -85,7 +85,7 @@ def mindspeed_communicate(
         - reqs: p2p communication requests.
     """
     from megatron.core.pipeline_parallel.p2p_communication import (
-        _batched_p2p_ops, 
+        _batched_p2p_ops,
         _p2p_ops)
 
     return communicate_impl(

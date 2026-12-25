@@ -66,6 +66,11 @@ def _restore_swap_entry(layer_graph):
 
 
 def swap_layer_input_init_wrapper(fn):
+    """Wrap ``TransformerLayer.__init__`` to attach the layer-input swap manager.
+
+    MTP layers are excluded because they are not part of the decoder-layer swap chain.
+    """
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         result = fn(self, *args, **kwargs)
@@ -84,6 +89,8 @@ def swap_layer_input_init_wrapper(fn):
 
 
 def swap_layer_input_forward_wrapper(fn):
+    """Wrap ``TransformerLayer.forward`` to swap the layer input and register the backward hook."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         if getattr(self, 'is_mtp', False) or not hasattr(self, 'swap_manager'):
@@ -106,6 +113,8 @@ def swap_layer_input_forward_wrapper(fn):
 
 
 def swap_layer_input_fboverlap_forward_wrapper(fn):
+    """Wrap FB-overlap forward functions to swap layer input when the layer is checkpointed."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         swap_entry = _swap_out_layer_input(self, _get_hidden_states(args, kwargs))
@@ -125,6 +134,10 @@ def swap_layer_input_fboverlap_forward_wrapper(fn):
 
 
 def swap_layer_input_fboverlap_1f1b_wrapper(fn):
+    """Wrap FB-overlap 1F1B forward functions to swap the current layer input and prefetch the
+    backward layer's previous input, waiting for both before and after the layer runs.
+    """
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         _restore_swap_entry(_get_backward_layer_graph(args, kwargs, 'bwd_layer_graph', 3))
@@ -147,6 +160,8 @@ def swap_layer_input_fboverlap_1f1b_wrapper(fn):
 
 
 def swap_layer_input_fboverlap_backward_wrapper(fn):
+    """Wrap FB-overlap transformer layer backward to prefetch and wait for the layer input swap-in."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         layer_graph = args[1] if len(args) > 1 else kwargs.get('layer_graph')

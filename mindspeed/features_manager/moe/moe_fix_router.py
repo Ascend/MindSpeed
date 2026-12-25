@@ -18,12 +18,23 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class MoEFixRouterFeature(MindSpeedFeature):
+    """Use deterministic round-robin MoE expert routing instead of top-k expert indices.
+
+    Requires EP > 1. Replaces ``topk_softmax_with_capacity`` so that the routing indices assigned
+    to each token cycle deterministically across experts.
+    """
+
     def __init__(self):
         super().__init__('fix-router', 2)
 
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
-        group.add_argument("--fix-router", action='store_true', default=False, help='Enable .')
+        group.add_argument(
+            "--fix-router",
+            action='store_true',
+            default=False,
+            help='Use deterministic round-robin MoE expert routing instead of top-k expert indices.',
+        )
 
     def validate_args(self, args):
         if args.fix_router and args.expert_model_parallel_size <= 1:

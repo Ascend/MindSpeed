@@ -121,6 +121,8 @@ class AdaptiveRecomputePolicy:
             int(total_swap_out_size), int(self.hccl_memory), int(self.swap_size),
             int(self.is_find_target_device_memory), int(self.change_num_alloc_retries_times)
         ]
+        # All data-parallel ranks must agree whether the target memory is found
+        # and whether any rank hit an OOM/retry, so take the MAX across ranks.
         size_tensor = self.tensor_all_reduce(num_list, torch.distributed.ReduceOp.MAX)
         total_swap_out_size = size_tensor[0]
         self.hccl_memory = size_tensor[1]
@@ -199,7 +201,11 @@ class AdaptiveRecomputePolicy:
         self.remove_swap_manager_hook_step = profiling_step + 1
         swap_size = self.swap_size
         recompute_policy_list = None
+        # Binary-search the target device memory: probe a policy at the current
+        # memory estimate, run it, and feed OOM/non-OOM results back into the
+        # dichotomy bounds until the policy is stable.
         while is_known_policy:
+            # Ensure all async allocations/frees finished before reading memory.
             torch.npu.synchronize()
             self.cur_device_memory = self.dichotomy_best()
             if self.check_non_oom_times == 0:
@@ -612,6 +618,8 @@ class AdaptiveRecompute:
         print(f"[DEBUG] swap_list： {prefetch_recompute_group[0]},"
               f" prefetch_list： {prefetch_recompute_group[1]},"
               f" recompute_list： {prefetch_recompute_group[2]}")
+        # Shrink the effective VPP depth for chunks with no swapped tensors so
+        # the prefetch ring only tracks active virtual chunks.
         for i in prefetch_recompute_group[0]:
             if not any(filter(None, i)):
                 vpp -= 1
@@ -620,6 +628,7 @@ class AdaptiveRecompute:
 
 
     def step_hook(self, models):
+        # Recorded profiling events must complete before their timings are read.
         torch.npu.synchronize()
         while self.event_list:
             record_time(self.context, self.event_list)

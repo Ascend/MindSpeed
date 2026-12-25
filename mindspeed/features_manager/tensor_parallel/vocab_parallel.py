@@ -18,6 +18,10 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class ReplaceIndexPutFeature(MindSpeedFeature):
+    """Replace VocabParallelEmbedding.forward with an NPU-friendly implementation.
+
+    Applied whenever optimization_level >= 2; there is no separate CLI switch.
+    """
 
     def __init__(self):
         super().__init__('vocab-parallel', optimization_level=2)

@@ -23,6 +23,7 @@ from mindspeed.core.models.common.embeddings.rotary_pos_embedding import (
 
 
 class RotaryEmbedding(torch.nn.Module):
+    """Rotary embedding that slices position embeddings for tp_y/CP ranks (Ulysses or Megatron CP)."""
 
     def __init__(self, *args, config=None, **kwargs):
         torch.nn.Module.__init__(self)
@@ -59,7 +60,7 @@ class RotaryEmbedding(torch.nn.Module):
 
         tp_y_cp_sz = self.config.tp_y * self.config.context_parallel_size
         if tp_y_cp_sz > 1 and not packed_seq:
-            # slice rotary_pos_emb along sequence dimension and select the parition of the current CP rank
+            # slice rotary_pos_emb along sequence dimension and select the partition of the current CP rank
             if getattr(self.config, 'context_parallel_algo', 'ulysses_cp_algo') == 'ulysses_cp_algo':
                 emb = _get_pos_emb_on_this_tp_y_cp_rank_in_ulysses_cp(emb, 0)
             else:

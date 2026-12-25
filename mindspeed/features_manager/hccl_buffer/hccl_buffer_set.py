@@ -15,12 +15,17 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class HcclBufferSetFeature(MindSpeedFeature):
+    """Set explicit per-group HCCL buffer sizes.
+
+    Unset groups keep Megatron's defaults.
+    """
+
     def __init__(self):
         super().__init__('hccl-group-buffer')
 
     def register_args(self, parser):
         group = parser.add_argument_group(title=self.feature_name)
-        group.add_argument('--hccl-group-buffer', type=str, default=None, help='the hccl buffer for group')
+        group.add_argument('--hccl-group-buffer', type=str, default=None, help='per-group HCCL buffer sizes as group:size pairs separated by ";"; size must be a positive integer (default: None, disabled)')
 
     def register_patches(self, patch_manager, args):
         from mindspeed.core.hccl_buffer.adaptor import \

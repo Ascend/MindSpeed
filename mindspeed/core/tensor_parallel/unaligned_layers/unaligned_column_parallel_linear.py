@@ -23,6 +23,7 @@ from mindspeed.core.tensor_parallel.unaligned_layers.unaligned_utils import unal
 
 
 class UnalignedColumnParallelLinear(torch.nn.Module):
+    """Column-parallel linear that splits weights unevenly when output size is not divisible by TP."""
 
     def __init__(
             self,
@@ -184,6 +185,7 @@ class UnalignedColumnParallelLinear(torch.nn.Module):
         self.gather_from_tensor_model_parallel_region = gather_from_tensor_model_parallel_region
 
     def forward(self, input_: torch.Tensor, weight: Optional[torch.Tensor] = None, **kwargs):
+        """Column-parallel forward that handles uneven per-rank weight shards."""
         if weight is None:
             if self.weight is None:
                 raise RuntimeError(

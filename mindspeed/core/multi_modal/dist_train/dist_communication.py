@@ -21,6 +21,7 @@ TENSOR_SYNC_TOOL: Optional["TensorSyncTool"] = None
 
 
 def init_tensor_sync_tool():
+    """Lazily create the shared header encoder/decoder for tensor exchange."""
     global TENSOR_SYNC_TOOL
     if TENSOR_SYNC_TOOL is None:
         TENSOR_SYNC_TOOL = TensorSyncTool()
@@ -28,6 +29,8 @@ def init_tensor_sync_tool():
 
 
 class TensorSyncTool:
+    """Encode/decode tensor dtype, requires_grad and shape headers for P2P sync."""
+
     def __init__(self):
         dtypes = []
         for name in dir(torch):
@@ -35,7 +38,7 @@ class TensorSyncTool:
             if isinstance(attr, torch.dtype) and attr not in torch_npu.unsupported_dtype:
                 dtypes.append(attr)
         # Sorting enables different machines to obtain dtypes in the same sequence.
-        dtypes = sorted(set(dtypes), key=lambda x: str(x))
+        dtypes = sorted(set(dtypes), key=lambda x: str(x))  # pylint: disable=unnecessary-lambda
 
         self.type_to_int = {None: -1}
         self.type_to_int.update({dtype: i for i, dtype in enumerate(dtypes)})
@@ -111,6 +114,7 @@ def send_recv_tensor_list(
     is_recv: bool,
     dst_ranks: Sequence[int],
 ) -> Optional[Sequence[Sequence[torch.Tensor]]]:
+    """Exchange a list of tensors (multi-parameter pipeline) with peer ranks."""
     if tensor_list is None:
         if not is_recv:
             raise ValueError('`tensor_list` can be set to `None` only on the receive side.')
@@ -139,6 +143,7 @@ def send_recv_tensor_list(
 
 
 def recv_tensor_list(src_ranks: Sequence[int]) -> Optional[Sequence[Sequence[torch.Tensor]]]:
+    """Receive a tensor list from each source rank and validate equal lengths."""
     tensor_list_len = []
     recv_tensor = torch.tensor([0], device=torch.npu.current_device())
     for rank in src_ranks:
@@ -153,6 +158,7 @@ def recv_tensor_list(src_ranks: Sequence[int]) -> Optional[Sequence[Sequence[tor
 
 
 def send_tensor_list(tensor_list: Optional[Sequence[torch.Tensor]], dst_ranks: Sequence[int]) -> None:
+    """Send the list length followed by each tensor to all destination ranks."""
     tensor_list_len = len(tensor_list)
     if tensor_list_len == 0:
         return
@@ -207,6 +213,7 @@ def _recv_tensor(dst_ranks: Sequence) -> Optional[Sequence[torch.Tensor]]:
 
 
 def generate_send_recv_mask(rank: int = None) -> Dict[str, bool]:
+    """Decide which forward/backward sends and receives this rank needs."""
     model_index = get_dist_model_index(rank)
     rank_number_to_model_index = get_rank_number_to_model_index()
     if model_index not in rank_number_to_model_index:

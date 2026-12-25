@@ -15,8 +15,11 @@ import torch
 
 
 class Ops:
+    """MindSpeed grouped-matmul ops replacing Megatron's grouped GEMM dispatcher."""
+
     @staticmethod
     def gmm(a, b, batch_sizes, trans_b=False, gemm_fusion=False, original_weight=None):
+        """Run grouped GEMM through MindSpeed's ``npu_gmm`` op."""
         from mindspeed.ops.gmm import npu_gmm
 
         if trans_b:
@@ -34,6 +37,7 @@ class Ops:
 
     @staticmethod
     def gmm_w4a8(a, b, batch_sizes, trans_b=False, original_weight=None, block_size=32):
+        """Run W4A8 grouped GEMM through MindSpeed's ``npu_gmm`` op."""
         from mindspeed.ops.gmm_w4a8 import npu_gmm
 
         if trans_b:
@@ -45,6 +49,7 @@ class Ops:
 
 
 def grouped_gemm_is_available():
+    """Return whether MindSpeed's NPU grouped GEMM implementation can be imported."""
     try:
         from mindspeed.ops.gmm import npu_gmm  # noqa: F401
 
@@ -54,9 +59,11 @@ def grouped_gemm_is_available():
 
 
 def assert_grouped_gemm_is_available():
+    """Raise ImportError when MindSpeed's grouped GEMM op is unavailable."""
     if not grouped_gemm_is_available():
         raise ImportError("from mindspeed.ops.gmm import npu_gmm failed.")
 
 
 def get_device_capability(device=None):
+    """Report a CUDA-compatible capability for NPU devices."""
     return 9, 0

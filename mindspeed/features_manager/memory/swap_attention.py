@@ -17,6 +17,10 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class SwapAttentionFeature(MindSpeedFeature):
+    """Swap selected transformer submodules to host memory to reduce activation memory.
+
+    Incompatible with adaptive selective recompute, ``--adaptive-memory-optimization``, and LoRA.
+    """
 
     def __init__(self):
         super().__init__('swap-attention', 2)
@@ -24,10 +28,10 @@ class SwapAttentionFeature(MindSpeedFeature):
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument('--swap-attention', action='store_true', default=False,
-                           help='switch to open swap-attention feature.'
-                                'The default is False.')
+                           help='enable swap-attention; swapped submodules are selected by --swap-modules')
         group.add_argument('--swap-modules', type=str, default="input_norm,self_attention,post_attention_norm",
-                           help='Swap modules for model. Can be used together with "--swap-attention."')
+                           help='comma-separated transformer submodules to swap when --swap-attention is enabled '
+                           '(default: input_norm,self_attention,post_attention_norm)')
 
     def validate_args(self, args):
         adaptive_recompute_device_size = getattr(args, 'adaptive-recompute-device-size', -1)

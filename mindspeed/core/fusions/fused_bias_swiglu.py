@@ -20,12 +20,18 @@ def fused_swiglu(x):
 
 
 class SwiGLUFunction:
+    """Drop-in replacement for Megatron's SwiGLUFunction backed by the NPU kernel."""
+
     @staticmethod
     def apply(x, *args):
+        """Apply fused SwiGLU to the last dimension of ``x``."""
         return fused_swiglu(x)
 
 
 class BiasSwiGLUFunction:
+    """Drop-in replacement for Megatron's BiasSwiGLUFunction backed by the NPU kernel."""
+
     @staticmethod
     def apply(x, bias, *args):
+        """Add ``bias`` before applying fused SwiGLU."""
         return fused_swiglu(x + bias)

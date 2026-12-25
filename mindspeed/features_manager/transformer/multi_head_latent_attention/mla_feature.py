@@ -20,6 +20,12 @@ from mindspeed.patch_utils import MindSpeedPatchesManager
 
 
 class MLAFeature(MindSpeedFeature):
+    """Multi-head latent attention (MLA) argument mapping.
+
+    Requires optimization_level >= 2. Requires
+    --kv-lora-rank, --v-head-dim, --qk-rope-head-dim and --qk-nope-head-dim, and maps
+    --qk-nope-head-dim to qk_head_dim and --qk-rope-head-dim to qk_pos_emb_head_dim.
+    """
 
     def __init__(self):
         super().__init__(
@@ -32,25 +38,23 @@ class MLAFeature(MindSpeedFeature):
             title='multi head latent attention'
         )
 
-        # main contral argument
         group.add_argument(
             '--multi-head-latent-attention',
             action='store_true',
             default=False,
             help='Use Multi-head Latent Attention(MLA)'
         )
-        # mla arguments
         group.add_argument(
             '--qk-rope-head-dim',
             type=int,
             default=None,
-            help='The qk head dim for rope'
+            help='Per-head dimension rotated by RoPE (default: None; required for MLA).'
         )
         group.add_argument(
             '--qk-nope-head-dim',
             type=int,
             default=None,
-            help='The qk head dim for only self-attn'
+            help='Per-head non-positional dimension of QK (default: None; required for MLA).'
         )
 
     def is_need_apply(self, args):

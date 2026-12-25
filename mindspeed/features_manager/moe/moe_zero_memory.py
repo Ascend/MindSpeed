@@ -18,10 +18,11 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class MoEZeroMemoryFeature(MindSpeedFeature):
-    '''
-    Zero-Memory Settings spec.
-    This spec supports "alltoall" and "alltoallseq" dispatcher.
-    '''
+    """Reduce MoE activation memory by recomputing or swapping intermediates.
+
+    Requires ``--moe-alltoall-overlap-comm`` or ``--moe-fb-overlap``; ``--moe-zero-memory-num-layers``
+    requires ``level1`` and selects how many layers per pipeline stage use it.
+    """
     def __init__(self):
         super().__init__('moe-zero-memory', 2)
 
@@ -29,10 +30,11 @@ class MoEZeroMemoryFeature(MindSpeedFeature):
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument("--moe-zero-memory", type=str, default='disable',
                         choices=['disable', 'level0', 'level1'],
-                        help="Set level for saving activation memory in moe layer.")
+                        help="Activation-memory saving level for MoE layers; default disable. "
+                        "level0 applies to every MoE layer, level1 applies per-stage with --moe-zero-memory-num-layers.")
         group.add_argument('--moe-zero-memory-num-layers', type=int, default=None,
-                        help='the number of layers using moe-zero-memory level1'
-                                'in each pp stage.')
+                        help='Number of MoE layers using level1 zero-memory in each PP stage; '
+                        'default None (all layers), only valid with --moe-zero-memory level1.')
 
     def pre_validate_args(self, args):
         #Zero Memory check.

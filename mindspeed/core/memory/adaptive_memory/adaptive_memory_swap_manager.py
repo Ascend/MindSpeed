@@ -48,12 +48,12 @@ class SwappableTensor:
         self.first_tensor = False
         self.is_allowed_oom_rescue_swap = False
         self.bro_tensors = None
-        self.cap_tensor = None  # 和此tensor共享底层storage，并占用整个storage的tensor
+        self.cap_tensor = None  # tensor sharing this storage and occupying all of it
         # prefetch
         self.start_pack_event = None
         self.end_pack_event = None
-        self.layer_name = "" # 记录tensor在那个module被挂的hook
-        self.pack_module_name = None # 记录tensor在那个module被pack出去的
+        self.layer_name = ""  # module whose hook owns this tensor
+        self.pack_module_name = None  # module that packed this tensor out
         self.is_firt_same_ptr_tensor = True
 
 
@@ -99,7 +99,7 @@ class SwappableTensor:
 
 class SwapManager(metaclass=SingletonBase):
     def __init__(self):
-        self.swap_tensors = [] # 存储swap出去的tensor
+        self.swap_tensors = []  # tensors that have been swapped out
         self.cpu_tensors = {}
         self.cpu_tensors_h2d_events = {}
         self.prefetch_hooked_modules = []
@@ -166,11 +166,11 @@ class SwapManager(metaclass=SingletonBase):
                 swap_tensor.stat = SwappableTensorStat.HOST
         swap_tensor.layer_name = self.layer_name
 
-        # 在tensor开始pack的时候插入event
+        # Record an event when the tensor starts packing out
         if AdaptiveStepMgr().is_swap_profiling_step():
             start_pack_event = torch.npu.Event(enable_timing=True)
             start_pack_event.record()
-            swap_tensor.start_pack_event = start_pack_event  # 记录tensor开始swap的时间
+            swap_tensor.start_pack_event = start_pack_event  # start time of the tensor swap
 
         swap_tensor.launch_d2h()
         self.swap_tensors.append(swap_tensor)

@@ -35,6 +35,8 @@ from mindspeed.core.tensor_parallel.mc2_feature.mc2_row_parallel_linear import M
 
 
 class MindSpeedMC2ColumnParallelLinear(MC2ColumnParallelLinearImpl, ColumnParallelLinear):
+    """ColumnParallelLinear replacement that fuses matmul with MC2 communication."""
+
     def __init__(self, *args, **kwargs):
         if getattr(kwargs, 'is_expert', False):
             kwargs['parallel_group'] = get_expert_tensor_and_model_parallel_group()
@@ -50,6 +52,8 @@ class MindSpeedMC2ColumnParallelLinear(MC2ColumnParallelLinearImpl, ColumnParall
 
 
 class MindSpeedMC2RowParallelLinear(MC2RowParallelLinearImpl, RowParallelLinear):
+    """RowParallelLinear replacement that fuses matmul with MC2 communication."""
+
     def __init__(self, *args, **kwargs):
         if getattr(kwargs, 'is_expert', False):
             kwargs['parallel_group'] = get_expert_tensor_and_model_parallel_group()

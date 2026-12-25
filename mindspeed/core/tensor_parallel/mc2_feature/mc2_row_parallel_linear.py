@@ -148,6 +148,7 @@ class MC2RowParallelLinearImpl(torch.nn.Module):
         self.parallel_group = parallel_group
 
     def forward(self, input_: torch.Tensor, **kwargs):
+        """Row-parallel forward fused with MC2 reduce-scatter communication."""
         if not self.weight.requires_grad:
             output = RowSeqParallelLinearWithFrozenWeightFunction.apply(
                 input_, self.weight, None, self.parallel_group

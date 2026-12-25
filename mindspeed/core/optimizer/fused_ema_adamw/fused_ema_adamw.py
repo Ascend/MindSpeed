@@ -55,6 +55,12 @@ def fused_ema_adamw(grad: List[Tensor],
 
 
 class FusedEmaAdamW(Optimizer):
+    """Fused EMA AdamW optimizer patched in as ``apex.optimizers.FusedAdam``.
+
+    Maintains an exponential moving average shadow copy of each parameter in ``ema_params``.
+    Supports fp32/fp16/bf16 parameters; AMSGrad and maximize are not supported.
+    """
+
     def __init__(self,
                  params,
                  lr=1e-3,
@@ -106,6 +112,7 @@ class FusedEmaAdamW(Optimizer):
             self.num_updates = -1
 
     def zero_grad(self):
+        """Clear gradients, preferring ``grad = None`` when ``set_grad_none`` is enabled."""
         if self.set_grad_none:
             for group in self.param_groups:
                 for p in group['params']:
@@ -114,6 +121,7 @@ class FusedEmaAdamW(Optimizer):
             super(FusedEmaAdamW, self).zero_grad()
 
     def copy_to(self):
+        """Copy EMA shadow parameters back into the live parameters."""
         for group in self.param_groups:
             if len(group['params']) == 0:
                 continue
@@ -124,6 +132,7 @@ class FusedEmaAdamW(Optimizer):
                 p.data.copy_(state['ema_params'].data)
 
     def store(self, parameters):
+        """Save the current (non-EMA) parameters to CPU before applying EMA weights."""
         self.collected_params_group = []
         for group in parameters:
             if len(group['params']) == 0:
@@ -133,6 +142,7 @@ class FusedEmaAdamW(Optimizer):
             self.collected_params_group.append(collected_params)
 
     def restore(self, parameters):
+        """Restore parameters previously saved by :meth:`store`."""
         for c_group, group in zip(self.collected_params_group, parameters):
             if len(group['params']) == 0:
                 continue
@@ -142,6 +152,7 @@ class FusedEmaAdamW(Optimizer):
 
     @torch.no_grad()
     def step(self, closure=None):
+        """Run one fused EMA AdamW update step."""
         loss = None
         if closure is not None:
             with torch.enable_grad():
@@ -149,6 +160,7 @@ class FusedEmaAdamW(Optimizer):
         ema_decay = self.ema_decay
         if self.num_updates >= 0:
             self.num_updates += 1
+            # Ramp the decay from a small value so early updates track the live weights.
             ema_decay = min(
                 self.ema_decay, (1 + self.num_updates) / (10 + self.num_updates))
         for group in self.param_groups:
@@ -200,6 +212,7 @@ class FusedEmaAdamW(Optimizer):
                         # Maintains max of all exp. moving avg. of sq. grad. values
                         state['max_exp_avg_sq'] = torch.zeros_like(
                             p, memory_format=torch.preserve_format)
+                    # EMA shadow copy starts from the initial parameter value
                     state['ema_params'] = p.data.clone()
                 exp_avgs.append(state['exp_avg'])
                 exp_avg_sqs.append(state['exp_avg_sq'])

@@ -18,6 +18,13 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class AdaptiveContextParallelFeature(MindSpeedFeature):
+    """Add and validate adaptive context-parallel algorithm choices.
+
+    Extends ``--context-parallel-algo`` with ``adaptive_cp_algo`` and
+    ``hybrid_adaptive_cp_algo``; validates sequence-length and attention-head divisibility
+    and forces flash attention. ``hybrid_adaptive_cp_algo`` additionally requires
+    ``--ulysses-degree-in-cp``.
+    """
 
     def __init__(self):
         super().__init__('context-parallel-size')
@@ -35,7 +42,7 @@ class AdaptiveContextParallelFeature(MindSpeedFeature):
                            help='store full attention mask on CPU instead of NPU')
         group.add_argument('--adaptive-cp-without-coarse', action='store_true',
                            help='does not coarse the attention mask in adaptive_cp feature, only recommended when full'
-                                'sequence length is less than 8K and dynamic attention mask is not feasible')
+                           'sequence length is less than 8K and dynamic attention mask is not feasible')
         group.add_argument('--adaptive-cp-dynamic-attn-mask', action='store_true',
                            help='if the attention mask is dynamic across batches')
         group.add_argument('--adaptive-cp-only-reschedule', action='store_true',

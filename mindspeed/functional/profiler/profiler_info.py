@@ -17,6 +17,8 @@ import torch_npu
 
 
 def get_nccl_options_add_group_info_wrapper(get_nccl_options):
+    """Wrap ``get_nccl_options`` to record the HCCL group name in process-group options."""
+
     @wraps(get_nccl_options)
     def wrapper(pg_name, nccl_comm_cfgs):
         options = get_nccl_options(pg_name, nccl_comm_cfgs)

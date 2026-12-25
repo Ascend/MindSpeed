@@ -21,6 +21,12 @@ SWAP_DELAY = 10
 
 
 class SmartSwapFeature(MindSpeedFeature):
+    """Enable profiling-driven activation swapping.
+
+    Replaces the NPU allocator and wraps ``train_step`` with the smart-swap policy manager. Incompatible
+    with adaptive selective recompute (``--adaptive-recompute-device-size > 0`` or
+    ``--adaptive-recompute-device-swap``).
+    """
 
     def __init__(self):
         super().__init__('smart-swap', 2)
@@ -28,7 +34,7 @@ class SmartSwapFeature(MindSpeedFeature):
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument('--smart-swap',
-                           action='store_true', default=False, help='Enable the smart swap feature.')
+                           action='store_true', default=False, help='enable the profiling-driven smart swap allocator.')
 
     def validate_args(self, args):
         adaptive_recompute_enable = getattr(args, "adaptive_recompute_device_size", -1) > 0 or getattr(args, "adaptive-recompute-device-swap", False)

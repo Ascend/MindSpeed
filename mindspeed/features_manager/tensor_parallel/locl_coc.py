@@ -18,15 +18,34 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class CoCFeature(MindSpeedFeature):
+    """Ascend CoC (communication overlapping) linear layers.
+
+    Requires optimization_level >= 2. Incompatible with
+    --unaligned-linear and --use-ascend-mc2; --coc-fused-kernel is rejected on
+    Ascend 950. Replaces ColumnParallelLinear/RowParallelLinear with CoC variants.
+    """
+
     def __init__(self):
         super().__init__('use-ascend-coc', 2)
 
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
-        group.add_argument("--use-ascend-coc", action='store_true', help="Use ascend coc")
-        group.add_argument('--coc-mode', type=int, default=-1, help='coc-mode: 0=original, 1=rewrite, 2=coc default')
-        group.add_argument('--coc-parallel-num', type=int, default=1, help='coc parallel num')
-        group.add_argument('--coc-fused-kernel', action='store_true', help='use coc fused kernel')
+        group.add_argument("--use-ascend-coc", action='store_true', help='Enable Ascend CoC linear layers.')
+        group.add_argument(
+            '--coc-mode',
+            type=int,
+            default=-1,
+            help='CoC execution mode (default: -1, auto): 0=original, 1=rewrite, 2=CoC default.',
+        )
+        group.add_argument(
+            '--coc-parallel-num',
+            type=int,
+            default=1,
+            help='Parallelism degree for CoC tensor splitting; supported values are 1, 2, 4 and 8 (default: 1).',
+        )
+        group.add_argument(
+            '--coc-fused-kernel', action='store_true', help='Use the fused CoC kernel (unsupported on Ascend 950).'
+        )
 
     def validate_args(self, args):
         self.incompatible_check(args, 'unaligned_linear')

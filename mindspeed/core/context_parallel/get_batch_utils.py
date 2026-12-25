@@ -39,10 +39,12 @@ _REARRANGE_IDX_TENSOR = None
 
 
 def get_actual_seq_len():
+    """Return the EOD cumulative sequence lengths for the current step."""
     return _ACTUAL_SEQ_LEN
 
 
 def set_actual_seq_len(actual_seq_len):
+    """Store the EOD cumulative sequence lengths for the current step."""
     global _ACTUAL_SEQ_LEN
     _ACTUAL_SEQ_LEN = actual_seq_len
 
@@ -73,6 +75,7 @@ def _broadcast(item):
 
 
 def broadcast_dynamic(item):
+    """Broadcast a variable-length int64 tensor after broadcasting its element count."""
     if item is not None:
         item = item.npu()
         item_len = torch.tensor(item.numel(), device=torch.cuda.current_device())

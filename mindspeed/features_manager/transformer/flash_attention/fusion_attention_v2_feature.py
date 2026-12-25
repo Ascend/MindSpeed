@@ -21,15 +21,15 @@ LOG = getLogger(__name__)
 
 
 class FusionAttentionV2Feature(MindSpeedFeature):
-    '''
-    fusion attention v2 is a expand to fusion attention v1
-    and only support for alibi positional embeding currently.
-    Close by default.
-    '''
+    """Fusion attention v2, an extension of fused attention v1.
+
+    Currently only supports ALiBi positional embeddings; this feature is experimental and not
+    officially released.
+    """
 
     def __init__(self):
         super().__init__(
-            'use-fusion-attn-v2', 
+            'use-fusion-attn-v2',
             optimization_level=2
         )
 
@@ -39,7 +39,7 @@ class FusionAttentionV2Feature(MindSpeedFeature):
             '--use-fusion-attn-v2',
             action='store_true',
             default=False,
-            help='enalbe fusion attention v2'
+            help='Enable fusion attention v2 and implicitly --use-flash-attn.'
         )
 
     def validate_args(self, args: Namespace):

@@ -19,12 +19,13 @@ from megatron.core.parallel_state import get_pipeline_model_parallel_rank, get_p
 from megatron.training import get_args
 from mindspeed.core.optimizer.virtual_optimizer.virtual_adam import (
     virtual_optimizer_step_impl,
-    virtual_optimizer_replace, 
+    virtual_optimizer_replace,
     VirtualAllocator
 )
 
 
 def virtual_optimizer_step(self, closure=None):
+    """``AdamW.step`` replacement that updates params with optimizer states in virtual memory."""
     if not hasattr(self, "virtual_allocator"):
         self.virtual_allocator = get_global_virtual_allocator()
     self.print_swap_flag = not hasattr(self, "print_swap_flag")
@@ -47,6 +48,8 @@ def get_global_virtual_allocator():
 
 
 def replace_swap_tensor_wrapper(fn):
+    """Wrap optimizer state-load methods to rebind virtual optimizer after loading."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
         res = fn(self, *args, **kwargs)

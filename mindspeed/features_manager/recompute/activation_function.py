@@ -16,6 +16,13 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class RecomputeActivationFeature(MindSpeedFeature):
+    """Recompute the activation function output in MLP layers instead of saving it.
+
+    Also activated at the configured ``optimization_level`` when ``--recompute-dense-mlp`` or
+    ``--swap-dense-mlp`` is enabled. ``--recompute-activation-function-num-layers`` limits
+    recomputation to that many layers and must not exceed ``--num-layers``.
+    """
+
     def __init__(self):
         super().__init__('recompute-activation-function')
 
@@ -30,13 +37,15 @@ class RecomputeActivationFeature(MindSpeedFeature):
         group.add_argument(
             '--recompute-activation-function',
             action='store_true',
-            help='Recompute the activation function in MLP layers.',
+            help='recompute the activation function in MLP layers.',
         )
         group.add_argument(
             '--recompute-activation-function-num-layers',
             type=int,
             default=None,
-            help='Can be used together with "--recompute-method block." and "--recompute-num-layers". ',
+            help='number of layers whose activation function is recomputed '
+            '(default: None, all layers not covered by full recompute); works with '
+            '--recompute-method and --recompute-num-layers, and must be within [0, --num-layers]',
         )
 
     def validate_args(self, args):

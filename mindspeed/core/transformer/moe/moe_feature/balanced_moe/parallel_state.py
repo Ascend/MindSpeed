@@ -47,6 +47,38 @@ def initialize_model_parallel_impl(
         rank_generator: Optional[Callable] = None,
         get_args: Optional[Callable] = None,
 ) -> None:
+    """
+    Initialize model-parallel groups with balanced-MoE hot expert support.
+
+    Mirrors ``megatron.core.parallel_state.initialize_model_parallel`` while
+    additionally building expert-parallel/global-rank lists and hot-expert groups
+    when ``trans_hot_expert_group_num`` is enabled.
+
+    Args:
+        tensor_model_parallel_size: Tensor model parallel size.
+        pipeline_model_parallel_size: Pipeline model parallel size.
+        virtual_pipeline_model_parallel_size: Virtual pipeline chunk count.
+        pipeline_model_parallel_split_rank: Encoder/decoder split rank.
+        pipeline_model_parallel_comm_backend: Backend for pipeline communication.
+        use_sharp: Whether to use SHARP for NCCL reductions.
+        context_parallel_size: Context parallel size.
+        hierarchical_context_parallel_sizes: Hierarchical context parallel sizes.
+        expert_model_parallel_size: Expert model parallel size.
+        num_distributed_optimizer_instances: Number of distributed optimizer instances.
+        expert_tensor_parallel_size: Expert tensor parallel size.
+        nccl_communicator_config_path: Optional NCCL communicator config path.
+        distributed_timeout_minutes: Process group timeout in minutes.
+        order: Order in which parallel dimensions are arranged.
+        encoder_tensor_model_parallel_size: Encoder tensor parallel size.
+        encoder_pipeline_model_parallel_size: Encoder pipeline parallel size.
+        get_embedding_ranks: Optional embedding rank generator callback.
+        get_position_embedding_ranks: Optional position-embedding rank generator callback.
+        create_gloo_process_groups: Whether to create Gloo process groups.
+        create_group: Optional custom group creation callback.
+        get_nccl_options: Optional NCCL options callback.
+        rank_generator: Optional custom rank generator callback.
+        get_args: Callback returning the parsed training arguments.
+    """
     args = get_args()
     rank = torch.distributed.get_rank()
     # Expert-related parallel groups initialization

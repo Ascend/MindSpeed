@@ -78,9 +78,9 @@ def parse_hccl_buffer_string(hccl_group_buffer):
     if hccl_group_buffer == None:
         return
 
-    allowed_keys = ["dp", "dp_cp", "cp", "mp", "mp_exp", "tp", "pp", "embd", "tp_dp_cp", 
-                    "tp_dp", "tp_cp", "tp_exp", "exp", "dp_modulo_exp", "pp_new_stream", 
-                    "cp2", "cp_ulysses", "cp_ring", "cp_ring_intra", "cp_ring_intra_overlap", "nd1_dim1", "ag_x_sd_rcv_overlap", 
+    allowed_keys = ["dp", "dp_cp", "cp", "mp", "mp_exp", "tp", "pp", "embd", "tp_dp_cp",
+                    "tp_dp", "tp_cp", "tp_exp", "exp", "dp_modulo_exp", "pp_new_stream",
+                    "cp2", "cp_ulysses", "cp_ring", "cp_ring_intra", "cp_ring_intra_overlap", "nd1_dim1", "ag_x_sd_rcv_overlap",
                     "nd1_dim2", "ag_y_sd_rcv_overlap", "nd2_dim1", "nd2_dim2"]
 
     parts = hccl_group_buffer.split(';')
@@ -166,7 +166,7 @@ def hccl_buffer_auto_adaptive():
 
     #Calculation of the maximum communication volume of the EP group.
     #Moe of alltoall_seq, MaxComm:S/CP/TP * B * H * Topk
-    if args.hccl_ep_group_buffer_adaptive_factor > 0: 
+    if args.hccl_ep_group_buffer_adaptive_factor > 0:
         hccl_ep_buffer_size = 2 * math.ceil(seq_length / context_parallel_size / tensor_model_parallel_size * micro_batch_size * hidden_size / 1024 / 1024 * moe_router_topk)
     else:
         hccl_ep_buffer_size = 200
@@ -175,7 +175,7 @@ def hccl_buffer_auto_adaptive():
     #Calculation of the maximum communication volume of the EP-TP group.
     #Moe of allgather, MaxComm:S/CP/TP * B * H * EP * TP
     #Moe of alltoall_seq + moe-tp-extend-ep , MaxComm:S/CP/TP * B * H * topK
-    if moe_token_dispatcher_type is not None and moe_token_dispatcher_type == 'allgather': 
+    if moe_token_dispatcher_type is not None and moe_token_dispatcher_type == 'allgather':
         if args.hccl_ep_group_buffer_adaptive_factor > 0:
             hccl_tp_ep_buffer_size = 2 * math.ceil(args.hccl_ep_group_buffer_adaptive_factor * seq_length / context_parallel_size * micro_batch_size * hidden_size * expert_model_parallel_size / 1024 / 1024)
         else:
@@ -319,7 +319,7 @@ def initialize_model_parallel_wrapper(initialize_model_parallel):
                 use_sharp,
                 context_parallel_size,
                 hierarchical_context_parallel_sizes,
-                expert_model_parallel_size, 
+                expert_model_parallel_size,
                 num_distributed_optimizer_instances,
                 expert_tensor_parallel_size,
                 nccl_communicator_config_path,
@@ -398,7 +398,7 @@ def initialize_model_parallel_wrapper(initialize_model_parallel):
             )
 
         rank = torch.distributed.get_rank()
-        world_size: int = torch.distributed.get_world_size() 
+        world_size: int = torch.distributed.get_world_size()
 
         initialize_context_parallel_group_for_send_recv_overlap(
             tensor_model_parallel_size,
@@ -568,7 +568,7 @@ def initialize_context_parallel_group_for_hybrid_cp(
             for k in range(tensor_model_parallel_size):
                 # cp ranks
                 ranks = list(range(start_rank + k, end_rank, tensor_model_parallel_size))
-                # ulysses cp ranks. 
+                # ulysses cp ranks.
                 # Ulysses need higher communication bandwidth than Ring.
                 # Try to put Ulysses ranks in the same node.
                 for m in range(ring_degree):
@@ -1075,9 +1075,9 @@ def initialize_ndmm_parallel_group(
 
 
 def get_data_parallel_group_gloo_replace(with_context_parallel=False, partial_data_parallel=False):
-    """Get the data parallel group-gloo the caller rank belongs to."""
+    """Return the HCCL data-parallel group in place of the Gloo group."""
     import megatron.core.parallel_state as ps
-    
+
     if with_context_parallel:
         if partial_data_parallel:
             assert (
@@ -1094,6 +1094,8 @@ def get_data_parallel_group_gloo_replace(with_context_parallel=False, partial_da
 
 
 def get_data_modulo_expert_parallel_group_gloo_replace(with_context_parallel=False):
+    """Return the HCCL data-modulo-expert-parallel group in place of the Gloo group."""
+
     import megatron.core.parallel_state as ps
 
     if with_context_parallel:
@@ -1109,6 +1111,8 @@ def get_data_modulo_expert_parallel_group_gloo_replace(with_context_parallel=Fal
 
 
 def new_group_wrapper(fn):
+    """Wrap ``torch.distributed.new_group`` to drop Gloo group creation when disabled."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         from megatron.training import get_args

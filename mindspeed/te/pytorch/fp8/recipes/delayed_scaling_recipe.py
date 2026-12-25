@@ -62,6 +62,8 @@ class DelayedScalingRecipe(Recipe):
 
 @dataclasses.dataclass
 class TEDelayedScaling(RecipeScaling):
+    """FP8 delayed-scaling recipe configuration."""
+
     recipe = DelayedScalingRecipe
     amax_reduce_group: torch.distributed.ProcessGroup = None
     override_linear_precision: Optional[typing.Tuple] = None

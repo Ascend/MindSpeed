@@ -17,9 +17,11 @@ from functools import wraps
 
 
 def llava_init_wrapper(fn):
+    """Mark both LLaVA sub-configs so MindSpeed patches can recognize LLaVA models."""
+
     @wraps(fn)
     def wrapper(self, *args, **kwargs):
-        
+
         # set llava flag for language_transformer_config
         kwargs['language_transformer_config'].is_llava = True
 

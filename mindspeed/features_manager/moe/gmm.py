@@ -18,6 +18,12 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class MoEGmmFeature(MindSpeedFeature):
+    """Use MindSpeed grouped GEMM (GMM) experts for MoE layers on NPU.
+
+    Replaces Megatron's ``GroupedMLP`` and the legacy alltoall_seq preprocess hook when
+    ``--moe-grouped-gemm`` is enabled. ``--gemm-gradient-accumulation-fusion`` requires
+    ``--moe-grouped-gemm``.
+    """
 
     def __init__(self):
         super().__init__('moe-grouped-gemm', 2)
@@ -25,7 +31,7 @@ class MoEGmmFeature(MindSpeedFeature):
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument("--gemm-gradient-accumulation-fusion", action='store_true',
-                           help="Use gradient-accumulation-fusion in gemm.")
+                           help="Fuse weight-gradient accumulation into grouped GEMM; requires --moe-grouped-gemm.")
 
     def validate_args(self, args):
         if args.gemm_gradient_accumulation_fusion:

@@ -23,6 +23,8 @@ from mindspeed.args_utils import get_full_args as get_args
 
 
 def get_batch_on_this_cp_rank_wrapper(fn):
+    """Wrap get_batch_on_this_cp_rank to publish the batch position_ids for the THD EOD RoPE path."""
+
     @wraps(fn)
     def wrapper(batch):
         batch = fn(batch)
@@ -199,6 +201,8 @@ def _get_ltor_masks_and_position_ids(
 
 
 def collate_wrapper(fn):
+    """Extract per-sample EOD boundaries from position_ids and store them as batch['actual_seq_len']."""
+
     @wraps(fn)
     def wrapper(samples):
         actual_seq_len = [elem['position_ids'][1] for elem in samples]
@@ -221,6 +225,7 @@ def collate_wrapper(fn):
 
 
 def get_actual_seq_len(seq_length, sub_seq_length):
+    """Build cumulative sub-sequence lengths for --fix-sub-seq-length, with a shorter tail."""
     times = math.ceil(seq_length / sub_seq_length)
     actual_seq_len_list = [sub_seq_length * i for i in range(1, times + 1)]
     actual_seq_len_list[-1] = seq_length

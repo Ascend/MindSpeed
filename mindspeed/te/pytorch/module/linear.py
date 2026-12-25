@@ -306,6 +306,8 @@ class ColumnParallelNoSeq(torch.autograd.Function):
 
 
 class TERowParallelLinear(torch.nn.Module):
+    """Row-parallel linear module replacing Transformer Engine's row-parallel layer."""
+
     def __init__(
         self,
         input_size: int,

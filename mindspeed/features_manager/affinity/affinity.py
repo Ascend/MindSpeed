@@ -15,6 +15,13 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class AffinityFeature(MindSpeedFeature):
+    """Affinity optimization for vocab-parallel cross entropy.
+
+    Active whenever optimization_level >= 1; there is no separate CLI switch.
+    Replaces calculate_predicted_logits by masking out-of-range targets via logical
+    negation and multiplication instead of index-based zeroing.
+    """
+
     def __init__(self):
         super().__init__('affinity', optimization_level=1)
 

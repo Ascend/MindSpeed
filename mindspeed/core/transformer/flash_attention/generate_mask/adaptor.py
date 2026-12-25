@@ -24,6 +24,12 @@ from mindspeed.core.transformer.flash_attention.generate_mask.generate_mask impo
 
 
 def dot_product_attention_forward_wrapper(fn):
+    """Build the cached causal attention mask when attention_mask is None.
+
+    LLaVA keeps its own mask, so the wrapper only generates a mask for non-LLaVA causal
+    attention with attention_mask=None and forces sparse_mode=2.
+    """
+
     @wraps(fn)
     def wrapper(
         self,
@@ -36,13 +42,13 @@ def dot_product_attention_forward_wrapper(fn):
         packed_seq_params: Optional[PackedSeqParams] = None,
     ):
         if (
-            attention_mask is None and 
+            attention_mask is None and
             self.attn_mask_type == AttnMaskType.causal
         ) and not getattr(self.config, 'is_llava', False):
             self.config.sparse_mode = 2
             attention_mask = get_attention_mask(self.config)
         return fn(
-            self, query, key, value, 
+            self, query, key, value,
             attention_mask, attn_mask_type, attention_bias, packed_seq_params
             )
     return wrapper

@@ -16,6 +16,12 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class GroupedMatmulFeature(MindSpeedFeature):
+    """Replace grouped GEMM capability checks and ops with MindSpeed implementations.
+
+    Registered by default (optimization_level=0): patches Megatron's grouped_gemm_util
+    availability checks and ``torch.cuda.get_device_capability`` for NPU.
+    """
+
     def __init__(self):
         super().__init__('grouped-matmul', optimization_level=0)
 

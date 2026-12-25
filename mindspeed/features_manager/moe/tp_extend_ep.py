@@ -18,6 +18,12 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class MoETpExtendEpFeature(MindSpeedFeature):
+    """Extend expert parallelism with the TP group instead of sharding expert weights.
+
+    Only takes effect with the ``alltoall_seq`` dispatcher. Requires ``--moe-permutation-async-comm``,
+    ``--moe-grouped-gemm``, dropless routing and ``num_experts`` divisible by TP * EP.
+    """
+
     def __init__(self):
         super().__init__('moe-tp-extend-ep', 2)
 
@@ -26,15 +32,14 @@ class MoETpExtendEpFeature(MindSpeedFeature):
         group.add_argument(
             "--moe-tp-extend-ep",
             action='store_true',
-            help="use tp group to extend experts parallelism "
-            "instead of sharding weight tensor of experts in tp group; "
-            "preserve the initialization used with TP-extended EP disabled",
+            help='Use the TP group to extend expert parallelism instead of sharding expert weights; '
+            'preserves the initialization used with TP-extended EP disabled.',
         )
         # this param can be removed
         group.add_argument(
             "--moe-permutation-async-comm",
             action='store_true',
-            help="overlap moe permutation 3 all gather communications",
+            help="Overlap the three MoE permutation/all-gather communications.",
         )
 
     def validate_args(self, args):

@@ -209,7 +209,7 @@ def setup_adapt_memory_optimizer_wrapper(setup_model_and_optimizer):
 
         AdaptiveMemoryPrefetch().solve_prefetch_config()
 
-        # 加载历史策略
+        # Load historical policies
         PolicyCacheManager().load_cache_file()
 
         return models, optimizer, opt_param_scheduler

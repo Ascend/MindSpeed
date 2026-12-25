@@ -19,6 +19,11 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class ResetBucketGroupOrderFeature(MindSpeedFeature):
+    """Reorder parameter all-gather completion to match forward consumption order.
+
+    Requires optimization_level >= 2 and ``--overlap-param-gather`` so bucket groups can be linked as
+    parameters are first used in forward.
+    """
 
     def __init__(self):
         super().__init__('reset-bucket-group-order', 2)
@@ -27,7 +32,7 @@ class ResetBucketGroupOrderFeature(MindSpeedFeature):
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument('--reset-bucket-group-order',
                            action='store_true', default=False,
-                           help='If true, forward compute with right overlap param all-gather order.')
+                           help='order overlapping parameter all-gathers to match forward consumption')
 
     def validate_args(self, args):
         reset_bucket_group_order = getattr(args, "reset_bucket_group_order", False)

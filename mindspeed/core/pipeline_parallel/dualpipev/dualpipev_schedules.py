@@ -42,6 +42,7 @@ from mindspeed.core.transformer.moe.moe_feature.fb_overlap.vpp_schedules import 
 
 
 def detach_tensor(tensor, checkpoint_forward=False):
+    """Detach a tensor and mark the result as a leaf requiring grad for the backward pass."""
     if checkpoint_forward:
         return tensor
     if tensor is None:
@@ -65,6 +66,7 @@ def set_dualpipe_chunk(chunkid):
 
 
 def get_dualpipe_chunk():
+    """Return the active DualPipeV chunk id set by the schedule."""
     global _DUALPIPE_CHUNK
     if _DUALPIPE_CHUNK is not None:
         return _DUALPIPE_CHUNK
@@ -79,6 +81,7 @@ def set_post_process_flag(flag):
 
 
 def get_post_process_flag():
+    """Return the post-process chunk flag used for MTP position ids."""
     global _POST_CHUNK
     if _POST_CHUNK is not None:
         return _POST_CHUNK
@@ -87,6 +90,7 @@ def get_post_process_flag():
 
 
 def is_dualpipev_last_stgae(model_chunk_id):
+    """Whether the chunk is the logical last stage of DualPipeV."""
     return parallel_state.is_pipeline_first_stage() and model_chunk_id == 1
 
 
@@ -156,7 +160,7 @@ def send_backward(input_tensor_grad: torch.Tensor, tensor_shape, config: ModelPa
 
 
 def recv_forward(tensor_shape: Shape, config: ModelParallelConfig, model_chunk_id, async_op=False) -> torch.Tensor:
-    """ Receive tensor from previous rank in pipeline (forward receive).
+    """Receive tensor from previous rank in pipeline (forward receive).
 
     See _communicate for argument details.
     """
@@ -320,6 +324,7 @@ def send_forward_recv_slave_forward(
 
 
 def generate_dualpipev_schedule(pp_size, num_microbatches):
+    """Build warmup, steady-state/overlap and cooldown iteration counts per rank."""
     num_microbatches = num_microbatches * 2
     num_warmup_stages = [0] * pp_size
     num_interleaved_forward_stages = [0] * pp_size
@@ -333,7 +338,7 @@ def generate_dualpipev_schedule(pp_size, num_microbatches):
     for i in range(pp_size // 2):
         num_warmup_stages[i] = pp_size - 2 - i * 2
 
-        num_interleaved_forward_stages[i] = i + 1  # 每个单位是一组1f1f
+        num_interleaved_forward_stages[i] = i + 1  # one unit is one 1F1F pair
 
         num_1b1w1f_stages[i] = pp_size // 2 - i - 1
 
@@ -372,6 +377,7 @@ def forward_step_no_model_graph(
     is_first_microbatch=False,
     current_microbatch=None,
 ):
+    """Run one DualPipeV forward microbatch without CUDA graph capture."""
     if config.timers is not None:
         config.timers('forward-compute', log_level=2).start()
 
@@ -472,7 +478,8 @@ def backward_step_with_model_graph(input_tensor, output_tensor, output_tensor_gr
     with respect to stage's output tensor.
 
     Returns gradient of loss with respect to input tensor (None if first
-    stage)."""
+    stage).
+    """
 
     # NOTE: This code currently can handle at most one skip connection. It
     # needs to be modified slightly to support arbitrary numbers of skip
@@ -716,6 +723,7 @@ shared_embedding = None
 
 
 def get_shared_embedding_from_dual_chunk():
+    """Return the embedding weight shared between the two DualPipeV chunks."""
     assert shared_embedding is not None
     return shared_embedding
 
@@ -728,11 +736,12 @@ def _unwrap_megatron_model(model):
     first_key = list(dict((model).named_parameters()).keys())[0]
     while first_key.startswith("module."):
         (model) = (model).module
-        first_key = first_key[len("module."):]  # 更新键，去掉一个module.
+        first_key = first_key[len("module."):]  # drop one wrapper prefix
     return (model)
 
 
 def set_shared_embedding_from_dual_chunk(model1, model2):
+    """Cache the shared embedding weight from whichever chunk owns pre_process."""
     global shared_embedding
     if shared_embedding is not None:
         return
@@ -758,6 +767,15 @@ def forward_backward_pipelining_with_cutinhalf(
     collect_non_loss_data: bool = False,
     first_val_step: bool = None,
 ):
+    """Run the DualPipeV bidirectional pipeline schedule for two model chunks.
+
+    Each rank holds a first chunk traversed in the forward direction and a second
+    chunk traversed in reverse; the schedule interleaves forward and backward
+    microbatches across ranks to keep both communication directions busy.
+    """
+    # The schedule mirrors the DualPipeV state machine; flattening its nested
+    # phase/communication branches would obscure the execution order.
+    # pylint: disable=too-many-nested-blocks
     args = get_args()
     if parallel_state.get_pipeline_model_parallel_rank() == 0:
         set_shared_embedding_from_dual_chunk(model[0], model[1])
@@ -975,6 +993,8 @@ def forward_backward_pipelining_with_cutinhalf(
     fwd_wait_handles_send = None
     for i in range(schedule['interleaved_forward'][rank]):
 
+        # Wait for the async forward receive from the previous iteration before
+        # consuming its input tensor in the forward step below.
         if fwd_wait_handles is not None:
             for req in fwd_wait_handles.values():
                 req.wait()
@@ -1011,6 +1031,7 @@ def forward_backward_pipelining_with_cutinhalf(
 
         master_cur_microbatch += 1
 
+        # Wait for the previous async send before freeing its output tensor.
         if not parallel_state.is_pipeline_last_stage() and fwd_wait_handles_send is not None:
             for req in fwd_wait_handles_send.values():
                 req.wait()
@@ -1030,6 +1051,7 @@ def forward_backward_pipelining_with_cutinhalf(
             input_tensor, fwd_wait_handles = recv_forward(
                 tensor_shape, config, master_chunk_id, async_op=True)
 
+        # Wait for async warmup/slave-chunk sends before freeing their outputs.
         if fwd_wait_handles_warmup is not None:
             for req in fwd_wait_handles_warmup.values():
                 req.wait()
@@ -1287,7 +1309,7 @@ def forward_backward_pipelining_with_cutinhalf(
                     slave_cur_microbatch += 1
 
                     if fwd_wait_handles_slave_chunk is not None:
-                        for req in fwd_wait_handles_slave_chunk.values():  # 同步上个阶段最后一个slave前向send
+                        for req in fwd_wait_handles_slave_chunk.values():  # wait for the previous slave-chunk send
                             req.wait()
                         deallocate_output_tensor(
                             output_tensor_slave_chunk, config.deallocate_pipeline_outputs)
@@ -1438,7 +1460,7 @@ def forward_backward_pipelining_with_cutinhalf(
                         output_tensor, config.deallocate_pipeline_outputs)
 
                 if fwd_wait_handles_slave_chunk is not None:
-                    for req in fwd_wait_handles_slave_chunk.values():  # 同步上个阶段最后一个slave前向send
+                    for req in fwd_wait_handles_slave_chunk.values():  # wait for the previous slave-chunk send
                         req.wait()
                     deallocate_output_tensor(
                         output_tensor_slave_chunk, config.deallocate_pipeline_outputs)

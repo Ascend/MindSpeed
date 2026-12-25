@@ -200,6 +200,7 @@ def linear_with_grad_accumulation_and_async_w4a16_forward(
     grad_output_buffer,
     wgrad_deferral_limit,
 ):
+    """W4A16 QAT linear forward patched onto LinearWithGradAccumulationAndAsyncCommunication."""
     return _linear_with_grad_accumulation_and_async_qat_forward(
         ctx,
         input,
@@ -215,6 +216,7 @@ def linear_with_grad_accumulation_and_async_w4a16_forward(
 
 
 def linear_with_grad_accumulation_and_async_w4a16_backward(ctx, grad_output):
+    """W4A16 QAT linear backward paired with linear_with_grad_accumulation_and_async_w4a16_forward."""
     return _linear_with_grad_accumulation_and_async_qat_backward(ctx, grad_output)
 
 
@@ -229,6 +231,7 @@ def linear_with_grad_accumulation_and_async_w8a16_forward(
     grad_output_buffer,
     wgrad_deferral_limit,
 ):
+    """W8A16 QAT linear forward patched onto LinearWithGradAccumulationAndAsyncCommunication."""
     return _linear_with_grad_accumulation_and_async_qat_forward(
         ctx,
         input,
@@ -244,6 +247,7 @@ def linear_with_grad_accumulation_and_async_w8a16_forward(
 
 
 def linear_with_grad_accumulation_and_async_w8a16_backward(ctx, grad_output):
+    """W8A16 QAT linear backward paired with linear_with_grad_accumulation_and_async_w8a16_forward."""
     return _linear_with_grad_accumulation_and_async_qat_backward(ctx, grad_output)
 
 

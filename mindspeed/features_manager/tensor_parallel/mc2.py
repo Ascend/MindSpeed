@@ -18,6 +18,12 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class MC2Feature(MindSpeedFeature):
+    """Ascend MC2 fused matmul/communication linear layers.
+
+    Requires optimization_level >= 2. Requires tensor parallel
+    size > 1 and --sequence-parallel; incompatible with --unaligned-linear,
+    --use-ascend-coc, --use-pipe-experts and --use-nanopipe.
+    """
 
     def __init__(self):
         super().__init__('use-ascend-mc2', 2)
@@ -25,7 +31,7 @@ class MC2Feature(MindSpeedFeature):
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument("--use-ascend-mc2", action='store_true',
-                           help="Use ascend mc2")
+                           help='Enable Ascend MC2 linear layers.')
 
     def validate_args(self, args):
         self.incompatible_check(args, 'unaligned_linear')

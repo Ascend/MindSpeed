@@ -22,11 +22,18 @@ LOG = getLogger(__name__)
 
 
 class CkptAccelerationFeature(MindSpeedFeature):
+    """Skip redundant validation during distributed checkpoint save/load.
+
+    Patches Megatron's distributed checkpoint save to disable access-integrity checks and replaces
+    torch.distributed.checkpoint plan/shard validation with no-ops, trading validation for faster
+    checkpointing.
+    """
+
     def __init__(self):
         super().__init__('ckpt-acceleration', 0)
 
     def is_need_apply(self, args):
-        LOG.info(f"ckpt acceleration is_need_apply patches enter"
+        LOG.info(f"ckpt acceleration is_need_apply patches enter"  # pylint: disable=logging-fstring-interpolation
               f"ckpt_acceleration: {getattr(args, 'ckpt_acceleration', False)}")
         if not hasattr(args, 'ckpt_acceleration') or not args.ckpt_acceleration:
             return False

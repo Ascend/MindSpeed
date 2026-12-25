@@ -18,18 +18,21 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class MoEAlltoAllOverLapFeature(MindSpeedFeature):
-    '''
-    MoE Layer AllToAll or alltoall_seq OverLap spec.
-    This spec supports "alltoall" and "alltoall_seq" dispatcher.
-    '''
+    """Overlap AlltoAll MoE communication with compute.
+
+    Requires the ``alltoall`` or ``alltoall_seq`` dispatcher, EP > 1 and ``--moe-grouped-gemm``;
+    alltoall_seq additionally requires ``--moe-permutation-async-comm``. Incompatible with
+    ``--use-ascend-mc2``. The alltoall path rejects ``--moe-tp-extend-ep`` and enables
+    ``--moe-shared-expert-overlap`` automatically when shared experts are configured.
+    """
     def __init__(self):
         super().__init__('moe-alltoall-overlap-comm', 2)
- 
+
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument('--moe-alltoall-overlap-comm', action='store_true', default=False,
-                        help='Use async communication&swap to overlap compute in alltoall or alltoall_seq. In alltoall dispatcher, \
-                        if with share_expert, will open `--moe-shared-expert-overlap` automatically.')
+                        help='Overlap AlltoAll MoE communication with compute for alltoall/alltoall_seq. Enables '
+                        '--moe-shared-expert-overlap automatically for alltoall with shared experts.')
 
     def validate_args(self, args):
         self.incompatible_check(args, 'use_ascend_mc2')
@@ -75,9 +78,9 @@ class MoEAlltoAllOverLapFeature(MindSpeedFeature):
                 parallel_transformer_layer_init_wrapper)
             if args.moe_token_dispatcher_type == 'alltoall':
                 patch_manager.register_patch(
-                    'megatron.core.transformer.moe.moe_layer.MoELayer', 
+                    'megatron.core.transformer.moe.moe_layer.MoELayer',
                     MindSpeedAlltoAllOverlapMoeLayerAdaptor)
             elif args.moe_token_dispatcher_type == 'alltoall_seq':
                 patch_manager.register_patch(
-                    'megatron.core.transformer.moe.moe_layer.MoELayer', 
+                    'megatron.core.transformer.moe.moe_layer.MoELayer',
                     MindSpeedAlltoAllSeqOverlapMoeLayerAdaptor)

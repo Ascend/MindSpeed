@@ -20,14 +20,10 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class AlibiFeature(MindSpeedFeature):
-    """
-    Attention positional embedding.
-    To enable this feature, the reference is as follows .
+    """ALiBi positional bias with NPU fused attention support.
 
-    Usage:
-      "--position-embedding-type alibi"
-      "--alibi-fusion-attn-type 0 or 2"
-      "[--alibi-diagonal-opposite]"
+    Requires --position-embedding-type alibi and optimization_level >= 2. ALiBi patches are
+    registered only when context parallelism is disabled.
     """
 
     def __init__(self):
@@ -58,27 +54,28 @@ class AlibiFeature(MindSpeedFeature):
             '--square-alibi-mask',
             action='store_true',
             default=False,
-            help='attention mask of alibi is squared'
+            help='Use relative query-key positions for the ALiBi bias instead of absolute key positions.'
         )
         group.add_argument(
             '--fill-neg-inf',
             action='store_true',
             default=False,
-            help='fill alibi with negative inf'
+            help='Return the causal ALiBi mask with future positions set to -inf.'
         )
 
         group.add_argument(
             '--alibi-fusion-attn-type',
             type=int,
-            help='alibi pse type, support for 0,2'
+            help='ALiBi fused attention implementation: 0 or 2 (default: None, uses the non-fused path); '
+            'setting it also enables --use-fusion-attn-v2.'
         )
         group.add_argument(
             '--alibi-diagonal-opposite',
             action='store_true',
             default=False,
-            help='make alibi diagonal opposite'
+            help='Keep the signed ALiBi bias on both sides of the diagonal instead of forcing it negative.'
         )
-        
+
     def validate_args(self, args):
         if args.alibi_fusion_attn_type is not None:
             if args.alibi_fusion_attn_type not in [0, 2]:

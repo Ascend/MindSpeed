@@ -277,6 +277,13 @@ class SwapOptimizerMixin:
 
 
 def swap_layer_wise_distributed_optimizer_init_wrapper(fn):
+    """Wrapper for LayerWiseDistributedOptimizer.__init__ that enables swap for Muon sub-optimizers.
+
+    Each Muon sub-optimizer swaps out its param and momentum buffer immediately; the parent's
+    bulk main->model copy is disabled, and state_dict/load_state_dict are wrapped to swap in
+    temporarily when reading or writing state.
+    """
+
     @wraps(fn)
     def wrapper(self, *args: Any, **kwargs: Any):
         fn(self, *args, **kwargs)
@@ -297,10 +304,12 @@ def swap_layer_wise_distributed_optimizer_init_wrapper(fn):
 
 
 def dummy_function(*args: Any, **kwargs: Any):
+    """No-op: swap_muon_step copies each param back to model_param, disabling the parent's post-step bulk copy."""
     pass
 
 
 def _copy_model_params_to_main_params_with_swap(self):
+    """Swap-aware main_param reload: swap each main_param in temporarily, copy, then swap it out."""
     for model_group, main_group in zip(self.float16_groups, self.fp32_from_float16_groups):
         for model_param, main_param in zip(model_group, main_group):
             # Swap in
@@ -407,6 +416,9 @@ def load_state_dict_swap_wrapper(fn):
 
 @torch.no_grad()
 def swap_muon_step(self, closure=None):
+    """Swap-aware Muon step: prefetch params and momentum buffers in batches bounded by _swap_numel,
+    update, copy back, and release device storage.
+    """
     if closure is not None:
         loss = closure()
     else:

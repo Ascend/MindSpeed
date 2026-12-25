@@ -15,13 +15,18 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class HcclOpModeSetFeature(MindSpeedFeature):
+    """Set the HCCL operation expansion mode per process group.
+
+    Unset groups keep Megatron's defaults.
+    """
+
     def __init__(self):
         super().__init__('hccl-op-mode')
 
     def register_args(self, parser):
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument('--hccl-op-mode', type=str, default=None,
-                           help='hccl op mode adaptive.')
+                           help='HCCL op expansion mode per group as group:mode pairs separated by ";" or "," (default: None, disabled)')
 
     def register_patches(self, patch_manager, args):
         from mindspeed.core.hccl_buffer.hccl_op_mode_adaptor import \

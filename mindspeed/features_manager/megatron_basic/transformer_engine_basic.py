@@ -51,6 +51,13 @@ def init_weight_quantization_reuse(pm, args):
 
 
 class TransformerEngineBasicFeature(MindSpeedFeature):
+    """Provide baseline Transformer Engine adaptation patches for NPU.
+
+    Always applied (optimization_level=0). Extends FP8/router choices, registers TE flags,
+    and patches Megatron TE modules (transformer block checkpointing, grouped/linear layers,
+    FP8 recipes, attention) according to fp8, te-gmm-mode, mc2, and CP settings.
+    """
+
     def __init__(self):
         super().__init__('transformer-engine-basic', optimization_level=0)
 
@@ -64,27 +71,29 @@ class TransformerEngineBasicFeature(MindSpeedFeature):
         )  # Validation argument for router dtype.
 
         group.add_argument(
-            '--no-use-gmm-fp8', action='store_false', help='not use GMM with scaling recipe.', dest='use_gmm_fp8'
+            '--no-use-gmm-fp8',
+            action='store_false',
+            help='disable FP8 grouped GEMM with scaling recipes; GMM is enabled by default',
+            dest='use_gmm_fp8',
         )
         group.add_argument(
             '--te-comparison-with-cpu',
             action='store_true',
             default=False,
-            help='Compare the cast and quantmatmul of te on cpu and npu online.',
+            help='compare TE cast and quantmatmul between CPU and NPU online',
         )
         group.add_argument(
             '--te-comparison-with-bf16',
             action='store_true',
             default=False,
-            help='Compare the cast and quantmatmul of te with bf16 online.',
+            help='compare TE cast and quantmatmul with BF16 online',
         )
         group.add_argument(
             '--te-gmm-mode',
             choices=['performance', 'compatible'],
             default='compatible',
-            help='Select the TE-GMM execution mode. '
-            '"performance": Enables high-performance optimizations. '
-            '"compatible": Default. Ensures compatibility with native TE behavior.',
+            help='TE grouped-GEMM execution mode (default: compatible); "performance" enables '
+            'high-performance optimizations, "compatible" preserves native TE behavior',
             dest='te_gmm_mode',
         )
         group.add_argument(
@@ -98,7 +107,8 @@ class TransformerEngineBasicFeature(MindSpeedFeature):
             "--mxfp8-defer-backward-quant",
             action="store_true",
             default=False,
-            help="Defer backward-requierd MXFP8 quantization until backward to reduce saved-tensor memory at the cost of additional backward compute.",
+            help="defer backward-required MXFP8 quantization until backward to reduce saved-tensor memory "
+            "at the cost of additional backward compute",
         )
 
     def validate_args(self, args):

@@ -23,7 +23,7 @@ LOG = getLogger(__name__)
 
 
 def extend_seed_all(seed=1234):
-    """ set npu deterministic mode
+    """set npu deterministic mode
     'HCCL_DETERMINISTIC' is a deterministic switch in ops level, set it to 'True' to enable ops level deterministic, set it to 'False' to disable ops level deterministic.
     'CLOSE_MATMUL_K_SHIFT' is a switch of matmul K-axis shift, set it to '1' to close matmul K-axis shift, set it to '0' to enable matmul K-axis shift.
     'PYTHONHASHSEED' refers to python hash seed, use a string of non-negative integer to specify the seed.
@@ -37,6 +37,8 @@ def extend_seed_all(seed=1234):
 
 
 def npu_deterministic_wrapper(fn):
+    """Wrap ``_set_random_seed`` to apply deterministic NPU settings after seeding."""
+
     @wraps(fn)
     def wrapper(seed, *args, **kwargs):
         fn(seed, *args, **kwargs)

@@ -80,6 +80,8 @@ def w8a16_fake_quant(tensor, ebits, mbits, qdim=-1):
 
 
 class W8A16FakeQuantization(Function):
+    """Autograd fake-quantization op for W8A16 QAT weights."""
+
     @staticmethod
     def forward(ctx, high_precision_tensor, block_size, transpose):
         dequant_tensor = w8a16_fake_quant(high_precision_tensor, 4.0, 5.0, qdim=-1)

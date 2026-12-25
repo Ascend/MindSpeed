@@ -76,6 +76,8 @@ def _make_backward_post_hook(self, param: torch.nn.Parameter):
 
 
 def get_forward_backward_func_vpp_overlap_wrapper(fn):
+    """Select the FB-overlap pipeline schedule for training while keeping eval on Megatron's schedule."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         global_args = get_args()
@@ -86,13 +88,15 @@ def get_forward_backward_func_vpp_overlap_wrapper(fn):
                 return forward_backward_pipelining_with_interleaving
             else:
                 return forward_backward_no_pipelining
-        
+
         return fn(*args, **kwargs)
-    
+
     return wrapper
 
 
 def get_moe_module_spec_wrapper(fn):
+    """Rebuild the Megatron MoE spec with FB-overlap layer, expert and shared-expert classes."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         spec = fn(*args, **kwargs)
@@ -209,4 +213,3 @@ def dualpipev_fb_overlap_mtp_layer_forward_te_without_overlap(
     hidden_states = make_viewless_tensor(inp=hidden_states, requires_grad=True, keep_graph=True)
 
     return hidden_states
-

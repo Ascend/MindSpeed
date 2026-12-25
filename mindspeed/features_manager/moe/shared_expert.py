@@ -18,6 +18,12 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class MoESharedExpertsFeature(MindSpeedFeature):
+    """Compatibility shim mapping the deprecated ``--n-shared-experts`` flag.
+
+    Converts ``--n-shared-experts`` into Megatron's
+    ``--moe-shared-expert-intermediate-size``; the two must agree if both are
+    set. Kept for existing launch scripts.
+    """
 
     def __init__(self):
         super().__init__('n-shared-experts', 0)

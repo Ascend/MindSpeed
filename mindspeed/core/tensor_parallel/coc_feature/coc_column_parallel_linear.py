@@ -29,6 +29,7 @@ from megatron.core.parallel_state import (
 
 
 class CoCColumnParallelLinearImpl(torch.nn.Module):
+    """Column-parallel linear implementation with CoC communication-compute overlap."""
 
     def __init__(
         self,
@@ -63,7 +64,7 @@ class CoCColumnParallelLinearImpl(torch.nn.Module):
         set_tensor_model_parallel_attributes: Callable = None,
         divide: Callable = None,
     ):
-        # Can't use super().__init__() 
+        # Can't use super().__init__()
         torch.nn.Module.__init__(self)
         # Keep input parameters
         self.input_size = input_size
@@ -211,6 +212,11 @@ class CoCColumnParallelLinearImpl(torch.nn.Module):
         min_comm_config.register_function()
 
     def forward(self, input_: torch.Tensor, weight: Optional[torch.Tensor] = None, runtime_gather_output: Optional[bool] = None, **kwargs):
+        """Column-parallel forward through the CoC overlap path.
+
+        Falls back to Megatron's ColumnParallelLinear.forward when CoC is disabled
+        (coc_mode == 0 and coc_fused_kernel off).
+        """
         if min_comm_config.coc_mode == 0 and not min_comm_config.coc_fused_kernel:
             return super().forward(input_, weight, runtime_gather_output)
 

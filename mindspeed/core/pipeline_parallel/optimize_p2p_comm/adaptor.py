@@ -18,6 +18,8 @@ from functools import wraps
 
 
 def core_transformer_config_from_args_wrapper(fn):
+    """Force per-op P2P communication (``batch_p2p_comm=False``) on the resolved config."""
+
     @wraps(fn)
     def wrapper(args):
         config = fn(args)
@@ -25,4 +27,3 @@ def core_transformer_config_from_args_wrapper(fn):
         return config
 
     return wrapper
-

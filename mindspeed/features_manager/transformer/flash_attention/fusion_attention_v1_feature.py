@@ -19,10 +19,12 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class FusionAttentionFeature(MindSpeedFeature):
-    '''
-    fusion attention.
+    """NPU fused attention v1 for DotProductAttention.
 
-    '''
+    Requires optimization_level >= 2. The forward patch is skipped
+    when context parallelism is active, including when 2D tensor parallelism expands the
+    Megatron CP algorithm. Only sparse modes 0 and 2 are supported when enabled.
+    """
 
     def __init__(self):
         super().__init__(
@@ -36,13 +38,13 @@ class FusionAttentionFeature(MindSpeedFeature):
             '--pre-tockens',
             type=int,
             default=65536,
-            help='pre-tockens is used by Flash attention'
+            help='Number of preceding tokens visible to fused attention (default: 65536).'
         )
         group.add_argument(
             '--next-tockens',
             type=int,
             default=0,
-            help='next-tockens is used by Flash attention'
+            help='Number of following tokens visible to fused attention (default: 0).'
         )
         group.add_argument(
             '--sparse-mode',
@@ -50,16 +52,17 @@ class FusionAttentionFeature(MindSpeedFeature):
             default=0,
             choices=[0, 1, 2, 3, 4, 5, 6, 7, 8],
             help=(
-                'mask type for fusion attention '
-                '0: defaultMask '
-                '1: allMask '
-                '2: leftUpCausal '
-                '3: rightDownCausal '
-                '4: band '
-                '5: prefix compressed '
-                '6: prefix no uncompressed '
-                '7: varlen - rightDownCausal '
-                '8: varlen - leftUpCausal '
+                'Attention mask type for fused attention (default: 0): '
+                '0: defaultMask, '
+                '1: allMask, '
+                '2: leftUpCausal, '
+                '3: rightDownCausal, '
+                '4: band, '
+                '5: prefix compressed, '
+                '6: prefix no uncompressed, '
+                '7: varlen - rightDownCausal, '
+                '8: varlen - leftUpCausal. '
+                'With --use-flash-attn only modes 0 and 2 are valid.'
             )
         )
 

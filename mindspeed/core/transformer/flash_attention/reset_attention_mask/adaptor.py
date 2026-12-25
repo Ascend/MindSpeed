@@ -285,6 +285,7 @@ def attention_forward(
     inference_params=None,
 ):
     # For self attention we just duplicate the rotary_pos_emb if it isn't already
+    """Attention.forward replacement for the EOD reset-attention-mask path."""
     if rotary_pos_emb is not None and not isinstance(rotary_pos_emb, tuple):
         rotary_pos_emb = (rotary_pos_emb,) * 2
 
@@ -648,6 +649,8 @@ class MindSpeedMLASelfAttention(MLASelfAttention):
 
 
 def gpt_forward_wrapper(fn):
+    """Publish EOD position_ids and build THD packed_seq_params before GPTModel.forward."""
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         actual_seq_len = get_actual_seq_len()
@@ -731,6 +734,8 @@ def apply_rotary_pos_emb_thd(
         Tensor: Shape [t, h, d]. The input tensor after applying RoPE.
     """
 
+    # callers pass the THD packed_seq_params as cu_seqlens; it carries the
+    # EOD-reset position_ids published by gpt_forward_wrapper
     position_ids = cu_seqlens.position_ids
     block_size, bsz = position_ids.shape
     freqs = freqs[position_ids.view(-1)].reshape(block_size, bsz, 1, -1)

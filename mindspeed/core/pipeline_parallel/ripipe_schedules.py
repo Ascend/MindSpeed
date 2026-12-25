@@ -33,6 +33,7 @@ from mindspeed.core.weight_grad_store import WeightGradStore
 
 
 def get_forward_backward_func_ripipe_patch(*args, **kwargs):
+    """Use the RiPipe interleaved schedule when grad is enabled; otherwise delegate to Megatron's schedule."""
     if torch.is_grad_enabled():
         return forward_backward_ripipe_pipelining
     return get_forward_backward_func_mg()

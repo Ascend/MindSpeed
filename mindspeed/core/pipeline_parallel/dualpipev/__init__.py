@@ -12,3 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""DualPipeV pipeline parallelism.
+
+V-shaped bidirectional pipeline schedule that interleaves forward and backward
+microbatches across two model chunks per stage. Includes the schedule, chunk
+splitting helpers, and MTP integration for the DualPipeV layout.
+"""

@@ -18,6 +18,11 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class LlavaModel(MindSpeedFeature):
+    """Mark LLaVA language and vision TransformerConfigs so MindSpeed patches recognize them.
+
+    Always active; wraps ``LLaVAModel.__init__`` to set ``is_llava`` on both
+    configs before Megatron initializes the model.
+    """
 
     def __init__(self):
         super().__init__('llava-multimodal', 0)

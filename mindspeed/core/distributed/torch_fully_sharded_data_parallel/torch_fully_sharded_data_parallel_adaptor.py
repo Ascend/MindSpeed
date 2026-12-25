@@ -40,7 +40,7 @@ except ImportError:
 from torch.distributed import ProcessGroup, get_process_group_ranks
 from torch.distributed.fsdp import MixedPrecisionPolicy
 from torch.distributed.algorithms._checkpoint.checkpoint_wrapper import (
-    checkpoint_wrapper, 
+    checkpoint_wrapper,
     CheckpointImpl,
     apply_activation_checkpointing
 )
@@ -79,6 +79,8 @@ def _get_class_type(name: str) -> type:
 
 @dataclasses.dataclass
 class Fsdp2Config:
+    """YAML-backed FSDP2 sharding, mixed-precision, offload and prefetch options."""
+
     sharding_size: Optional[int] = None
     sub_modules_to_wrap: Optional[Iterable[torch.nn.Module]] = None
     reshard_after_forward: Union[bool, int] = True
@@ -92,7 +94,7 @@ class Fsdp2Config:
     offload_to_cpu: bool = False
     pin_memory: bool = True # pin_memory is effective exclusively when offload_to_cpu is True
 
-    # prefetch setting 
+    # prefetch setting
     num_to_forward_prefetch: Optional[int] = 0
 
     ignored_modules: Optional[Iterable[torch.nn.Module]] = None
@@ -132,7 +134,7 @@ class Fsdp2Config:
                                           check yaml config file and your model, or add it to PYTHONPATH") from e
         else:
             module_set = set()
-        return module_set 
+        return module_set
 
     @classmethod
     def load_from_yaml(cls, yml_file: str):
@@ -143,7 +145,7 @@ class Fsdp2Config:
             if f.name in config:
                 kwargs[f.name] = config[f.name]
         return cls(**kwargs)
-    
+
     def __post_init__(self):
         """Post-initialization processing to convert string module names to classes"""
         if self.sub_modules_to_wrap:
@@ -155,6 +157,7 @@ class Fsdp2Config:
 
 
 def get_fsdp2_mixed_precision_policy(fsdp2_config: dict):
+    """Pop flattened ``mp_policy_*`` keys into ``fsdp2_config['mp_policy']`` as a ``MixedPrecisionPolicy``."""
     mp_policy_param_dtype = fsdp2_config.pop('mp_policy_param_dtype', None)
     mp_policy_reduce_dtype = fsdp2_config.pop('mp_policy_reduce_dtype', None)
     mp_policy_output_dtype = fsdp2_config.pop('mp_policy_output_dtype', None)
@@ -169,11 +172,11 @@ def get_fsdp2_mixed_precision_policy(fsdp2_config: dict):
 def _create_device_mesh(sharding_size: Optional[int], process_group: ProcessGroup) -> DeviceMesh:
     """
     Create a DeviceMesh for FSDP (Fully Sharded Data Parallel).
-    
+
     Args:
         sharding_size (int): Number of processes in each FSDP group (sharding dimension)
         process_group (ProcessGroup): The process group containing all participating ranks
-        
+
     Returns:
         DeviceMesh: A 1D or 2D device mesh for parallel training
     """
@@ -181,24 +184,24 @@ def _create_device_mesh(sharding_size: Optional[int], process_group: ProcessGrou
         sharding_size = torch.distributed.get_world_size(process_group)
     # Get total number of processes in the group
     world_size = torch.distributed.get_world_size(process_group)
-    
+
     # Get global ranks of all processes in this group
     group_global_ranks = torch.tensor(
         get_process_group_ranks(process_group),
         device="cpu",
         dtype=torch.int
     )
-    
+
     # Calculate DDP group size (data parallel dimension)
     replicating_size = world_size // sharding_size
-    
+
     # Validate configuration
     if replicating_size * sharding_size != world_size:
         raise ValueError(
             f"World size {world_size} must be divisible by sharding_size {sharding_size}. "
             f"Current configuration would leave {world_size % sharding_size} ranks unassigned."
         )
-    
+
     # Create 1D mesh (FSDP-only) or 2D mesh (FSDP+DDP hybrid)
     if replicating_size == 1:
         # Pure FSDP case - single dimension mesh
@@ -216,7 +219,7 @@ def _create_device_mesh(sharding_size: Optional[int], process_group: ProcessGrou
             mesh,
             mesh_dim_names=["Replicate", "Shard"]  # [data_parallel, model_sharding]
         )
-    
+
     return device_mesh
 
 
@@ -233,6 +236,12 @@ def torch_fully_sharded_data_parallel_init(
         },
         process_group: Optional[ProcessGroup] = None,
 ):
+    """Initialize Megatron's Torch FSDP2 wrapper using the NPU device mesh.
+
+    Replaces the upstream initializer to build a 1D (pure sharding) or 2D
+    (replicate x shard) NPU ``DeviceMesh``, apply the optional ``fsdp2_config_path``
+    YAML, and preserve parameter/Float8Tensor attributes across ``fully_shard``.
+    """
     assert (
         HAVE_FSDP
     ), 'TorchFullyShardedDataParallel requires PyTorch >= 2.4.0 with FSDP 2 support.'
@@ -243,9 +252,9 @@ def torch_fully_sharded_data_parallel_init(
         self.process_group = parallel_state.get_data_parallel_group(with_context_parallel=True)
     else:
         self.process_group = process_group
-        
+
     self.ddp_config = ddp_config
-    
+
     # If the module has its own 'fully_shard' method, use it directly
     unwrapped_model = unwrap_model(self.module)
     if hasattr(unwrapped_model, 'fully_shard') and callable(getattr(unwrapped_model, 'fully_shard')):
@@ -254,13 +263,13 @@ def torch_fully_sharded_data_parallel_init(
             fsdp2_config_path=ddp_config.fsdp2_config_path,
         )
         if execute_result:
-            return 
+            return
 
     fsdp2_kwargs = {}
     if hasattr(ddp_config, 'fsdp2_config_path'):
         fsdp2_config = Fsdp2Config.load_from_yaml(ddp_config.fsdp2_config_path)
         fsdp2_kwargs.update(fsdp2_config.to_dict())
-    
+
     self.device_mesh = _create_device_mesh(fsdp2_config.sharding_size, self.process_group)
     fsdp2_kwargs["mesh"] = self.device_mesh
 
@@ -293,7 +302,7 @@ def torch_fully_sharded_data_parallel_init(
             fsdp_modules = getattr(sub_module, "_fsdp_modules", [])
             for f in fsdp_modules:
                 sub_modules_to_wrap.add(f)
-    
+
     # collect ignored params
     args = get_args()
     ignored_params = set()
@@ -301,13 +310,13 @@ def torch_fully_sharded_data_parallel_init(
         for sub_module in self.module.modules():
             if isinstance(sub_module, tuple(fsdp2_config.ignored_modules)):
                 sub_module.to(_get_device_from_mesh(self.device_mesh))
-                
+
                 ignored_params.update(sub_module.parameters())
     fsdp2_kwargs["ignored_params"] = ignored_params
 
     def _post_order_traverse(module: torch.nn.Module):
         """Post-order traversal of model submodules (recursive implementation).
-        
+
         Yields child modules before their parents.
         """
         for child in module.children():
@@ -320,7 +329,7 @@ def torch_fully_sharded_data_parallel_init(
 
         if fsdp2_config.ignored_modules and isinstance(sub_module, tuple(fsdp2_config.ignored_modules)):
             continue
-        
+
         # When using meta device, weight initialization is required.
         if args.init_model_with_meta_device:
             if torch.distributed.get_rank() == 0:
@@ -370,10 +379,10 @@ def torch_fully_sharded_data_parallel_init(
     # recompute modules to wrap
     if fsdp2_config.recompute_modules:
         apply_activation_checkpointing(
-            self.module, 
+            self.module,
             checkpoint_wrapper_fn=functools.partial(
                 checkpoint_wrapper, checkpoint_impl=CheckpointImpl.NO_REENTRANT
-            ), 
+            ),
             check_fn=lambda module: isinstance(module, tuple(fsdp2_config.recompute_modules))
         )
 

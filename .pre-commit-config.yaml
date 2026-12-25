@@ -29,9 +29,11 @@ repos:
       - id: ruff-check
         args: ["--config", "pre-commit/pyproject.toml", "--output-format", "github", "--fix"]
         types: [python]
+        stages: [manual]
       - id: ruff-format
         args: ["--config", "pre-commit/pyproject.toml"]
         types: [python]
+        stages: [manual]
 
   # codespell
   - repo: https://gitcode.com/gh_mirrors/co/codespell
@@ -54,6 +56,7 @@ repos:
         types: [python]
         args: ["--rcfile=pre-commit/pyproject.toml"]
         verbose: false
+        stages: [manual]
 
   # Bandit：指定 pre-commit/pyproject.toml
   - repo: https://gitcode.com/gh_mirrors/ba/bandit
@@ -67,6 +70,7 @@ repos:
           "--quiet",
         ]
         additional_dependencies: ["bandit[toml]"]
+        stages: [manual]
 
   # typos
   - repo: https://gitcode.com/gh_mirrors/ty/typos

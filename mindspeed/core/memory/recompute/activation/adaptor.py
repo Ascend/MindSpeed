@@ -20,10 +20,9 @@ from mindspeed.core.memory.recompute.activation.activation_recompute_forward imp
 
 
 def mindspeed_activation_recompute_forward(self, hidden_states, per_token_scale=None):
-    """MLP.
-    Core impl, MLP will take the input with h hidden state, project it to 4*h
-    hidden dimension, perform nonlinear transformation, and project the
-    state back into h hidden dimension.
+    """``MLP.forward`` replacement that checkpoints only the activation function output.
+
+    Supplies the Megatron fusion implementations and RNG tracker to the shared recompute
+    implementation; the MLP projections and residual handling remain unchanged.
     """
     return core_activation_recompute_forward_impl(self, hidden_states, bias_gelu_impl, bias_geglu_impl, get_cuda_rng_tracker, per_token_scale)
-

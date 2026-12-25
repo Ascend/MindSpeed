@@ -11,3 +11,9 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+"""2D tensor parallelism support.
+
+Extends tensor parallelism to a 2D process grid, providing 2D-aware parallel
+linear, layer norm, embedding, attention, and schedule variants along with the
+supporting group API.
+"""

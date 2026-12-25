@@ -25,6 +25,7 @@ from mindspeed.core.tensor_parallel.tp_2d.rms_norm_2d import RMSNorm2D
 
 
 def get_norm_tp_2d(config):
+    """Build the 2D-TP-aware LayerNorm or RMSNorm by name."""
     normalization = getattr(config, 'normalization')
     apply_layernorm_1p = getattr(config, 'apply_layernorm_1p')
     if normalization == "LayerNorm":

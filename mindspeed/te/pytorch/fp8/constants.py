@@ -54,6 +54,8 @@ class _FormatConfig(NamedTuple):
 
 
 class Format(Enum):
+    """Supported FP8 input/weight/grad format presets."""
+
     E4M3 = _FormatConfig()
     HYBRID = _FormatConfig(grads=FormatEnum.E5M2)
     HIF8 = _FormatConfig(inputs=FormatEnum.HIF8_15, weight=FormatEnum.HIF8_15, grads=FormatEnum.HIF8_224)
@@ -64,6 +66,8 @@ class Format(Enum):
 
 
 class Fp8Recipe(str, Enum):
+    """Supported FP8 scaling recipes."""
+
     delayed = 'delayed'
     tensorwise = 'tensorwise'
     mxfp8 = 'mxfp8'

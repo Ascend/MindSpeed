@@ -48,7 +48,7 @@ class SwapStageType(Enum):
 def record_tensor_ptr_with_types(
     tensors: List[torch.Tensor], tensor_type: SwapTensorType, update_weak_ptr_map=0, is_update_blacklist=False
 ):
-    # 调用下面的函数时，当前在c++侧会自动clear其维护的map
+    # The C++ side clears its maintained map when this function is called.
     return get_smart_swap_cpp().recordTensorPtrWithTypes(
         tensors, tensor_type.value, update_weak_ptr_map, is_update_blacklist
     )
@@ -133,7 +133,7 @@ class SwapStage:
 
         for i, op_layer_info_value in enumerate(op_layer_info):
             if stage_op_idx <= op_layer_info_value:
-                self.layer_index = i + 1  # layerIndex 从1开始
+                self.layer_index = i + 1  # layerIndex is 1-based
                 break
         if self.layer_index == 0:
             self.layer_index = len(op_layer_info) + 1
@@ -445,7 +445,7 @@ class ProfilerSwapInfo:
 
 
 class MemoryReductionInfo:
-    # 适用于1.去除OOM 2.通过策略下降xxxG峰值内存 两种情况
+    # Covers both 1) eliminating OOM and 2) reducing peak memory by a target amount.
     def __init__(self, op, memory_reduction_total):
         self.op = op
         self.op_id = op.op_id
@@ -491,19 +491,18 @@ class MemoryReductionInfo:
 
 @dataclass
 class MemoryPeakInfo:
-    """
-    模型运行中根据内存曲线进行抽象得到的数据结构。
-    以bwd-fwd的交替为标志,每个MemoryPeak为相邻两次bwd-fwd交替之间的op序列,
-    代表内存曲线从一个local minima升至local maxima再降至local minima的区间
-    例如:在非PP的1F1B场景下,每个microbatch(一次前向后一次反向)为一个MemoryPeak;
-    在PP场景中,如果stage序列为fwd1->fwd2->bwd1->fwd3->bwd2->fwd4->bwd3->bwd4,
-    则第一个MemoryPeak为fwd1至bwd1, 第二个MemoryPeak为fwd3->bwd2, 等等
+    """Memory-curve abstraction for one peak interval.
 
-    MemoryPeakInfo记录每个MemoryPeak的信息
-    start_opid: 当前MemoryPeak开始的opid (这个MemoryPeak区间中第一个前向阶段的第一个op的opid)
-    end_opid: 当前MemoryPeak结束的opid (这个MemoryPeak中最后一个反向阶段的最后一个op的opid)
-    mp_mri_start_opid: 在这个MemoryPeak区间内第一处需要降内存(MemoryReductionInfo)的opid
-    mp_mri_end_opid: 在这个MemoryPeak区间内最后一处需要降内存(MemoryReductionInfo)的opid
+    A MemoryPeak is the op sequence between two adjacent backward-to-forward transitions,
+    i.e. the curve rising from a local minimum to a local maximum and back to a local
+    minimum. For non-PP 1F1B, each microbatch is one MemoryPeak; for PP stages such as
+    fwd1->fwd2->bwd1->fwd3->bwd2->fwd4->bwd3->bwd4, the first is fwd1..bwd1, the second is
+    fwd3..bwd2, and so on.
+
+    start_opid: first op id of the peak (first forward op in the interval)
+    end_opid: last op id of the peak (last backward op in the interval)
+    mp_mri_start_opid: first MemoryReductionInfo op id inside the peak
+    mp_mri_end_opid: last MemoryReductionInfo op id inside the peak
     """
 
     start_opid: int
@@ -713,7 +712,7 @@ class ProfilerLayerInfo:
         default_mb_id = 0
         for op in self.op_list:
             stage = op.stage
-            # 将layerindex的信息更新到stage中, 同时更新model_info.model_stage_seq
+            # Update layer index info into the stage and refresh model_stage_seq.
             if stage.stage_type != cur_stage.stage_type or stage.micro_batch_index != cur_stage.micro_batch_index:
                 cur_stage.stage_type = stage.stage_type
                 cur_stage.micro_batch_index = stage.micro_batch_index
@@ -747,8 +746,8 @@ class ProfilerLayerInfo:
 
     def get_memory_peaks(self):
         """
-        建立MemoryPeakInfo数据结构, 每次由反向阶段进入前向阶段时进入新的MemoryPeak区间
-        仅将前反向进行MemoryPeakInfo的划分抽象, 不包含优化器和INIT阶段
+        Build MemoryPeakInfo records; a new peak starts on each backward-to-forward transition.
+        Only forward/backward ops are partitioned, excluding optimizer and INIT stages.
         """
         self.memory_peaks = []
         cur_peak_start = -1
@@ -1007,8 +1006,8 @@ class ProfilerDataOneStep:
 
     def filter_swap_list(self):
         """
-        修正内存建模曲线:将swap_list中有swap_out但是没有对应swap_in的tensor单独记录,
-        以MemoryPeakInfo为单位记录当前MemoryPeakInfo中上述多余swap out的tensor的总size
+        Correct the memory curve: record swap-out tensors that never swap in,
+        accumulating their total size per MemoryPeakInfo.
         """
         swap_in_list = [item for item in self.swap_list if item.swap_name == "swapIn"]
         swap_in_total_size = sum([item.size for item in swap_in_list])
@@ -1052,11 +1051,12 @@ class ProfilerDataOneStep:
         cur_mp_idx = 0
         for op in self.op_list:
             swap_info_list = swap_list_dict.get(op.op_id, [])
-            # 可能一个opid对应了多个swap
+            # One op id may map to multiple swaps.
             swap_out_size = sum(info.size for info in swap_info_list if info.swap_name == "swapOut")
             swap_in_size = sum(info.size for info in swap_info_list if info.swap_name == "swapIn")
 
-            # 以MemmoryPeakInfo为单位进行内存曲线校正：进入每个新的MemoryPeakInfo时都去除swap out但没swap in的tensor的总size
+            # Correct the curve per MemoryPeakInfo: on entering a new peak, remove the size
+            # of tensors that were swapped out without a matching swap-in.
             if extra_swap_out_dict:
                 if cur_mp_idx < len(self.memory_peaks) and op.op_id > self.memory_peaks[cur_mp_idx].end_opid:
                     extra_swap_out_size = sum([item.size for item in extra_swap_out_dict[cur_mp_idx]])
@@ -1118,7 +1118,8 @@ class ProfilerDataOneStep:
 
     def get_memory_peak_mri(self):
         """
-        建立每个MemoryPeakInfo对应的MemoryReductionInfo的开始和结束信息(mp_mri_start_opid, mp_mri_end_opid)
+        Populate each MemoryPeakInfo with its MemoryReductionInfo start/end op ids
+        (mp_mri_start_opid, mp_mri_end_opid).
         """
         self.print_with_rank(
             f"current memory_reduction_list has len {len(self.memory_reduction_list)}", print_level=PrintLevel.INFO
@@ -1180,14 +1181,14 @@ class TensorInfoDetail:
     def __init__(self, profiler_tensor_info):
         self.info: ProfilerTensorInfo = profiler_tensor_info
         self.used_op_list: List[ProfilerOpInfo] = []
-        self.policy_candidate_list: List[SwapPolicyCandidate] = []  # 一个Tensor可能被多次Swap
+        self.policy_candidate_list: List[SwapPolicyCandidate] = []  # a tensor may be swapped multiple times
 
     def update_op(self, op: ProfilerOpInfo):
         if len(self.used_op_list) != 0 and self.used_op_list[-1].op_id == op.op_id:
             return
         self.used_op_list.append(op)
 
-    def is_used_multiple_times(self):  # 如果Tensor只被使用了一次，不需要Swap
+    def is_used_multiple_times(self):  # a tensor used only once does not need swapping
         return len(self.used_op_list) >= 2
 
 
@@ -1204,10 +1205,10 @@ class SwapPolicyCandidate:
         swap_in_free_stage: SwapStage = None,
     ):
         self.tensor: TensorInfoDetail = tensor
-        self.covered_reductions: List[MemoryReductionInfo] = []  # 可删除
+        self.covered_reductions: List[MemoryReductionInfo] = []  # unused
         self.num_covered_reductions = 0
-        self.start_mri_opid = -1  # 能覆盖的第一个mri的opid
-        self.end_mri_opid = -1  # 能覆盖的最后一个mri的opid
+        self.start_mri_opid = -1  # op id of the first covered MRI
+        self.end_mri_opid = -1  # op id of the last covered MRI
         self.is_optimizer_or_weight = is_optimizer_or_weight
         if not is_optimizer_or_weight:
             self.swap_out_op = swap_out_op
@@ -1333,12 +1334,12 @@ class PolicyResult:
     MAX_OP_NAMES_LENGTH = 64
 
     def __init__(self):
-        self.policy_list: List[SwapPolicyCandidate] = None  # 用于SwapOut和SwapIn的Tensor信息列表
-        self.policy_step = None  # 用第几个Step的Profiling结果进行匹配
-        self.tensor_size_thresh = None  # 最小可能被Swap的Tensor的size大小
-        self.fwd_op_layer_info = None  # 当前policy_step的Profiling对应的前向层信息
-        self.bwd_op_layer_info = None  # 当前policy_step的Profiling对应的反向层信息
-        self.op_names_frequency_list = None  # 当前policy_step的Profiling的OpName的频次列表，由高到低，最多有64个元素
+        self.policy_list: List[SwapPolicyCandidate] = None  # tensors to swap out and in
+        self.policy_step = None  # profiler step whose data the policy matches
+        self.tensor_size_thresh = None  # minimum swappable tensor size
+        self.fwd_op_layer_info = None  # forward layer info of policy_step's profiling
+        self.bwd_op_layer_info = None  # backward layer info of policy_step's profiling
+        self.op_names_frequency_list = None  # op names of policy_step, most frequent first (max 64)
 
     def clear(self):
         self.policy_list = None
@@ -1362,7 +1363,7 @@ class PolicyResult:
         return ret
 
     def set_py_swap_policy_to_cpp(self, config: SwapConfig):
-        # 设置候选swap的tensor到c++侧
+        # Push candidate swap tensors to the C++ side.
         swap_policy_info_list = []
         if self.policy_list is not None:
             for candidate in self.policy_list:
@@ -1377,10 +1378,10 @@ class PolicyResult:
             config.bwd_op_layer_info = self.bwd_op_layer_info
 
         if self.policy_step:
-            # 设置config相关
+            # Set config fields
             config.tensorSizeThresh = self.tensor_size_thresh
             config.policy_step = self.policy_step
-            # 设置op_names出现的频率
+            # Set op name frequencies
             get_smart_swap_cpp().setFrequentOpNameData(self.op_names_frequency_list[: self.MAX_OP_NAMES_LENGTH])
 
         else:

@@ -28,6 +28,7 @@ from mindspeed.core.tensor_parallel.tp_2d.utils import divide
 
 
 class RMSNorm2D(torch.nn.Module):
+    """RMSNorm for 2D-TP whose weights are sharded over the last-dim split group (tp_y by default)."""
 
     def __init__(self,
                  hidden_size: int,

@@ -61,12 +61,13 @@ def get_npu_version():
 
 
 def npu_matmul_add_fp32(total_input, grad_output, grad):
-    # 检查total_input的shape是否有维度为0
+    """Accumulate ``grad_output.T @ total_input`` into ``grad`` using the NPU matmul-add op."""
+    # Check whether total_input has a zero dimension.
     for dim in total_input.shape:
         if dim == 0:
             return
 
-    # 检查grad_output的shape是否有维度为0
+    # Check whether grad_output has a zero dimension.
     for dim in grad_output.shape:
         if dim == 0:
             return
@@ -78,12 +79,13 @@ def npu_matmul_add_fp32(total_input, grad_output, grad):
 
 
 def npu_matmul_add_fp16(total_input, grad_output, grad):
-    # 检查total_input的shape是否有维度为0
+    """Accumulate ``grad_output.T @ total_input`` into ``grad`` using FP16 matmul and add."""
+    # Check whether total_input has a zero dimension.
     for dim in total_input.shape:
         if dim == 0:
             return
 
-    # 检查grad_output的shape是否有维度为0
+    # Check whether grad_output has a zero dimension.
     for dim in grad_output.shape:
         if dim == 0:
             return

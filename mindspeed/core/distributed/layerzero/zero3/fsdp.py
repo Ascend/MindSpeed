@@ -13,6 +13,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""LayerZeRO3 sharding implementation.
+
+Provides a ZeRO-3 style fully sharded wrapper (``LayerZeRO3``) that shards
+parameters, gradients, and optimizer states per layer, all-gathers parameters
+on demand, and prefetches the next layer during forward/backward.
+"""
+
 __all__ = [
     "LayerZeRO3",
 ]
@@ -32,7 +39,7 @@ from typing import (
 )
 
 import torch
-import torch.nn as nn
+import torch.nn as nn  # pylint: disable=consider-using-from-import
 from torch.distributed.algorithms._checkpoint.checkpoint_wrapper import (
     _CHECKPOINT_WRAPPED_MODULE,
     ActivationWrapper,
@@ -85,6 +92,7 @@ FLAT_PARAM = "_flat_param"
 
 
 class LayerZeRO3(nn.Module, _ZeRO3State):
+    """Layer-wise ZeRO-3 module wrapper that shards parameters and gradients."""
 
     def __init__(
         self,
@@ -245,6 +253,7 @@ class LayerZeRO3(nn.Module, _ZeRO3State):
         with torch.autograd.profiler.record_function(
             "LayerZeRO3.forward"
         ):
+            # Root pre-forward initializes shared state and schedules prefetching.
             args, kwargs = _zero3_root_pre_forward(self, self, args, kwargs)
             unused = None
             args, kwargs = _pre_forward(
@@ -263,6 +272,7 @@ class LayerZeRO3(nn.Module, _ZeRO3State):
                 )
             with torch.autograd.profiler.record_function("Wrapped Module Forward"):
                 output = self._zero3_wrapped_module(*args, **kwargs)
+            # Reshard the unsharded parameters and schedule next-layer prefetch.
             output = _post_forward(
                 self, handle, _post_forward_reshard, self, unused, output
             )

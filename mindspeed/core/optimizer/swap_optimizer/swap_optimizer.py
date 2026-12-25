@@ -21,20 +21,35 @@ from mindspeed.ops.npu_apply_fused_adamw_v2 import npu_apply_fused_adamw_v2
 
 
 class SwapDistributedOptimizer(MegatronDistributedOptimizer):
+    """Swap implementation of the distributed optimizer (Adam path): keeps main params and
+    Adam states on CPU after init and swaps them back to device in batches during step.
+
+    Replaces Megatron's DistributedOptimizer when --swap-optimizer is enabled with an Adam
+    optimizer; SwapOptimizerFeature installs swap_adamw_step as AdamW.step. When
+    ``swap_optimizer_times`` is 0 the whole step is swapped in one batch, sorted large-first
+    and synchronized across optimizer instances.
+    """
+
+    # All swap optimizer instances; swap_all_to_device/swap_all_to_host iterate over them
     ALL_OPTIMIZER = []
 
+    # Process-wide async copy streams, created once
     swap_to_device_stream = None
     swap_to_host_stream = None
 
+    # Per-parameter events for cross-stream sync; waited-on device/copy events are cleared after use
     swap_to_device_events_map = {}
     swap_to_host_events_map = {}
     copy_to_model_param_events_map = {}
 
+    # main_param -> CPU mirrors ('param' and state keys) and references to device state dicts
     param_to_cpu_states_map = {}
     param_to_device_states_map = {}
     main_param_to_model_param_map = {}
-    no_swap_params = set()  # no swap params, just swap optimizer states
+    # FP32 model params: only optimizer states are swapped, the param itself is not
+    no_swap_params = set()
 
+    # Adam state keys to swap
     state_keys = ['exp_avg', 'exp_avg_sq', 'max_exp_avg_sq']
 
     # Counter for how many optimizers have completed step in current iteration
@@ -51,16 +66,16 @@ class SwapDistributedOptimizer(MegatronDistributedOptimizer):
             SwapDistributedOptimizer.swap_to_host_stream = torch.cuda.Stream()
         SwapDistributedOptimizer.ALL_OPTIMIZER.append(self)
 
-        # create all parameters list for step
+        # Build param -> param_group map so step can look up hyperparameters by param
         self.optimizer.param_to_group_map = {}
         for group in self.optimizer.param_groups:
             for p in group['params']:
                 self.optimizer.param_to_group_map[p] = group
 
-        # initialization optimizer states
+        # Initialize optimizer states and swap them out to CPU
         self.opt_states_initialization()
 
-        # print swap param num and size
+        # Print swap param num and size; swap_optimizer_times == 0 swaps everything in one batch
         swap_num = sum(key.numel() for key in self.main_param_to_model_param_map)
         swap_times = getattr(get_args(), "swap_optimizer_times", 16)
         SwapDistributedOptimizer.swap_optimizer_times = swap_times
@@ -103,7 +118,6 @@ class SwapDistributedOptimizer(MegatronDistributedOptimizer):
 
     @classmethod
     def create_tensor_maps(cls, main_param, model_param):
-        # optimizer parameter
         if model_param.dtype == torch.float32:
             cls.no_swap_params.add(main_param)
             cpu_state = {}
@@ -187,12 +201,14 @@ class SwapDistributedOptimizer(MegatronDistributedOptimizer):
 
     @classmethod
     def swap_all_to_device(cls):
+        """Swap all params in to device on the shared swap-in stream."""
         for op in SwapDistributedOptimizer.ALL_OPTIMIZER:
             with torch.cuda.stream(cls.swap_to_device_stream):
                 op.swap_to_device()
 
     @classmethod
     def swap_all_to_host(cls):
+        """Swap all params out to host on the shared swap-out stream."""
         for op in SwapDistributedOptimizer.ALL_OPTIMIZER:
             with torch.cuda.stream(cls.swap_to_host_stream):
                 op.swap_to_host()
@@ -214,6 +230,9 @@ class SwapDistributedOptimizer(MegatronDistributedOptimizer):
         (created in earlier method) doesn't respect parameter boundaries,
         the optimizer operates on shards of the model parameters, rather than
         the full parameters.
+
+        In addition to the parent logic, registers CPU mirrors for every main_param and
+        swaps them out immediately to lower peak memory during initialization.
         """
 
         # Parameter groups:
@@ -313,6 +332,9 @@ class SwapDistributedOptimizer(MegatronDistributedOptimizer):
         - For each DP rank, copy param & optimizer shards from contiguous CPU
           buffers. (e.g., one buffer each for main_param, exp_avg, and
           exp_avg_sq).
+
+        In swap mode, already swapped-out tensors are written into their CPU mirrors
+        without swapping them back to device.
         """
 
         # Selectively load from a legacy checkpoint. The legacy format was used
@@ -410,6 +432,7 @@ class SwapDistributedOptimizer(MegatronDistributedOptimizer):
                             ):
                                 dst_tensors[key].copy_(tensors[key])
                             else:
+                                # Swapped out (storage size 0): write into the CPU mirror
                                 cpu_state = SwapDistributedOptimizer.param_to_cpu_states_map[main_param]
                                 cpu_state[key].copy_(tensors[key])
         for group in self.optimizer.param_groups:
@@ -426,6 +449,9 @@ class SwapDistributedOptimizer(MegatronDistributedOptimizer):
           exp_avg_sq).
         - Gather contiguous buffers on DP rank 0 and concatenate to world
           buffers.
+
+        In swap mode, state is read directly from CPU mirrors to avoid swapping params
+        back to device just for checkpointing.
         """
         if self.ddp_config.use_custom_fsdp:
             state = {"buckets_coalesced": True}
@@ -495,6 +521,7 @@ class SwapDistributedOptimizer(MegatronDistributedOptimizer):
                         group_index, group_order = self.model_param_group_index_map[model_param]
                         main_param = self.optimizer.param_groups[group_index]["params"][group_order]
 
+                        # Prefer the CPU mirror: a swapped-out main_param has no valid device storage
                         if main_param in self.param_to_cpu_states_map:
                             tensors = self.param_to_cpu_states_map[main_param]
                         else:
@@ -551,6 +578,9 @@ class SwapDistributedOptimizer(MegatronDistributedOptimizer):
         During finetuning, this method is used to reload the main params from
         the model params. This copy does not make use of the grad buffer as
         an intermediary.
+
+        In swap mode, main_param may be swapped out; swap it in temporarily, copy, sync
+        back to the CPU mirror, and release device storage again.
         """
 
         # Utility method for copying group params.
@@ -566,6 +596,7 @@ class SwapDistributedOptimizer(MegatronDistributedOptimizer):
                     if shard_main_param.storage().size() != 0:
                         shard_main_param.data.copy_(shard_model_param)
                     else:
+                        # Swapped out: temporarily swap in, copy back to the CPU mirror, then release
                         cpu_state = SwapDistributedOptimizer.param_to_cpu_states_map[shard_main_param]
                         shard_main_param.storage().resize_(cpu_state['param'].storage().size())
                         shard_main_param.data.copy_(shard_model_param)
@@ -577,10 +608,20 @@ class SwapDistributedOptimizer(MegatronDistributedOptimizer):
         copy_group_params(self.model_fp32_groups, self.shard_fp32_groups)
 
     def _copy_main_params_to_model_params(self):
+        """No-op: swap_adamw_step copies each main_param to model_param directly;
+        the parent's bulk copy would touch swapped-out tensors.
+        """
         pass
 
 
 def swap_adamw_step(self, closure=None):
+    """Swap-aware AdamW step: swaps in batches of params/states bounded by swap_numel,
+    updates them, copies back to model_param, and swaps them out again.
+
+    Swap-in and swap-out run asynchronously on swap_to_device_stream and swap_to_host_stream,
+    overlapping with compute. The next swap-in waits for the previous swap-out to finish to
+    keep the async copy ordering valid.
+    """
     loss = None
     if closure is not None:
         with torch.enable_grad():
@@ -617,7 +658,8 @@ def swap_adamw_step(self, closure=None):
         if 'max_exp_avg_sq' not in state:
             state['max_exp_avg_sq'] = torch.zeros_like(param, memory_format=torch.preserve_format) if amsgrad else None
 
-        # Swap adamw
+        # Current batch is fully swapped out (swap_count <= 0): prefetch the next batch,
+        # waiting for the previous swap-out stream first
         if swap_count == 0:
             # When step_count==0 (first optimizer in this iteration), must sync
             # to prevent cross-step memory corruption: previous iteration's D2H
@@ -635,6 +677,7 @@ def swap_adamw_step(self, closure=None):
                     swap_count += params_list[i].numel()
                     i += 1
 
+        # Wait for the current param and its states to finish swapping in before compute
         SwapDistributedOptimizer.wait_swap_to_device_event(param)
         npu_apply_fused_adamw_v2(
             param,
@@ -652,6 +695,7 @@ def swap_adamw_step(self, closure=None):
             group['maximize'],
         )
 
+        # Copy back to model_param, wait for the copy on the swap-out stream, then release device storage
         SwapDistributedOptimizer.copy_tensor_to_model_param(param)
         with torch.cuda.stream(SwapDistributedOptimizer.swap_to_host_stream):
             SwapDistributedOptimizer.wait_copy_to_model_event(param)

@@ -26,7 +26,7 @@ def gpt_forward_wrapper(fn):
         actual_seq_len = get_actual_seq_len()
 
         packed_seq_params = PackedSeqParams(
-            cu_seqlens_q=actual_seq_len, 
+            cu_seqlens_q=actual_seq_len,
             cu_seqlens_kv=actual_seq_len
         )
 
@@ -42,6 +42,12 @@ def gpt_forward_wrapper(fn):
 
 
 def gptmodel_init_wrapper(init_func):
+    """Wrap ``GPTModel.__init__`` to mark embedding/output params to stay in fp32 for quant states.
+
+    When optimizer state quantization is enabled, embedding and output-layer params get
+    ``keep_fp32 = True`` so their Adam states are not quantized.
+    """
+
     @wraps(init_func)
     def gptmodel_init_func(self, *args, **kwargs):
         init_func(self, *args, **kwargs)

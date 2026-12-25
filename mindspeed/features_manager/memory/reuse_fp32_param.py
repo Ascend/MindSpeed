@@ -18,6 +18,10 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class ReuseFP32Param(MindSpeedFeature):
+    """Reuse FP32 main-param storage to reduce memory in distributed training.
+
+    Requires bf16; incompatible with ``--enable-zero3`` and ``--optimizer-selection fused_ema_adamw``.
+    """
 
     def __init__(self):
         super().__init__('reuse-fp32-param', 2)
@@ -25,8 +29,7 @@ class ReuseFP32Param(MindSpeedFeature):
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument('--reuse-fp32-param', action='store_true',
-                           help='The distributed training optimizer frees up '
-                           'param copies of FP32 to save memory.')
+                           help='reuse FP32 main-param storage in distributed training to save memory; requires bf16')
 
     def validate_args(self, args):
         self.incompatible_check(args, 'enable_zero3')

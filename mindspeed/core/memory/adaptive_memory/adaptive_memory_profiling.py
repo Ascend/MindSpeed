@@ -45,7 +45,7 @@ class RecomputeHook(metaclass=SingletonBase):
                 origin_kwargs = {**dict(zip(tensor_item_keys_in_kwargs, new_args[origin_args_length:])),
                                  **non_tensor_item_in_kwargs}
                 return forward_func(*origin_args, **origin_kwargs)
-            
+
             new_args = args + tuple(tensor_item_values_in_kwargs)
             return tensor_parallel.checkpoint(inside_forward, False, *new_args)
         return custom_forward
@@ -208,7 +208,7 @@ class AdaptiveMemoryProfiling(metaclass=SingletonBase):
                 mem_alloc = torch.npu.memory_allocated()
                 ctx[Key.MEMORY] = mem_alloc / BYTES_PER_MB - ctx[Key.INPUT]
             else:
-                # 通过Key.MEMORY来判断此module是否被执行
+                # Key.MEMORY indicates whether this module was executed
                 ctx[Key.INPUT] = 0
                 ctx[Key.MEMORY] = 0
 

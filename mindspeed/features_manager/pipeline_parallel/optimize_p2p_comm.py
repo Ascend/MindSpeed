@@ -19,9 +19,15 @@ from mindspeed.patch_utils import is_megatron_training_available, MindSpeedPatch
 
 
 class OptimizeP2PCommFeature(MindSpeedFeature):
-    # Use isend/irecv instead of batch_isend_irecv on NPU for better performance for pipeline parallel.
+    """Use individual isend/irecv instead of batched P2P on NPU for pipeline stages.
 
-    def __init__(
+    Applies automatically when pipeline parallelism has at least two stages and
+    ``--num-layers-per-virtual-pipeline-stage`` is unset (an explicit layout that
+    sets virtual stages is exempt), forcing ``batch_p2p_comm=False`` so Megatron
+    issues per-op P2P calls on NPU.
+    """
+
+    def __init__(  # pylint: disable=useless-parent-delegation
         self,
         feature_name: str = "pipeline-model-parallel-size",
         optimization_level: int = 2,

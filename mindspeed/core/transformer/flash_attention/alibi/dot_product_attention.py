@@ -70,6 +70,7 @@ class DotProductAttentionImpl():
         attention_bias: Tensor = None,
         packed_seq_params: Optional[PackedSeqParams] = None,
     ):
+        """Forward with optional ALiBi PSE for fused attention."""
         assert attention_bias is None, \
             "Attention bias is not supported for DotProductAttention."
 
@@ -87,7 +88,7 @@ class DotProductAttentionImpl():
             sparse_mode = 0  # default mask
 
         scale = self.softmax_scale
-        
+
         if packed_seq_params is not None: # TND
             actual_seq_qlen = packed_seq_params.cu_seqlens_q.tolist()
             actual_seq_kvlen = packed_seq_params.cu_seqlens_kv.tolist()

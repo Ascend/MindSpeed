@@ -13,6 +13,8 @@
 # limitations under the License.
 
 class Fp8Padding:
+    """Pad tensors to the FP8 grouped-GEMM alignment requirements."""
+
     def __init__(self, num_local_experts):
         pass
 
@@ -21,6 +23,8 @@ class Fp8Padding:
 
 
 class Fp8Unpadding:
+    """Remove padding added by :class:`Fp8Padding`."""
+
     def __init__(self, num_local_experts):
         pass
 

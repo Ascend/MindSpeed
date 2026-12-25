@@ -20,6 +20,7 @@ import torch.nn.functional as F
 def transformer_config_post_init_impl(self, args=None,
                                       init_method_normal: Callable = None,
                                       scaled_init_method_normal: Callable = None):
+    """Megatron TransformerConfig validation adapted for 2D-TP, using tp_x as the attention world size."""
     if self.fp16 and self.bf16:
         raise ValueError(
             f'Only one of self.fp16: {self.fp16} and self.bf16 {self.bf16} should be True.'
@@ -163,7 +164,7 @@ def transformer_config_post_init_impl(self, args=None,
         )
 
     if self.moe_extended_tp:
-        if self.moe_token_dispatcher_type != 'allgather':
+        if self.moe_token_dispatcher_type != 'allgather':  # nosec B105
             raise ValueError(
                 "Moe extended TP parallelism only applies to allgather based token dispatcher."
             )

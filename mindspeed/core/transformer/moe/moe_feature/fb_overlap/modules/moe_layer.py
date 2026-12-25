@@ -20,6 +20,8 @@ from mindspeed.core.transformer.moe.moe_feature import TopKRouter, BaseMoELayer,
 
 
 class MindSpeedFbOverlapMoELayer(BaseMoELayer):
+    """MoE layer replacement used by FB-overlap; requires grouped GEMM and the alltoall dispatcher."""
+
     def __init__(self, config, submodules=None, layer_number=None):
         self.submodules = submodules
         # shared_expert two param mutual conversion
@@ -58,14 +60,14 @@ class MindSpeedFbOverlapMoELayer(BaseMoELayer):
             self.shared_experts = build_module(self.submodules.shared_experts, config=self.config)
             # fb overlap set shared expert overlap by default
             self.shared_expert_overlap = True
-                
+
         if getattr(get_args(), "print_expert_load", False) or getattr(get_args(), "enable_expert_placement", False):
             if get_args().moe_tp_extend_ep:
                 self.ep_world_size = parallel_state.get_tensor_and_expert_parallel_world_size()
             else:
                 self.ep_world_size = parallel_state.get_expert_model_parallel_world_size()
-                
-            self.expert_placement_init(self.ep_world_size) 
+
+            self.expert_placement_init(self.ep_world_size)
 
     def forward(self, hidden_states):
         # FB overlap will not call forward for entire MoE Layer

@@ -44,6 +44,8 @@ class CurrentScalingRecipe(Recipe):
 
 @dataclasses.dataclass
 class Float8CurrentScaling(RecipeScaling):
+    """FP8 tensorwise current-scaling recipe configuration."""
+
     recipe = CurrentScalingRecipe
 
 

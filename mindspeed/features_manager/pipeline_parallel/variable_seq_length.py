@@ -24,7 +24,12 @@ from mindspeed.patch_utils import MindSpeedPatchesManager
 
 
 class VariableSequenceLengthFeature(MindSpeedFeature):
-    """Variable sequence length feature of pipeline parallel training."""
+    """Support variable sequence lengths across pipeline microbatches.
+
+    Requires optimization_level >= 2; stages first exchange tensor shapes so each receive allocates the
+    actual microbatch shape. The flag is temporarily cleared during Megatron validation when
+    ``--num-moe-experts`` is unset and restored afterwards.
+    """
 
     def __init__(
         self,
@@ -32,21 +37,14 @@ class VariableSequenceLengthFeature(MindSpeedFeature):
         optimization_level: int = 2,
     ):
         super().__init__(feature_name, optimization_level)
-        self._var_seq_lengths = None  # Initialize the attribute
+        self._var_seq_lengths = None
 
     def register_args(self, parser: ArgumentParser):
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument(
             "--variable-seq-lengths",
             action="store_true",
-            help="Supports variable sequence lengths across "
-            "batches/microbatches. Set this if the data loader "
-            "supports variable sequence length generation "
-            "across batches/microbatches. Because of the additional "
-            "communication overhead incurred during pipeline parallelism,"
-            "it should not be set if the sequence length "
-            "is constant during training. if sequence length is "
-            "constant during training.",
+            help='support variable sequence lengths across batches/microbatches; the data loader must support variable-length generation and extra shape communication overhead applies',
         )
 
     def pre_validate_args(self, args: Namespace):

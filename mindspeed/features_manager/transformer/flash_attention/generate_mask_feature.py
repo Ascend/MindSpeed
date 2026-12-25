@@ -19,6 +19,13 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class GenerateMaskFeature(MindSpeedFeature):
+    """Generate the attention mask in the model instead of the dataloader.
+
+    Active by default at optimization_level >= 2 unless --no-create-attention-mask-in-dataloader
+    is set; it clears create_attention_mask_in_dataloader and patches DotProductAttention.forward
+    to build the mask on device. The patch is skipped when context parallelism is active,
+    including when 2D tensor parallelism expands the Megatron CP algorithm.
+    """
 
     def __init__(self):
         super().__init__(
@@ -29,8 +36,8 @@ class GenerateMaskFeature(MindSpeedFeature):
     def is_need_apply(self, args: Any) -> bool:
         """Check the feature is need to apply."""
         need_apply = True
-        
-        # can't find feature name, need to enable
+
+        # The CLI flag is a disable switch, so finding it means the feature stays off.
         if getattr(args, self.feature_name, None):
             need_apply = False
 
@@ -38,7 +45,7 @@ class GenerateMaskFeature(MindSpeedFeature):
                 self.optimization_level <= args.optimization_level and
                 need_apply
             ) or self.default_patches
-    
+
     def validate_args(self, args):
         args.create_attention_mask_in_dataloader = False
 

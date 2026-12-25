@@ -16,13 +16,20 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class MegatronBasicFeature(MindSpeedFeature):
+    """Apply baseline MindSpeed compatibility patches to Megatron Core and training.
+
+    Always applied (optimization_level=0). Registers fused RMSNorm/SwiGLU flags and patches
+    Megatron config, RNG, norm, optimizer, checkpoint, and argument handling for NPU;
+    normalizes VPP size 1 and rejects unsupported deferred embedding wgrad.
+    """
+
     def __init__(self):
         super().__init__('megatron-basic', optimization_level=0)
 
     def register_args(self, parser):
         group = parser.add_argument_group(title=self.feature_name)
-        group.add_argument("--use-fused-rmsnorm", action='store_true', help="Use fused rmsnorm.")
-        group.add_argument("--use-fused-swiglu", action='store_true', help="Use fused swiglu.")
+        group.add_argument("--use-fused-rmsnorm", action='store_true', help="use fused RMSNorm kernel")
+        group.add_argument("--use-fused-swiglu", action='store_true', help="use fused SwiGLU kernel")
 
     def validate_args(self, args):
         # Fix VPP when VPP_size=1 from megatron core_r0.14.0 (!3640).

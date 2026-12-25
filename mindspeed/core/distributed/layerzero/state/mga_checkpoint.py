@@ -84,6 +84,7 @@ def save_checkpoint(
 
 def generate_3D_parallel_state():
     # Ensure the distributed environment is initialized
+    """Return TP/PP/DP ranks and degrees for checkpoint metadata."""
     if not dist.is_initialized():
         raise RuntimeError("Distributed environment is not initialized.")
 
@@ -125,6 +126,7 @@ def generate_state_dict(args, model, optimizer, opt_param_scheduler,
                         rng_state, use_dist_ckpt=False, iteration=None,
                         optim_sd_kwargs=None):
     # Arguments, iteration, and model.
+    """Build a LayerZeRO checkpoint state dict with sharded model/optimizer states."""
     state_dict = {}
     state_dict['args'] = args
     state_dict['checkpoint_version'] = 3.0
@@ -187,6 +189,7 @@ def ensure_directory_exists(filename, check_parent=True):
 
 
 def load_layerzero_checkpoint(models, ckpt_dir, optimizer=None, opt_param_scheduler=None):
+    """Load per-rank LayerZeRO model/optimizer/scheduler state and training progress."""
     if ckpt_dir is None:
         raise AssertionError(f"Got {ckpt_dir} filename")
     if len(models) != 1:
@@ -245,6 +248,7 @@ def load_layerzero_checkpoint(models, ckpt_dir, optimizer=None, opt_param_schedu
 
 
 def update_consumed_samples(args, state_dict):
+    """Restore consumed sample counters from the saved checkpoint args."""
     if 'args' in state_dict and not args.finetune:
         checkpoint_args = state_dict['args']
         args.consumed_train_samples = getattr(checkpoint_args,
@@ -262,6 +266,7 @@ def update_consumed_samples(args, state_dict):
 
 
 def resume_rng_states(args, state_dict):
+    """Restore Python, numpy, torch, CUDA and tensor-parallel RNG states."""
     if not args.finetune and not args.no_load_rng:
         try:
             if RNG_STATE_KEY in state_dict:
@@ -298,6 +303,7 @@ def resume_rng_states(args, state_dict):
 
 
 def ema_optimizer_applier(optimizer):
+    """Temporarily copy EMA shadow weights into the optimizer parameters."""
     if hasattr(optimizer, "optimizer"):
         optimizer.optimizer.store(optimizer.optimizer.param_groups)
         optimizer.optimizer.copy_to()
@@ -305,12 +311,14 @@ def ema_optimizer_applier(optimizer):
 
 
 def ema_optimizer_restore(optimizer):
+    """Restore the original optimizer parameters after an EMA checkpoint save."""
     if hasattr(optimizer, "optimizer"):
         optimizer.optimizer.restore(optimizer.optimizer.param_groups)
         return
 
 
 def ema_state_dict_to_cpu(state_dict, ema_key):
+    """Clone EMA model tensors onto CPU before restoring live weights."""
     for k, v in state_dict[ema_key].items():
         if not torch.is_tensor(v):
             continue

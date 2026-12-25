@@ -16,6 +16,15 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class DeepSeekSparseAttention(MindSpeedFeature):
+    """DeepSeek sparse attention (DSA) NPU acceleration.
+
+    Selected by --experimental-attention-variant dsa and requires --qk-layernorm. The fused indexer
+    path is all-or-nothing: enabling any of --use-fused-lightning-indexer,
+    --use-fused-sparse-flash-attention or --use-fused-lightning-indexer-kl-loss requires
+    --use-dsa-absorb (or --use-g2-attention) together with all three fused flags, and limits context
+    parallelism to --context-parallel-algo kvallgather_cp_algo.
+    """
+
     def __init__(self):
         super().__init__('experimental_attention_variant', optimization_level=2)
 
@@ -27,14 +36,17 @@ class DeepSeekSparseAttention(MindSpeedFeature):
         group = parser.add_argument_group(title='experimental-attention-variant')
         group.add_argument("--experimental-attention-variant", type=str, default=None,
                            choices=['dsa'],
-                           help="Experimental attention variant (e.g., dsa for DeepSeek Sparse Attention).")
-        group.add_argument("--use-dsa-absorb", action='store_true', help="Enable matrix absorption in DSA.")
+                           help="Experimental attention variant; only 'dsa' (DeepSeek Sparse Attention) is supported.")
+        group.add_argument("--use-dsa-absorb", action='store_true', help="Enable training-time matrix absorption in DSA.")
         group.add_argument("--use-fused-lightning-indexer", action='store_true',
-                           help="Enable fused lightning indexer in DSA.")
+                           help="Enable the fused lightning indexer in DSA; requires --use-dsa-absorb and all other "
+                           "--use-fused-* DSA flags.")
         group.add_argument("--use-fused-sparse-flash-attention", action='store_true',
-                           help="Enable sparse flashattention in DSA.")
+                           help="Enable fused sparse flash attention in DSA; requires --use-dsa-absorb and all other "
+                           "--use-fused-* DSA flags.")
         group.add_argument("--use-fused-lightning-indexer-kl-loss", action='store_true',
-                           help="Enable sparse lightning indexer kl loss in DSA.")
+                           help="Enable the fused lightning indexer KL loss in DSA; requires --use-dsa-absorb and all "
+                           "other --use-fused-* DSA flags.")
 
     def validate_args(self, args):
         if not getattr(args, 'qk_layernorm') and getattr(args, 'experimental_attention_variant') == 'dsa':

@@ -38,7 +38,7 @@ class AdaptiveMemoryPrefetch(metaclass=SingletonBase):
         self.need_swap_module_ctx = []
         self.prefetch_module_dict = {}
         self.abnormal_scenario_module_list = ["input_norm", "self_attention", "post_attention_norm"]
-        # 统计数据
+        # profiling statistics
         self.prefetch_hook_interval = None
         self.prefetch_deep_list = []
         self.prefetch_deep_start = 0
@@ -308,12 +308,12 @@ class AdaptiveMemoryPrefetch(metaclass=SingletonBase):
             self.record_prefetch_time(context)
             self.record_swap_time(context)
             self.record_swap_memory(context)
-        # 清除所有钩子
+        # Remove all hooks
         self.reset_adaptive_prefetch_all_hooks()
-        # 重新挂hook
+        # Re-register hooks
         if not AdaptiveStepMgr().is_swap_profiling_done():
             self.register_recursive_apply_prefetch(self.config, models, context)
-        # 清空dict
+        # Clear dicts
         self.clear_dict()
 
     def init_swap_modules(self, context):
@@ -328,17 +328,17 @@ class AdaptiveMemoryPrefetch(metaclass=SingletonBase):
 
     def adaptive_select_module(self, models, context):
         if len(self.need_swap_module_name) == 0:
-            # 估计需要swap的module
+            # Estimate which modules need swapping
             self.set_forward_time()
             self.init_swap_modules(context)
             self.need_swap_module_name = broadcast_obj(self.need_swap_module_name)
 
         if self.is_first_select_module and SwapManager().is_need_adjust_module():
-            # 微调swap module
+            # Adjust the swapped module selection
             print_rank_0(f"start adjust swap module, forward time is {LayerProfilingHook().get_single_layer_time()}")
             self.adjust_need_swap_module()
             if self.is_no_module_to_swap():
-                # 处理异常场景
+                # No swappable module remains: mark the policy as stable.
                 self.is_stable_apply = True
         elif self.is_first_select_module and not SwapManager().is_need_adjust_module():
             print_rank_0(f"swap is stable, step={AdaptiveStepMgr().get_cur_step()}, "
@@ -346,16 +346,16 @@ class AdaptiveMemoryPrefetch(metaclass=SingletonBase):
             self.is_stable_apply = True
 
         self.is_first_select_module = True
-        # 移除preftech的所有hook
+        # Remove all prefetch hooks
         self.reset_adaptive_prefetch_all_hooks()
-        # 重新挂preftech的钩子
+        # Re-register prefetch hooks
         self.register_recursive_apply_prefetch(self.config, models, context, False)
-        # 清空
+        # Clear state
         self.clear_dict()
         LayerProfilingHook().forward_time_list.clear()
 
     def sync_d2h_for_recording_time(self, module_name, is_function=False):
-        # 每个module前向结束后插入end_event
+        # Insert an end event after each module's forward pass
         module_forward_end_event = torch.npu.Event(enable_timing=True)
         module_forward_end_event.record()
         self.prefetch_module_event_dict[module_name][-1].append(module_forward_end_event)
@@ -367,7 +367,7 @@ class AdaptiveMemoryPrefetch(metaclass=SingletonBase):
             end_pack_event.record()
 
         for swap_tensor in SwapManager().swap_tensor_in_module:
-            # 更新每个tensor的pack_module_name
+            # Update pack_module_name for each swapped tensor
             swap_tensor.pack_module_name = SwapManager().swap_tensors[-1].layer_name
             if swap_tensor is SwapManager().swap_tensor_in_module[0]:
                 swap_tensor.first_tensor = True

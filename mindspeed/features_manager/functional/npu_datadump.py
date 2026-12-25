@@ -16,13 +16,19 @@ from mindspeed.features_manager.feature import MindSpeedFeature
 
 
 class NPUDataDumpFeature(MindSpeedFeature):
+    """Dump NPU execution data through MSTT for precision debugging.
+
+    Applied only when ``--npu-datadump`` is enabled; requires ``mindstudio-probe`` and patches
+    training step start/end hooks to drive the MSTT debugger.
+    """
+
     def __init__(self):
         super(NPUDataDumpFeature, self).__init__("npu-datadump")
 
     def register_args(self, parser):
         group = parser.add_argument_group(title=self.feature_name)
         group.add_argument('--npu-datadump', action='store_true', default=False,
-                           help='enable npu data dump with mstt.')
+                           help='enable NPU data dump with MSTT')
 
     def register_patches(self, patch_manager, args):
         if args.npu_datadump:

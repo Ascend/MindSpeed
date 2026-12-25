@@ -32,45 +32,45 @@ logger = logging.getLogger(__name__)
 def _triton_flash_attention_forward(
         query, key, value, M, L, output, sm_scale,
         stride_B, stride_N, stride_S, stride_D,
-        B: tl.constexpr, 
+        B: tl.constexpr,
         N: tl.constexpr,
-        S: tl.constexpr, 
+        S: tl.constexpr,
         D: tl.constexpr,
         Bc: tl.constexpr,
         Br: tl.constexpr,
         causal: tl.constexpr
     ):
     """
-        Performs the forward pass of Flash Attention using Triton kernels.
-        This function computes the attention output for a batch of queries, keys, and values using a block-wise,
-        numerically stable softmax computation. It supports both causal and non-causal attention, and is optimized
-        for high performance on GPUs using Triton.
-        Args:
-            query (tl.tensor): The input query tensor of shape [B, N, S, D].
-            key (tl.tensor): The input key tensor of shape [B, N, S, D].
-            value (tl.tensor): The input value tensor of shape [B, N, S, D].
-            M (tl.tensor): Output tensor to store logsumexp values for backward pass, shape [B, N, S].
-            L (tl.tensor): Unused in this function, reserved for compatibility.
-            output (tl.tensor): Output tensor to store the attention results, shape [B, N, S, D].
-            sm_scale (float): Scaling factor applied to the attention logits (typically 1/sqrt(D)).
-            stride_B (int): Stride for batch dimension.
-            stride_N (int): Stride for head dimension.
-            stride_S (int): Stride for sequence dimension.
-            stride_D (int): Stride for feature dimension.
-            B (tl.constexpr): Batch size.
-            N (tl.constexpr): Number of attention heads.
-            S (tl.constexpr): Sequence length.
-            D (tl.constexpr): Feature dimension (head size).
-            Bc (tl.constexpr): Block size for keys/values.
-            Br (tl.constexpr): Block size for queries.
-            causal (tl.constexpr): Whether to apply causal masking (True for autoregressive models).
-        Returns:
-            None. The results are written in-place to the `output` and `M` tensors.
-        Notes:
-            - The logsumexp values are stored in `M` for use in the backward pass.
-            - The function supports both causal and non-causal attention modes.
+    Performs the forward pass of Flash Attention using Triton kernels.
+    This function computes the attention output for a batch of queries, keys, and values using a block-wise,
+    numerically stable softmax computation. It supports both causal and non-causal attention, and is optimized
+    for high performance on GPUs using Triton.
+    Args:
+        query (tl.tensor): The input query tensor of shape [B, N, S, D].
+        key (tl.tensor): The input key tensor of shape [B, N, S, D].
+        value (tl.tensor): The input value tensor of shape [B, N, S, D].
+        M (tl.tensor): Output tensor to store logsumexp values for backward pass, shape [B, N, S].
+        L (tl.tensor): Unused in this function, reserved for compatibility.
+        output (tl.tensor): Output tensor to store the attention results, shape [B, N, S, D].
+        sm_scale (float): Scaling factor applied to the attention logits (typically 1/sqrt(D)).
+        stride_B (int): Stride for batch dimension.
+        stride_N (int): Stride for head dimension.
+        stride_S (int): Stride for sequence dimension.
+        stride_D (int): Stride for feature dimension.
+        B (tl.constexpr): Batch size.
+        N (tl.constexpr): Number of attention heads.
+        S (tl.constexpr): Sequence length.
+        D (tl.constexpr): Feature dimension (head size).
+        Bc (tl.constexpr): Block size for keys/values.
+        Br (tl.constexpr): Block size for queries.
+        causal (tl.constexpr): Whether to apply causal masking (True for autoregressive models).
+    Returns:
+        None. The results are written in-place to the `output` and `M` tensors.
+    Notes:
+        - The logsumexp values are stored in `M` for use in the backward pass.
+        - The function supports both causal and non-causal attention modes.
     """
-    
+
     # Current M-dimension block index
     start_r = tl.program_id(0)
 
@@ -85,42 +85,42 @@ def _triton_flash_attention_forward(
 
         # Construct Q block pointer (BLOCK_M, HEAD_DIM)
         query_block_ptr = tl.make_block_ptr(
-            base=query + qkv_offset, 
-            shape=(S, D), 
-            strides=(stride_S, stride_D), 
-            offsets=(start_r * Br, 0), 
-            block_shape=(Br, D), 
-            order=(1, 0), 
+            base=query + qkv_offset,
+            shape=(S, D),
+            strides=(stride_S, stride_D),
+            offsets=(start_r * Br, 0),
+            block_shape=(Br, D),
+            order=(1, 0),
         )
 
         # Construct V block pointer (starts from 0,0; advanced in inner)
         value_block_ptr = tl.make_block_ptr(
-            base=value + qkv_offset, 
-            shape=(S, D), 
-            strides=(stride_S, stride_D), 
-            offsets=(0, 0), 
-            block_shape=(Bc, D), 
-            order=(1, 0), 
+            base=value + qkv_offset,
+            shape=(S, D),
+            strides=(stride_S, stride_D),
+            offsets=(0, 0),
+            block_shape=(Bc, D),
+            order=(1, 0),
         )
 
         # Construct K block pointer
         key_block_ptr = tl.make_block_ptr(
-            base=key + qkv_offset, 
-            shape=(S, D), 
-            strides=(stride_S, stride_D), 
-            offsets=(0, 0), 
-            block_shape=(Bc, D), 
-            order=(1, 0), 
+            base=key + qkv_offset,
+            shape=(S, D),
+            strides=(stride_S, stride_D),
+            offsets=(0, 0),
+            block_shape=(Bc, D),
+            order=(1, 0),
         )
 
         # Construct output block pointer
         O_block_ptr = tl.make_block_ptr(
-            base=output + qkv_offset, 
-            shape=(S, D), 
-            strides=(stride_S, stride_D), 
-            offsets=(start_r * Br, 0), 
-            block_shape=(Br, D), 
-            order=(1, 0), 
+            base=output + qkv_offset,
+            shape=(S, D),
+            strides=(stride_S, stride_D),
+            offsets=(start_r * Br, 0),
+            block_shape=(Br, D),
+            order=(1, 0),
         )
 
         # offset indices for q&o
@@ -128,7 +128,7 @@ def _triton_flash_attention_forward(
         # offset indices for k&v
         offs_c = tl.arange(0, Bc)
 
-        # m_i and l_i for online softmax 
+        # m_i and l_i for online softmax
         m_i = tl.zeros([Br], dtype=tl.float32) - float("inf")
         l_i = tl.zeros([Br], dtype=tl.float32) + 1.0
         # accumulate for block output
@@ -146,43 +146,43 @@ def _triton_flash_attention_forward(
         # snot causal, all block attention computation
         # causal, [0 ~ Diagonal block)
         acc, l_i, m_i = _triton_flash_attention_forward_inner(
-                            acc=acc, l_i=l_i, m_i=m_i, q=q, 
-                            key_block_ptr=key_block_ptr, 
-                            value_block_ptr=value_block_ptr, 
-                            start_r=start_r, qk_scale=qk_scale, 
-                            Br=Br, Bc=Bc, 
-                            causal=causal, 
-                            causal_diagonal_block=False, 
-                            offs_r=offs_r, 
-                            offs_c=offs_c, 
+                            acc=acc, l_i=l_i, m_i=m_i, q=q,
+                            key_block_ptr=key_block_ptr,
+                            value_block_ptr=value_block_ptr,
+                            start_r=start_r, qk_scale=qk_scale,
+                            Br=Br, Bc=Bc,
+                            causal=causal,
+                            causal_diagonal_block=False,
+                            offs_r=offs_r,
+                            offs_c=offs_c,
                             S=S
                             )
-        
+
         if causal:
             # for causal, Diagonal block attention computation
             acc, l_i, m_i = _triton_flash_attention_forward_inner(
-                                acc=acc, l_i=l_i, m_i=m_i, q=q, 
-                                key_block_ptr=key_block_ptr, 
-                                value_block_ptr=value_block_ptr, 
-                                start_r=start_r, qk_scale=qk_scale, 
-                                Br=Br, Bc=Bc, 
-                                causal=causal, 
-                                causal_diagonal_block=True, 
-                                offs_r=offs_r, 
-                                offs_c=offs_c, 
+                                acc=acc, l_i=l_i, m_i=m_i, q=q,
+                                key_block_ptr=key_block_ptr,
+                                value_block_ptr=value_block_ptr,
+                                start_r=start_r, qk_scale=qk_scale,
+                                Br=Br, Bc=Bc,
+                                causal=causal,
+                                causal_diagonal_block=True,
+                                offs_r=offs_r,
+                                offs_c=offs_c,
                                 S=S
                                 )
 
         # compute logsumexp for backward
         # m_i means
-        #     = m_i + log2(sum(exp(x_i - m_i)) ) 
+        #     = m_i + log2(sum(exp(x_i - m_i)) )
         #     = log2(m_i * sum(exp(x_i - m_i)) )
         #     = log2-sum-exp(x_i) # for backward
-        m_i = m_i + tl.math.log2(l_i)  
+        m_i = m_i + tl.math.log2(l_i)
         # normalize output
         acc = acc / l_i[:, None]
 
-        # Store logsumexp to M 
+        # Store logsumexp to M
         m_ptrs = M + off_BN * S + offs_r
         tl.store(m_ptrs, m_i)
         # Store final output to output
@@ -193,47 +193,47 @@ def _triton_flash_attention_forward(
 def _triton_flash_attention_forward_inner(
         acc, l_i, m_i, q, # Accumulator, local l, local m, query vector
         key_block_ptr, value_block_ptr, # Key and value block pointers for current stage
-        start_r, # Starting row position of current query block, 
-        qk_scale: tl.constexpr, 
-        Br: tl.constexpr, 
-        Bc: tl.constexpr, 
-        causal: tl.constexpr, 
-        causal_diagonal_block: tl.constexpr, 
-        offs_r: tl.constexpr, 
+        start_r, # Starting row position of current query block,
+        qk_scale: tl.constexpr,
+        Br: tl.constexpr,
+        Bc: tl.constexpr,
+        causal: tl.constexpr,
+        causal_diagonal_block: tl.constexpr,
+        offs_r: tl.constexpr,
         offs_c: tl.constexpr, # Current stage flag, m and n offset indices
         S: tl.constexpr # Total context length, whether to enable FP8 for value precision
-        ): 
+        ):
     """
-        Performs the inner loop of the Triton-based Flash Attention forward pass for a single query block.
-        This function computes the attention output for a block of queries using block-wise matrix multiplication,
-        softmax normalization, and optional causal masking. It processes the attention in blocks to optimize memory
-        access and computational efficiency on GPUs.
-        Args:
-            acc: Accumulator tensor for the output, shape [Br, D].
-            l_i: Softmax denominator for each query row, shape [Br].
-            m_i: Maximum value for numerical stability in softmax, shape [Br].
-            q: Query block, shape [Br, D].
-            key_block_ptr: Pointer to the current key block, shape [S, D].
-            value_block_ptr: Pointer to the current value block, shape [S, D].
-            start_r: Starting row index of the current query block.
-            qk_scale (tl.constexpr): Scaling factor for the QK^T product.
-            Br (tl.constexpr): Block size for rows (number of queries per block).
-            Bc (tl.constexpr): Block size for columns (number of keys/values per block).
-            causal (tl.constexpr): Whether to apply causal masking (prevents attending to future positions).
-            causal_diagonal_block (tl.constexpr): Whether the current block is on the causal diagonal.
-            offs_r (tl.constexpr): Row offsets for the current block.
-            offs_c (tl.constexpr): Column offsets for the current block.
-            S (tl.constexpr): Total sequence/context length.
-        Returns:
-            Tuple of (acc, l_i, m_i):
-                acc: Updated accumulator with the attention output for the block, shape [Br, D].
-                l_i: Updated softmax denominator for each query row, shape [Br].
-                m_i: Updated maximum value for numerical stability in softmax, shape [Br].
-        Notes:
-            - The function supports both causal and non-causal attention.
-            - Uses block-wise computation for efficiency.
-            - Applies numerical stabilization for softmax using the max trick.
-            - Designed for use within a Triton kernel for high-performance attention computation.
+    Performs the inner loop of the Triton-based Flash Attention forward pass for a single query block.
+    This function computes the attention output for a block of queries using block-wise matrix multiplication,
+    softmax normalization, and optional causal masking. It processes the attention in blocks to optimize memory
+    access and computational efficiency on GPUs.
+    Args:
+        acc: Accumulator tensor for the output, shape [Br, D].
+        l_i: Softmax denominator for each query row, shape [Br].
+        m_i: Maximum value for numerical stability in softmax, shape [Br].
+        q: Query block, shape [Br, D].
+        key_block_ptr: Pointer to the current key block, shape [S, D].
+        value_block_ptr: Pointer to the current value block, shape [S, D].
+        start_r: Starting row index of the current query block.
+        qk_scale (tl.constexpr): Scaling factor for the QK^T product.
+        Br (tl.constexpr): Block size for rows (number of queries per block).
+        Bc (tl.constexpr): Block size for columns (number of keys/values per block).
+        causal (tl.constexpr): Whether to apply causal masking (prevents attending to future positions).
+        causal_diagonal_block (tl.constexpr): Whether the current block is on the causal diagonal.
+        offs_r (tl.constexpr): Row offsets for the current block.
+        offs_c (tl.constexpr): Column offsets for the current block.
+        S (tl.constexpr): Total sequence/context length.
+    Returns:
+        Tuple of (acc, l_i, m_i):
+            acc: Updated accumulator with the attention output for the block, shape [Br, D].
+            l_i: Updated softmax denominator for each query row, shape [Br].
+            m_i: Updated maximum value for numerical stability in softmax, shape [Br].
+    Notes:
+        - The function supports both causal and non-causal attention.
+        - Uses block-wise computation for efficiency.
+        - Applies numerical stabilization for softmax using the max trick.
+        - Designed for use within a Triton kernel for high-performance attention computation.
     """
 
     if causal:
@@ -252,7 +252,7 @@ def _triton_flash_attention_forward_inner(
     key_block_ptr = tl.advance(key_block_ptr, (lo, 0))  # K is [D, S], shift along the second dim by lo
     value_block_ptr = tl.advance(value_block_ptr, (lo, 0))  # V is [S, D], shift along the first dim by lo
 
-    # row fixed as [start_r, start_r + Br), 
+    # row fixed as [start_r, start_r + Br),
     # loop for column [lo, hi] step by Bc
     for start_c in range(lo, hi, Bc):
         start_c = tl.multiple_of(start_c, Bc) # Align column start position
@@ -273,13 +273,13 @@ def _triton_flash_attention_forward_inner(
         l_ij = tl.sum(p, 1)  # Softmax denominator (sum of each row)
 
         # Update factor: exp difference between old and new max
-        alpha = tl.math.exp2(m_i - m_ij)  
+        alpha = tl.math.exp2(m_i - m_ij)
         # Update softmax denominator
         l_i = l_i * alpha + l_ij
         # Scale accumulator by alpha to maintain consistency
         acc = acc * alpha[:, None]
         # update acc
-        v = tl.load(value_block_ptr)  
+        v = tl.load(value_block_ptr)
         p = p.to(tl.float16)
         # Multiply softmax weights with V and accumulate to acc
         acc = tl.dot(p, v, acc)
@@ -293,12 +293,12 @@ def _triton_flash_attention_forward_inner(
 
 @triton.jit
 def _triton_flash_attention_backward_preprocess(
-        output, 
-        d_output, 
-        Delta, 
-        S: tl.constexpr, 
-        D: tl.constexpr, 
-        Br: tl.constexpr,  
+        output,
+        d_output,
+        Delta,
+        S: tl.constexpr,
+        D: tl.constexpr,
+        Br: tl.constexpr,
         ):
     off_r = tl.program_id(0) * Br + tl.arange(0, Br)
     off_bn = tl.program_id(1)
@@ -313,17 +313,17 @@ def _triton_flash_attention_backward_preprocess(
 
 @triton.jit
 def _backward_for_dk_dv(
-        dk, dv, 
-        Q, k, v, 
-        DO, 
-        M, Delta, 
+        dk, dv,
+        Q, k, v,
+        DO,
+        M, Delta,
         # shared by Q/K/V/DO.
-        stride_S, stride_D, 
-        BLOCK_R1: tl.constexpr, 
-        BLOCK_C1: tl.constexpr, 
-        D: tl.constexpr, 
+        stride_S, stride_D,
+        BLOCK_R1: tl.constexpr,
+        BLOCK_C1: tl.constexpr,
+        D: tl.constexpr,
         # Filled in by the wrapper.
-        start_c, start_r, num_steps, 
+        start_c, start_r, num_steps,
         causal):
     """
     Performs the backward pass computation for the gradients of the key (dk) and value (dv) tensors in a flash attention mechanism.
@@ -377,7 +377,7 @@ def _backward_for_dk_dv(
         # Compute dV.
         pp_T = p_T
         pp_T = pp_T.to(tl.float16)
-        dv = dv + tl.dot(pp_T, do) 
+        dv = dv + tl.dot(pp_T, do)
         # D ( = delta) is pre-divided by ds_scale.
         Di = tl.load(Delta + offs_r)
         # Compute dP and dS.
@@ -394,14 +394,14 @@ def _backward_for_dk_dv(
 
 @triton.jit
 def _backward_for_dq(
-        dq, q, K, V, 
-        do, m, Delta, 
+        dq, q, K, V,
+        do, m, Delta,
         # shared by Q/K/V/DO.
-        stride_S, stride_D, 
-        BLOCK_R2: tl.constexpr, 
-        BLOCK_C2: tl.constexpr, 
-        D: tl.constexpr, 
-        start_r, start_c, num_steps, 
+        stride_S, stride_D,
+        BLOCK_R2: tl.constexpr,
+        BLOCK_C2: tl.constexpr,
+        D: tl.constexpr,
+        start_r, start_c, num_steps,
         causal: tl.constexpr):
     """
     Performs the backward pass computation for the gradient with respect to the query (dq) in a block-wise attention mechanism, optimized for Triton kernels.
@@ -466,25 +466,25 @@ def _backward_for_dq(
 
 @triton.jit
 def _triton_flash_attention_backward(
-        Q, K, V, 
-        sm_scale, 
-        DO, 
-        DQ, DK, DV, 
+        Q, K, V,
+        sm_scale,
+        DO,
+        DQ, DK, DV,
         M, # logsumexp
-        Delta, 
+        Delta,
         # shared by Q/K/V/DO.
-        stride_B: tl.constexpr, 
-        stride_N: tl.constexpr, 
-        stride_S: tl.constexpr, 
-        stride_D: tl.constexpr, 
-        N: tl.constexpr, 
-        S: tl.constexpr, 
-        D: tl.constexpr, 
-        BLOCK_R1: tl.constexpr, 
-        BLOCK_C1: tl.constexpr, 
-        BLOCK_R2: tl.constexpr, 
-        BLOCK_C2: tl.constexpr, 
-        BLOCK_SLICE_FACTOR: tl.constexpr, 
+        stride_B: tl.constexpr,
+        stride_N: tl.constexpr,
+        stride_S: tl.constexpr,
+        stride_D: tl.constexpr,
+        N: tl.constexpr,
+        S: tl.constexpr,
+        D: tl.constexpr,
+        BLOCK_R1: tl.constexpr,
+        BLOCK_C1: tl.constexpr,
+        BLOCK_R2: tl.constexpr,
+        BLOCK_C2: tl.constexpr,
+        BLOCK_SLICE_FACTOR: tl.constexpr,
         causal: tl.constexpr
         ):
     """
@@ -542,7 +542,7 @@ def _triton_flash_attention_backward(
 
     dv = tl.zeros([BLOCK_C1, D], dtype=tl.float32)
     dk = tl.zeros([BLOCK_C1, D], dtype=tl.float32)
-    
+
     # load scales
     offs_k = tl.arange(0, D)
 
@@ -555,46 +555,46 @@ def _triton_flash_attention_backward(
     # load K and V: they stay in SRAM throughout the inner loop.
     k = tl.load(K + offs_c[:, None] * stride_S + offs_k[None, :] * stride_D)
     v = tl.load(V + offs_c[:, None] * stride_S + offs_k[None, :] * stride_D)
-    
+
     if causal:
         num_steps = BLOCK_C1 // MASK_BLOCK_R1
         dk, dv = _backward_for_dk_dv(
-                    dk=dk, 
-                    dv=dv, 
-                    Q=Q, 
-                    k=k, 
-                    v=v, 
-                    DO=DO, 
-                    M=M, 
-                    D=D, 
-                    Delta=Delta, 
-                    stride_S=stride_S, 
-                    stride_D=stride_D, 
-                    BLOCK_R1=MASK_BLOCK_R1, 
-                    BLOCK_C1=BLOCK_C1, 
-                    start_c=start_c, 
+                    dk=dk,
+                    dv=dv,
+                    Q=Q,
+                    k=k,
+                    v=v,
+                    DO=DO,
+                    M=M,
+                    D=D,
+                    Delta=Delta,
+                    stride_S=stride_S,
+                    stride_D=stride_D,
+                    BLOCK_R1=MASK_BLOCK_R1,
+                    BLOCK_C1=BLOCK_C1,
+                    start_c=start_c,
                     start_r=start_r, # start_r=start_c if causal
-                    num_steps=num_steps, 
+                    num_steps=num_steps,
                     causal=causal
                     )
         start_r += num_steps * MASK_BLOCK_R1
-        
+
     num_steps = (S - start_r) // BLOCK_R1
     # Compute dK and dV for non-masked blocks.
     dk, dv = _backward_for_dk_dv(
-                dk=dk, dv=dv, 
-                Q=Q, k=k, v=v, 
-                DO=DO, 
-                M=M, 
-                D=D, 
-                Delta=Delta, 
-                stride_S=stride_S, 
-                stride_D=stride_D, 
-                BLOCK_R1=BLOCK_R1, 
-                BLOCK_C1=BLOCK_C1, 
-                start_c=start_c, 
-                start_r=start_r, 
-                num_steps=num_steps, 
+                dk=dk, dv=dv,
+                Q=Q, k=k, v=v,
+                DO=DO,
+                M=M,
+                D=D,
+                Delta=Delta,
+                stride_S=stride_S,
+                stride_D=stride_D,
+                BLOCK_R1=BLOCK_R1,
+                BLOCK_C1=BLOCK_C1,
+                start_c=start_c,
+                start_r=start_r,
+                num_steps=num_steps,
                 causal=False
                 )
 
@@ -630,30 +630,30 @@ def _triton_flash_attention_backward(
     if causal:
         num_steps = BLOCK_R2 // MASK_BLOCK_C2
         dq = _backward_for_dq(
-                dq=dq, q=q, K=K, V=V, 
-                do=do, m=m, Delta=Delta, 
-                stride_S=stride_S, stride_D=stride_D, 
-                BLOCK_R2=BLOCK_R2, 
-                BLOCK_C2=MASK_BLOCK_C2, 
-                D=D, 
-                start_r=start_r, 
-                start_c=end_n - num_steps * MASK_BLOCK_C2, 
-                num_steps=num_steps, 
+                dq=dq, q=q, K=K, V=V,
+                do=do, m=m, Delta=Delta,
+                stride_S=stride_S, stride_D=stride_D,
+                BLOCK_R2=BLOCK_R2,
+                BLOCK_C2=MASK_BLOCK_C2,
+                D=D,
+                start_r=start_r,
+                start_c=end_n - num_steps * MASK_BLOCK_C2,
+                num_steps=num_steps,
                 causal=causal
                 )
         end_n -= num_steps * MASK_BLOCK_C2
     # stage 2
     num_steps = end_n // BLOCK_C2
     dq = _backward_for_dq(
-            dq=dq, q=q, K=K, V=V, 
-            do=do, m=m, Delta=Delta, 
-            stride_S=stride_S, stride_D=stride_D, 
-            BLOCK_R2=BLOCK_R2, 
-            BLOCK_C2=MASK_BLOCK_C2, 
-            D=D, 
-            start_r=start_r, 
-            start_c=end_n - num_steps * BLOCK_C2, 
-            num_steps=num_steps, 
+            dq=dq, q=q, K=K, V=V,
+            do=do, m=m, Delta=Delta,
+            stride_S=stride_S, stride_D=stride_D,
+            BLOCK_R2=BLOCK_R2,
+            BLOCK_C2=MASK_BLOCK_C2,
+            D=D,
+            start_r=start_r,
+            start_c=end_n - num_steps * BLOCK_C2,
+            num_steps=num_steps,
             causal=False
             )
     # Write back dQ.
@@ -665,9 +665,9 @@ def _triton_flash_attention_backward(
 
 def forward_ub_memory_used_simulation(Br, Bc, B, N, S, D, causal):
     '''
-    calculate best of Br and Bc, 
+    calculate best of Br and Bc,
     for A2, UB 192KB, L2 192MB
-    
+
     HBM memory:
         M       [B, N, S]
         L       [B, N, S]
@@ -707,7 +707,7 @@ def backward_ub_memory_used_simulation(R1, C1, R2, C2, B, N, S, D, causal):
                 ((R1 * C1 * 4 * 1) if causal else 0) # p_T mask
             )
     )
-    
+
     ub_mem_dq = (
         + R2 * D * 4 # q
         + R2 * D * 4 # dq
@@ -727,31 +727,32 @@ def backward_ub_memory_used_simulation(R1, C1, R2, C2, B, N, S, D, causal):
 
 
 class TritonFlashAttentionFunction(torch.autograd.Function):
+    """Autograd wrapper launching the Triton flash-attention forward and backward kernels."""
 
     @staticmethod
     def forward(ctx, query, key, value, causal, sm_scale):
         # batch_size
-        B = query.shape[0] 
+        B = query.shape[0]
         # number of head
-        N = query.shape[1] 
+        N = query.shape[1]
         # sequence length
-        S = query.shape[2] 
+        S = query.shape[2]
         # dimension of each head
-        D = query.shape[3] 
+        D = query.shape[3]
         # stride of BNSD
         stride_B = query.stride(0)
-        stride_N = query.stride(1) 
-        stride_S = query.stride(2) 
+        stride_N = query.stride(1)
+        stride_S = query.stride(2)
         stride_D = query.stride(3)
-        
-        # assert contiguous 
+
+        # assert contiguous
         if not query.is_contiguous():
             raise ValueError("query tensor is not contiguous")
         if not key.is_contiguous():
             raise ValueError("key tensor is not contiguous")
         if not value.is_contiguous():
             raise ValueError("value tensor is not contiguous")
-        
+
         # assert same dim
         if query.shape[-1] != key.shape[-1] or key.shape[-1] != value.shape[-1]:
             raise ValueError("The last dimension of query, key, and value tensors must be the same")
@@ -760,7 +761,7 @@ class TritonFlashAttentionFunction(torch.autograd.Function):
         for i in range(0, 4):
             if query.stride(i) != key.stride(i) or key.stride(i) != value.stride(i):
                 raise ValueError(f"The stride at dimension {i} of query, key, and value tensors must be the same")
-        
+
         # block of r (for query and output) Br in paper
         Br = 64
         # block of c (for key and value) Bc in paper
@@ -769,7 +770,7 @@ class TritonFlashAttentionFunction(torch.autograd.Function):
             raise ValueError(f"S ({S}) must be divisible by Br ({Br})")
         if S % Bc != 0:
             raise ValueError(f"S ({S}) must be divisible by Bc ({Bc})")
-        
+
         Brs = [16, 32, 64, 128]
         Bcs = [16, 32, 64, 128]
         MAX_UB_MEM = 192 * 1024
@@ -781,11 +782,11 @@ class TritonFlashAttentionFunction(torch.autograd.Function):
         for one_Br in Brs:
             if one_Br < S and S % one_Br == 0:
                 for one_Bc in Bcs:
-                    if (one_Bc < S and S % one_Bc == 0 
+                    if (one_Bc < S and S % one_Bc == 0
                         and (one_Br * one_Bc >= max_Br_mul_Bc # bigger block
-                            or 
+                            or
                                 # more square block
-                                (one_Br * one_Bc == max_Br_mul_Bc 
+                                (one_Br * one_Bc == max_Br_mul_Bc
                                     and min_Br_minus_Bc > abs(one_Br - one_Bc))
                             )
                         and (one_Br % one_Bc == 0)
@@ -807,38 +808,38 @@ class TritonFlashAttentionFunction(torch.autograd.Function):
         M = torch.empty((B, N, S), device=query.device, dtype=torch.float32)
         # here L means sum(exp(x_i - m_i))
         L = torch.empty((B, N, S), device=query.device, dtype=torch.float32)
-        
+
         # output of FA
         output = torch.empty_like(query)
-        
+
         # triton FA forward
         _triton_flash_attention_forward[grid](
-            query=query, 
-            key=key, 
-            value=value, 
-            M=M, 
-            L=L, 
-            output=output, 
-            sm_scale=sm_scale, 
-            stride_B=stride_B, 
-            stride_N=stride_N, 
-            stride_S=stride_S, 
-            stride_D=stride_D, 
-            B=B, 
-            N=N, 
-            S=S, 
-            D=D, 
+            query=query,
+            key=key,
+            value=value,
+            M=M,
+            L=L,
+            output=output,
+            sm_scale=sm_scale,
+            stride_B=stride_B,
+            stride_N=stride_N,
+            stride_S=stride_S,
+            stride_D=stride_D,
+            B=B,
+            N=N,
+            S=S,
+            D=D,
             Br=Br, # autotune
             Bc=Bc, # autotune
-            causal=causal, 
+            causal=causal,
         )
         '''
-            multibuffer=True, 
-            unit_flag=True, 
-            limit_auto_multi_buffer_only_for_local_buffer=False, 
-            tile_mix_vector_loop=4, 
-            tile_mix_cube_loop=4, 
-            set_workspace_multibuffer=4, 
+            multibuffer=True,
+            unit_flag=True,
+            limit_auto_multi_buffer_only_for_local_buffer=False,
+            tile_mix_vector_loop=4,
+            tile_mix_cube_loop=4,
+            set_workspace_multibuffer=4,
             )
         '''
 
@@ -847,20 +848,20 @@ class TritonFlashAttentionFunction(torch.autograd.Function):
         ctx.D = D
         ctx.causal = causal
         return output
-    
+
     @staticmethod
     def backward(ctx, d_output):
         query, key, value, output, M = ctx.saved_tensors
         causal = ctx.causal
         sm_scale = ctx.sm_scale
         # batch_size
-        B = query.shape[0] 
+        B = query.shape[0]
         # number of head
-        N = query.shape[1] 
+        N = query.shape[1]
         # sequence length
-        S = query.shape[2] 
+        S = query.shape[2]
         # dimension of each head
-        D = query.shape[3] 
+        D = query.shape[3]
         # stride of BNSD
         stride_B = query.stride(0)
         stride_N = query.stride(1)
@@ -886,7 +887,7 @@ class TritonFlashAttentionFunction(torch.autograd.Function):
             raise ValueError(f"S ({S}) must be divisible by BLOCK_C2 ({BLOCK_C2})")
         if BLOCK_C1 % BLOCK_R1 != 0:
             raise ValueError(f"BLOCK_C1 ({BLOCK_C1}) must be divisible by BLOCK_R1 ({BLOCK_R1})")
-        
+
         R1s = [16, 32, 64, 128]
         C1s = [16, 32, 64, 128]
         R2s = [16, 32, 64, 128]
@@ -902,20 +903,20 @@ class TritonFlashAttentionFunction(torch.autograd.Function):
         for one_R1 in R1s:
             if one_R1 < S and S % one_R1 == 0:
                 for one_C1 in C1s:
-                    if (one_C1 < S and S % one_C1 == 0 
+                    if (one_C1 < S and S % one_C1 == 0
                     and (one_R1 * one_C1 >= max_R1_mul_C1 # bigger block
-                        or 
+                        or
                             # more square block
-                            (one_R1 * one_C1 == max_R1_mul_C1 
+                            (one_R1 * one_C1 == max_R1_mul_C1
                                 and min_R1_minus_C1 > abs(one_R1 - one_C1))
                         )
                     and (one_R1 % one_C1 == 0)):
                         for one_R2 in R2s:
                             if one_R2 < S and S % one_R2 == 0:
                                 for one_C2 in C2s:
-                                    if (one_C2 < S and S % one_C2 == 0 
+                                    if (one_C2 < S and S % one_C2 == 0
                                     and (one_R2 * one_C2 >= max_R2_mul_C2 # bigger block
-                                        or 
+                                        or
                                             # more square block
                                             (one_R2 * one_C2 == max_R2_mul_C2
                                                 and min_R1_minus_C2 > abs(one_R2 - one_C2))
@@ -952,46 +953,46 @@ class TritonFlashAttentionFunction(torch.autograd.Function):
             f"ub_mem_simulated: {best_perf_ub_mem}<{UB_MEM_LIMIT:.1f}"
             )
         _triton_flash_attention_backward_preprocess[pre_grid](
-            output=output, 
-            d_output=d_output, 
-            Delta=delta, 
-            S=S, 
-            D=D, 
-            Br=PRE_BLOCK, 
+            output=output,
+            d_output=d_output,
+            Delta=delta,
+            S=S,
+            D=D,
+            Br=PRE_BLOCK,
         )
         _triton_flash_attention_backward[grid](
-            Q=query, 
-            K=scaled_key, 
-            V=value, 
-            sm_scale=sm_scale, 
-            DO=d_output, 
-            DQ=d_query, 
-            DK=d_key, 
-            DV=d_value, 
+            Q=query,
+            K=scaled_key,
+            V=value,
+            sm_scale=sm_scale,
+            DO=d_output,
+            DQ=d_query,
+            DK=d_key,
+            DV=d_value,
             M=M, # logsumexp
-            Delta=delta,   
-            stride_B=stride_B,  
-            stride_N=stride_N, 
-            stride_S=stride_S, 
-            stride_D=stride_D,  
-            N=N, 
-            S=S, 
-            D=D, 
+            Delta=delta,
+            stride_B=stride_B,
+            stride_N=stride_N,
+            stride_S=stride_S,
+            stride_D=stride_D,
+            N=N,
+            S=S,
+            D=D,
             BLOCK_R1=BLOCK_R1, # autotune
             BLOCK_C1=BLOCK_C1, # autotune
             BLOCK_R2=BLOCK_R2, # autotune
             BLOCK_C2=BLOCK_C2, # autotune
-            BLOCK_SLICE_FACTOR=BLOCK_SLICE_FACTOR, 
+            BLOCK_SLICE_FACTOR=BLOCK_SLICE_FACTOR,
             causal=causal
         )
         '''
-            multibuffer=True, 
-            unit_flag=True, 
-            limit_auto_multi_buffer_only_for_local_buffer=False, 
-            tile_mix_vector_loop=4, 
-            tile_mix_cube_loop=4, 
-            set_workspace_multibuffer=4, 
-            
+            multibuffer=True,
+            unit_flag=True,
+            limit_auto_multi_buffer_only_for_local_buffer=False,
+            tile_mix_vector_loop=4,
+            tile_mix_cube_loop=4,
+            set_workspace_multibuffer=4,
+
         )
         '''
 
@@ -1012,7 +1013,7 @@ def test_op(B, N, S, D, causal, dtype):
     dout = torch.randn_like(q)
 
     logger.info(f"Start Test Triton-Attention with ({B},{N},{S},{D}), causal = {causal}, dtype = {dtype}")
-    
+
     # first run for compile
     torch.npu.synchronize()
     start = time.perf_counter()
@@ -1030,7 +1031,7 @@ def test_op(B, N, S, D, causal, dtype):
     tri_dk = None
     tri_dq = None
     torch_npu.npu.empty_cache()
-    
+
     # run for time cost
     torch.npu.synchronize()
     start = time.perf_counter()
@@ -1065,54 +1066,54 @@ def test_op(B, N, S, D, causal, dtype):
     torch_dv, v.grad = v.grad.clone().cpu(), None
     torch_dk, k.grad = k.grad.clone().cpu(), None
     torch_dq, q.grad = q.grad.clone().cpu(), None
-    
+
     def block_attention(Q, K, V, block_size=2 * 1024, causal=False, Mask=None):
         batch_size, num_heads, seq_len, d_k = Q.shape
         block_size = min(block_size, seq_len)
-        output = torch.zeros_like(V, dtype=torch.float32)  # 最终输出
+        output = torch.zeros_like(V, dtype=torch.float32)  # final output
         if seq_len % block_size != 0:
             raise RuntimeError("序列长度必须能被块大小整除")
-        
-        # 遍历Q的每个块（按查询位置分块）
+
+        # Iterate over Q blocks, chunked by query position
         for i in range(0, seq_len, block_size):
-            q_tile = Q[:, :, i:i + block_size, :] # (B, H, BQ, d_k)，BQ为当前Q块长度
+            q_tile = Q[:, :, i:i + block_size, :]  # (B, H, BQ, d_k), BQ is the current Q block length
             bq_len = q_tile.shape[2]
-            
-            # 初始化累加器：存储当前Q块的输出结果
+
+            # Accumulator for the current Q block output
             out_tile = torch.zeros(batch_size, num_heads, bq_len, d_k, device=Q.device, dtype=torch.float32)
-            # 初始化softmax的中间变量（用于数值稳定）
+            # Softmax intermediates kept for numerical stability
             max_score = torch.full((batch_size, num_heads, bq_len, 1), -torch.inf, device=Q.device, dtype=torch.float32)
             sum_exp = torch.zeros(batch_size, num_heads, bq_len, 1, device=Q.device, dtype=torch.float32)
-            
-            # 遍历K、V的每个块（按键值位置分块）
+
+            # Iterate over K/V blocks, chunked by key position
             for j in range(0, seq_len, block_size):
                 k_tile = K[:, :, j:j + block_size, :]# (B, H, BK, d_k)
                 v_tile = V[:, :, j:j + block_size, :] # (B, H, BK, d_k)
                 bk_len = k_tile.shape[2]
-                    
-                # 1. 计算当前Q块与K块的注意力分数 (B, H, BQ, BK)
+
+                # 1. Attention scores between the current Q and K blocks (B, H, BQ, BK)
                 scores = torch.matmul(q_tile, k_tile.transpose(-2, -1)).to(torch.float32)
-                
-                # 2. 更新全局max（用于softmax数值稳定）
+
+                # 2. Update the global max for numerically stable softmax
                 current_max = scores.max(dim=-1, keepdim=True).values  # (B, H, BQ, 1)
                 new_max = torch.max(max_score, current_max)
-                
-                # 3. 修正历史sum_exp（因max更新，需重新缩放）
-                # 公式：exp(x - new_max) = exp(x - old_max) * exp(old_max - new_max)
+
+                # 3. Rescale the running sum_exp after the max update
+                # exp(x - new_max) = exp(x - old_max) * exp(old_max - new_max)
                 exp_diff = torch.exp(max_score - new_max)
                 sum_exp = sum_exp * exp_diff + torch.exp(scores - new_max).sum(dim=-1, keepdim=True)
-                
-                # 4. 更新max_score为新的全局max
+
+                # 4. Store the new global max
                 max_score = new_max
-                
-                # 5. 计算当前块的注意力权重，并累加至输出
-                # 权重 = exp(scores - max_score) / sum_exp（包含历史块的累积sum_exp）
+
+                # 5. Compute the current block weights and accumulate into the output
+                # weights = exp(scores - max_score) / sum_exp (sum_exp includes previous blocks)
                 attn_weights = torch.exp(scores - max_score) / sum_exp
-                out_tile += torch.matmul(attn_weights, v_tile)  # 累加V的贡献
-            
-            # 将当前Q块的结果写入输出
+                out_tile += torch.matmul(attn_weights, v_tile)  # accumulate V contribution
+
+            # Write the current Q block result to the output
             output[:, :, i:i + block_size, :] = out_tile
-        
+
         return output
     torch.npu.synchronize()
     start = time.perf_counter()
@@ -1124,7 +1125,7 @@ def test_op(B, N, S, D, causal, dtype):
     torch_ba_dv, v.grad = v.grad.clone().cpu(), None
     torch_ba_dk, k.grad = k.grad.clone().cpu(), None
     torch_ba_dq, q.grad = q.grad.clone().cpu(), None
-    
+
     atten_mask = 1 - Mask
     if not causal:
         atten_mask = torch.zeros_like(atten_mask)
@@ -1132,16 +1133,16 @@ def test_op(B, N, S, D, causal, dtype):
     atten2_mask = atten2_masks.to(torch.float16).bool().npu()
     # first run avoid overhead time
     npu_op_out = torch_npu.npu_fusion_attention(
-        query=q, 
-        key=k, 
-        value=v, 
-        head_num=N, 
-        input_layout="BNSD", 
-        scale=sm_scale, 
-        sparse_mode=2 if causal else 0, 
-        next_tockens=0, 
-        pre_tockens=S, 
-        atten_mask=atten2_mask if causal else None 
+        query=q,
+        key=k,
+        value=v,
+        head_num=N,
+        input_layout="BNSD",
+        scale=sm_scale,
+        sparse_mode=2 if causal else 0,
+        next_tockens=0,
+        pre_tockens=S,
+        atten_mask=atten2_mask if causal else None
     )[0].half()
     npu_op_out.backward(dout)
     npu_op_dv, v.grad = v.grad.clone().cpu(), None
@@ -1151,16 +1152,16 @@ def test_op(B, N, S, D, causal, dtype):
     torch.npu.synchronize()
     start = time.perf_counter()
     npu_op_out = torch_npu.npu_fusion_attention(
-        query=q, 
-        key=k, 
-        value=v, 
-        head_num=N, 
-        input_layout="BNSD", 
-        scale=sm_scale, 
-        sparse_mode=2 if causal else 0, 
-        next_tockens=0, 
-        pre_tockens=S, 
-        atten_mask=atten2_mask if causal else None 
+        query=q,
+        key=k,
+        value=v,
+        head_num=N,
+        input_layout="BNSD",
+        scale=sm_scale,
+        sparse_mode=2 if causal else 0,
+        next_tockens=0,
+        pre_tockens=S,
+        atten_mask=atten2_mask if causal else None
     )[0].half()
     npu_op_out.backward(dout)
     torch.npu.synchronize()
@@ -1177,7 +1178,7 @@ def test_op(B, N, S, D, causal, dtype):
                 f"triton_forward_time_cost:triton_backward_time_cost : {triton_forward_time_cost:.6f}s:{triton_backward_time_cost:.6f}s, ({triton_forward_time_cost/triton_time_cost:.3f}:{triton_backward_time_cost/triton_time_cost:.3f}) "
                 f"pytorch: pytorch_ba: triton: npu_op speed: {npu_op_time_cost/torch_time_cost:.3f}:{npu_op_time_cost/torch_ba_time_cost:.3f}:{npu_op_time_cost/triton_time_cost:.3f}:1, "
                 )
-    
+
     atol = 1e-2 if S * D < 1e5 else 1e-2
     rtol = 0 if S * D < 1e5 else 0
     torch.testing.assert_close(torch_out, npu_op_out, atol=atol, rtol=rtol)
@@ -1194,7 +1195,7 @@ def test_op(B, N, S, D, causal, dtype):
         torch.testing.assert_close(torch_dv, torch_ba_dv, atol=atol, rtol=rtol)
         torch.testing.assert_close(torch_dk, torch_ba_dk, atol=atol, rtol=rtol)
         torch.testing.assert_close(torch_dq, torch_ba_dq, atol=atol, rtol=rtol)
-    
+
     atol = 1e-2 if S * D < 1e5 else 1e-2
     rtol = 0 if S * D < 1e5 else 0
     torch.testing.assert_close(npu_op_out, tri_out, atol=atol, rtol=rtol)
@@ -1202,13 +1203,13 @@ def test_op(B, N, S, D, causal, dtype):
     torch.testing.assert_close(npu_op_dv, tri_dv, atol=atol, rtol=rtol)
     torch.testing.assert_close(npu_op_dk, tri_dk, atol=atol, rtol=rtol)
     torch.testing.assert_close(npu_op_dq, tri_dq, atol=atol, rtol=rtol)
-    
+
     logger.info(f"Finish Test Triton-Attention with ({B},{N},{S},{D}), causal = {causal}, dtype = {dtype}, ")
 
 if __name__ == "__main__":
     logging.basicConfig(
-        level=logging.DEBUG,  
-        format="%(asctime)s %(name)s %(levelname)s %(message)s" 
+        level=logging.DEBUG,
+        format="%(asctime)s %(name)s %(levelname)s %(message)s"
     )
     test_op(B=1, N=64, S=4096, D=128, causal=True, dtype=torch.float16) # deepseek v3.2 exp
     test_op(B=1, N=64, S=4096, D=128, causal=False, dtype=torch.float16) # deepseek v3.2 exp

@@ -177,6 +177,7 @@ class MC2ColumnParallelLinearImpl(torch.nn.Module):
         self.parallel_group = parallel_group
 
     def forward(self, input_: torch.Tensor, weight: Optional[torch.Tensor] = None, runtime_gather_output: Optional[bool] = None, **kwargs):
+        """Column-parallel forward fused with MC2 all-gather and matmul."""
         if weight is None:
             if self.weight is None:
                 raise RuntimeError(

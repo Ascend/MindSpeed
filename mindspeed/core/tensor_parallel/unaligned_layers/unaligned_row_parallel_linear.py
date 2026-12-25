@@ -22,6 +22,7 @@ from mindspeed.core.tensor_parallel.unaligned_layers.unaligned_utils import unal
 
 
 class UnalignedRowParallelLinear(torch.nn.Module):
+    """Row-parallel linear that splits weights unevenly when input size is not divisible by TP."""
 
     def __init__(
             self,
@@ -161,6 +162,7 @@ class UnalignedRowParallelLinear(torch.nn.Module):
         self.parallel_group = parallel_group
 
     def forward(self, input_):
+        """Row-parallel forward that handles uneven per-rank weight shards."""
         if self.config._cpu_offloading_context is not None:
             if self.config._cpu_offloading_context.inside_context == True:
                 assert (

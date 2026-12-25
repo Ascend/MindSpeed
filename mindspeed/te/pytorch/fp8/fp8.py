@@ -28,6 +28,7 @@ def fp8_autocast(
     fp8_group: Optional[torch.distributed.ProcessGroup] = None,
     _graph: bool = False,
 ):
+    """Context manager enabling FP8 autocast with the configured recipe and args."""
     fp8_state = FP8GlobalStateManager.get_fp8_autocast_state()
     FP8GlobalStateManager.fp8_autocast_enter(
         enabled=enabled,

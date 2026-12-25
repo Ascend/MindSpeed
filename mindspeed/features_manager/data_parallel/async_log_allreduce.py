@@ -25,7 +25,11 @@ LOG = getLogger(__name__)
 
 
 class AsyncLogAllreduceFeature(MindSpeedFeature):
-    """Layer Zero feature."""
+    """Reduce training log metrics asynchronously to hide communication latency.
+
+    Requires optimization_level >= 2; starts the loss-reduction AllReduce asynchronously on the last
+    pipeline stage so it overlaps with the optimizer step. Useful for cross-DataCenter (DC) training.
+    """
 
     def __init__(
         self,
@@ -39,7 +43,8 @@ class AsyncLogAllreduceFeature(MindSpeedFeature):
         group.add_argument(
             '--async-log-allreduce',
             action='store_true',
-            help='Transform the AllReduce operation used for transmitting log information into an asynchronous operation to reduce communication overhead. This is useful in cross-DataCenter (DC) training.')
+            help='overlap log-metric AllReduce with the optimizer step to reduce communication overhead; '
+            'useful for cross-DataCenter training')
 
     def register_patches(
         self,

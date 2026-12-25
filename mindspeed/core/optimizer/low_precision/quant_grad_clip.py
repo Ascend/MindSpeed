@@ -56,6 +56,11 @@ def get_grad_norm_fp32(
     norm_type: Union[int, float] = 2,
     grad_stats_parallel_group: Optional[torch.distributed.ProcessGroup] = None,
 ) -> float:
+    """Compute grad norm for both float and quantized grads.
+
+    Quantized grads are dequantized per tensor with ``meta.scale_inv``; partial norms are
+    reduced across ``grad_stats_parallel_group``.
+    """
     if isinstance(grads_for_norm, torch.Tensor):
         grads_for_norm = [grads_for_norm]
 
@@ -122,6 +127,8 @@ def get_grad_norm_fp32(
 
 
 def clip_grad_by_total_norm_fp32_wrapper(func):
+    """Wrap grad clipping to also scale quantized-grad ``scale_inv`` values."""
+
     @wraps(func)
     def clip_grad_by_total_norm_fp32(
         parameters: Union[List[torch.Tensor], torch.Tensor],

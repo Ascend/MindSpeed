@@ -27,6 +27,12 @@ DENSE_FC1_MEMORY_CONTEXT = '_fb_overlap_dense_fc1_memory_context'
 def core_activation_recompute_forward_impl(
     self, hidden_states, bias_gelu_impl, bias_geglu_impl, get_cuda_rng_tracker, per_token_scale=None
 ):
+    """Run MLP forward, checkpointing only the activation function output on selected layers.
+
+    Shared MLP forward parameterized with Megatron fusion kernels and the RNG tracker;
+    layers not selected for recompute run the activation inline. When the dense FC1 memory
+    context is attached by fb_overlap, the FC1 output may be checkpointed or swapped instead.
+    """
     dense_fc1_memory_context = getattr(self, DENSE_FC1_MEMORY_CONTEXT, None)
     dense_fc1_memory_mode = dense_fc1_memory_context.get('mode') if dense_fc1_memory_context is not None else None
     fc1_checkpoint_manager = None

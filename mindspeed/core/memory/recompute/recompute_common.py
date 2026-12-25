@@ -41,6 +41,13 @@ class CheckpointFunctionWithoutOutput(torch.autograd.Function):
 
 
 class CheckpointWithoutOutput:
+    """Checkpoint helper that discards forward outputs and recomputes them on backward.
+
+    Used for sub-layer recomputation (activation function, norms): forward saves only inputs
+    and RNG state, ``discard_output`` frees the output storage, and ``recompute`` restores it
+    when the registered hook fires during backward.
+    """
+
     def __init__(self, get_cuda_rng_tracker_func):
         self.run_function = None
         self.fwd_cpu_rng_state = None
@@ -51,6 +58,7 @@ class CheckpointWithoutOutput:
         self.get_cuda_rng_tracker = get_cuda_rng_tracker_func
 
     def checkpoint(self, run_function, distribute_saved_activations, *args):
+        """Run ``run_function`` without storing outputs and save RNG state for recomputation."""
         self.run_function = run_function
 
         if distribute_saved_activations:
@@ -69,10 +77,12 @@ class CheckpointWithoutOutput:
         return outputs
 
     def discard_output(self):
+        """Free the storage of forward outputs so backward must recompute them."""
         for output in self.outputs:
             output.untyped_storage().resize_(0)
 
     def recompute(self, _):
+        """Re-run the forward function with the saved RNG state and restore output storages."""
         if not torch.autograd._is_checkpoint_valid():
             raise RuntimeError("Checkpointing is not compatible with .grad(), please use .backward() if possible")
 
@@ -213,6 +223,11 @@ def get_recompute_priority(config, layer_number, enable_per_pp_rank=None):
 
 
 def should_recompute(config, layer_number, num_recompute):
+    """Decide whether a layer is recomputed given full/partial recompute layer budgets.
+
+    Layers covered by full recompute (``config.recompute_num_layers``) return False;
+    ``num_recompute`` selects the next layers in PP/VPP-aware priority order.
+    """
     full_recompute_layers = config.recompute_num_layers
     if not full_recompute_layers and num_recompute is None:
         return True

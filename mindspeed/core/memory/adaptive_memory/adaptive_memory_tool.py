@@ -136,7 +136,7 @@ class AdaptiveStepMgr(metaclass=SingletonBase):
     def incr_step(self):
         self.cur_step += 1
 
-    def is_skipping_step(self):  # 两处调用，profiling时决定是否下发event，step里是否return
+    def is_skipping_step(self):  # profiling uses this to decide event recording; step uses it to skip execution
         return self.cur_step <= self.skip_steps
 
     def is_recompute_profiling_step(self):

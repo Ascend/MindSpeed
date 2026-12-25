@@ -19,10 +19,12 @@ from mindspeed.core.multi_modal.dist_train import dist_train_config as config
 key:int:    cur rank
 value:list: dst ranks
 """
+# key: current rank; value: list of destination ranks.
 _MODEL_COMM_RANKS = {}
 
 
 def generate_model_comm_ranks(pp_ranks_prev: [[]], tp_ranks_prev: [[]], pp_ranks_last: [[]], tp_ranks_last: [[]]):
+    """Record the peer ranks between consecutive sub-models in the pipeline."""
     global _MODEL_COMM_RANKS
     if _MODEL_COMM_RANKS and config.get_all_config_size() != 2:
         # If the size is 2, this method is expected to be invoked only once.
@@ -96,6 +98,7 @@ def generate_model_comm_ranks(pp_ranks_prev: [[]], tp_ranks_prev: [[]], pp_ranks
 
 
 def get_dst_ranks(rank=None):
+    """Return the destination ranks for the given (or current) rank."""
     global _MODEL_COMM_RANKS
     if rank is None:
         rank = dist.get_rank()
@@ -104,6 +107,7 @@ def get_dst_ranks(rank=None):
 
 
 def clear_model_comm_ranks():
+    """Reset the cached cross-sub-model rank mapping."""
     global _MODEL_COMM_RANKS
     _MODEL_COMM_RANKS = {}
 

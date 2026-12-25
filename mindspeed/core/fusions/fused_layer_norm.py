@@ -19,6 +19,8 @@ import torch
 
 
 class FusedLayerNormAffineFunction:
+    """Compatibility shim exposing ``apply``/``forward`` for LayerNorm affine parameters."""
+
     @staticmethod
     def apply(input_, weight, bias, normalized_shape, eps):
         return torch.nn.functional.layer_norm(input_, normalized_shape, weight, bias, eps)
@@ -36,4 +38,5 @@ class FastLayerNormFN:
 
 
 def fused_layer_norm_affine(input_, weight, bias, normalized_shape, eps):
+    """Apply affine LayerNorm through ``torch.nn.functional.layer_norm``."""
     return torch.nn.functional.layer_norm(input_, normalized_shape, weight, bias, eps)

@@ -23,6 +23,8 @@ PROFILE_RECORD = None
 
 
 def train_wrapper(train):
+    """Wrap Megatron ``train`` to start torch_npu profiling when ``--profile`` is active."""
+
     @wraps(train)
     def wrapper(*args, **kwargs):
         args_ = get_full_args()
@@ -74,6 +76,8 @@ def train_wrapper(train):
 
 
 def train_step_wrapper(train_step):
+    """Wrap Megatron ``train_step`` to advance the active profiler schedule."""
+
     @wraps(train_step)
     def wrapper(*args, **kwargs):
         args_ = get_full_args()

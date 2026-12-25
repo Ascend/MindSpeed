@@ -87,6 +87,11 @@ def unpermute(
         fused: bool = False,
         drop_and_pad: bool = False,
 ) -> torch.Tensor:
+    """Unpermute MoE expert outputs with the Megatron 0.18 signature.
+
+    Fused quantization padding (``pad_offsets``) is not implemented by the NPU
+    operator and is rejected when fusion is requested.
+    """
     if fused:
         return MoeUnpermuteMaskMap.apply(
             permuted_tokens, sorted_indices, restore_shape, probs, routing_map, drop_and_pad)
@@ -96,6 +101,8 @@ def unpermute(
 
 
 def sort_chunks_by_idxs_wrapper(fn):
+    """Force Megatron's non-fused chunk sort because the NPU fused sort is unavailable."""
+
     @wraps(fn)
     def wrapper(
             input: torch.Tensor,
@@ -111,13 +118,15 @@ def sort_chunks_by_idxs_wrapper(fn):
 
 
 def moe_alltoall_token_dispatcher_init_wrapper(fn):
+    """Set up AlltoAll dispatcher permutation indices for fused or plain NPU execution."""
+
     @wraps(fn)
     def wrapper(
             self, num_local_experts, local_expert_indices, config
     ) -> None:
         fn(self, num_local_experts, local_expert_indices, config)
         if has_triton() and self.config.moe_permute_fusion:
-            self.permute_idx_device = torch.device("npu") 
+            self.permute_idx_device = torch.device("npu")
         else:
             # Since fused_sort_chunks_by_index is not currently supported, set self.permute_idx_device to None
             self.permute_idx_device = None
@@ -149,8 +158,8 @@ def maybe_dtoh_and_synchronize(
             if on_side_stream:
                 self.cuda_dtoh_stream.wait_stream(torch.cuda.current_stream())
             with torch.cuda.stream(self.cuda_dtoh_stream):
-                #With Ascend GMM， tokens_per_expert dtoh op could be cancel.
 
+                # With Ascend GMM, the tokens_per_expert D2H op can be skipped.
                 self.input_splits = maybe_move_tensor_to_cpu(
                     self.input_splits, as_numpy=True, record_stream=on_side_stream
                 )
@@ -178,6 +187,13 @@ def maybe_dtoh_and_synchronize(
 
 
 def transformer_config_post_init_wrapper(fn):
+    """Temporarily clear ``moe_permute_fusion`` for the alltoall_seq dispatcher.
+
+    The alltoall_seq path is patched to use MindSpeed's permutation helpers, so
+    ``__post_init__`` must not reject ``moe_permute_fusion`` before those patches
+    apply; the original flag is restored afterwards.
+    """
+
     @wraps(fn)
     def wrapper(self):
         # Reset moe_permute_fusion to bypass Megatron check.
@@ -333,6 +349,8 @@ def alltoall_seq_token_unpermutation(
 
 
 def preprocess_sync_wrapper(fn):
+    """Advance the dispatcher sync point after preprocess when fused permute sorts locally."""
+
     @wraps(fn)
     def wrapper(self, routing_map):
         num_tokens_per_local_expert = fn(self, routing_map)
