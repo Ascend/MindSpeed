@@ -1,4 +1,4 @@
-name: Nightly-Component-Build_pipeline_MindSpeed-A5_master
+name: Component-Make_pipeline_mindspeed-a5_master
 
 on:
   workflow_dispatch:
@@ -70,8 +70,6 @@ stages:
           # Match the official Dockerfile's Ubuntu release via the BuildKit team's SWR mirror.
           # Docker Hub returned 504. Revisit this override when OS_IMAGE or registry access changes.
           build_args: "OS_IMAGE=swr.cn-southwest-2.myhuaweicloud.com/ascend_infra/base/ubuntu:22.04"
-        secrets:
-          token: ${{ secrets.GIT_TOKEN }}
 
   stage_verify:
     name: Verify anonymous pull
