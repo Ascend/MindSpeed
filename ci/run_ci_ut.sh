@@ -7,9 +7,7 @@
 #   MindSpeed repo at ${WORKSPACE}/CODE/. This script installs
 #   that copy and runs unit tests (pytest) only.
 #
-#   The Docker image (mindspeed-ci) provides only dependencies:
-#     /mindspeed_ci_deps/Megatron-LM
-#     /home/models
+#   The CI image provides Megatron-LM at /mindspeed_ci_deps/Megatron-LM.
 #
 #   MindSpeed itself is NOT installed in the image; it comes
 #   from ${WORKSPACE}/CODE/ and is pip-installed at runtime.
@@ -36,10 +34,10 @@ export HCCL_CONNECT_TIMEOUT=1800
 export HCCL_EXEC_TIMEOUT=1800
 
 # --------------------------------------------------
-# Immutable dependency paths (provided by Docker image)
+# Core 0.18 dependencies
 # --------------------------------------------------
 MEGATRON_DIR="/mindspeed_ci_deps/Megatron-LM"
-MODELS_DIR="/home/models"
+CORE_BRANCH="core_r0.18.0"
 
 # --------------------------------------------------
 # Files / directories that trigger CI when changed
@@ -66,7 +64,6 @@ try_checkout_branch() {
 # --------------------------------------------------
 run_ut() {
     local workspace="$1"
-    local branch="$2"
     local code_dir="${workspace}/CODE"
 
     # --- Ascend environment (external scripts may not be -u safe) ---
@@ -89,34 +86,22 @@ run_ut() {
     export PYTHONPATH="${PYTHONPATH}:${code_dir}"
     cd "${workspace}"
 
-    # --- Legacy branch support: TransformerEngineNPU + MegatronAdaptor ---
-    if [ "$branch" == "core_r0.17.0" ] || [ "$branch" == "core_r0.18.0" ]; then
-        git clone https://gitcode.com/Ascend/TransformerEngineNPU.git
-        rm -rf TransformerEngineNPU/pyproject.toml
-        pip install -e TransformerEngineNPU -v
-        git clone https://gitcode.com/Ascend/MegatronAdaptor.git
-        cd MegatronAdaptor
-        git checkout "$branch"
-        pip install -e .
-        cd ..
-    fi
-
-    # --- Resolve Megatron-LM branch from README.md ---
-    checkout_lines="core_r0.18.0"
-    echo "Resolved Megatron-LM ref: ${checkout_lines}"
-    if [ -z "$checkout_lines" ]; then
-        echo "ERROR: No valid git checkout line found in README.md"
-        exit 1
-    fi
+    # --- Install TransformerEngineNPU and MegatronAdaptor ---
+    git clone https://gitcode.com/Ascend/TransformerEngineNPU.git
+    rm -rf TransformerEngineNPU/pyproject.toml
+    pip install -e TransformerEngineNPU -v
+    git clone https://gitcode.com/Ascend/MegatronAdaptor.git
+    cd MegatronAdaptor
+    git checkout "${CORE_BRANCH}"
+    pip install -e .
 
     # --- Prepare Megatron-LM ---
     cd "${workspace}"
     cp -rf "${MEGATRON_DIR}" ./
-    # Prepend the branch-checked-out Megatron to PYTHONPATH so the unit tests
-    # run against the branch Megatron instead of the image default (core_v0.12.1).
+    # Prefer the Core 0.18 checkout over the image default.
     export PYTHONPATH="$(pwd)/Megatron-LM:${PYTHONPATH}"
     cd Megatron-LM
-    try_checkout_branch "$checkout_lines"
+    try_checkout_branch "${CORE_BRANCH}"
 
     # --- Copy test suite from PR-merged code into Megatron-LM ---
     cp -r "${code_dir}/tests_extend" ./
@@ -157,7 +142,7 @@ cat "${WORKSPACE}/modify.txt"
 for pattern in "${TRIGGER_PATTERNS[@]}"; do
     if grep -q "${pattern}" "${WORKSPACE}/modify.txt"; then
         echo "CI triggered by change in: ${pattern}"
-        run_ut "$WORKSPACE" "$branch"
+        run_ut "$WORKSPACE"
         exit $?
     fi
 done

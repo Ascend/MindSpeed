@@ -7,11 +7,7 @@
 #   MindSpeed repo at ${WORKSPACE}/CODE/. This script installs
 #   that copy and runs system tests only.
 #
-#   The Docker image (mindspeed-ci) provides only dependencies:
-#     /mindspeed_ci_deps/Megatron-LM
-#     /mindspeed_ci_deps/MindSpeed-LLM
-#     /mindspeed_ci_deps/verl
-#     /home/models
+#   The CI image provides Megatron-LM at /mindspeed_ci_deps/Megatron-LM.
 #
 #   MindSpeed itself is NOT installed in the image; it comes
 #   from ${WORKSPACE}/CODE/ and is pip-installed at runtime.
@@ -38,12 +34,10 @@ export HCCL_CONNECT_TIMEOUT=1800
 export HCCL_EXEC_TIMEOUT=1800
 
 # --------------------------------------------------
-# Immutable dependency paths (provided by Docker image)
+# Core 0.18 dependencies
 # --------------------------------------------------
 MEGATRON_DIR="/mindspeed_ci_deps/Megatron-LM"
-MINDSPEED_LLM_DIR="/mindspeed_ci_deps/MindSpeed-LLM"
-VERL_DIR="/mindspeed_ci_deps/verl"
-MODELS_DIR="/home/models"
+CORE_BRANCH="core_r0.18.0"
 
 # --------------------------------------------------
 # Files / directories that trigger CI when changed
@@ -70,7 +64,6 @@ try_checkout_branch() {
 # --------------------------------------------------
 run_st() {
     local workspace="$1"
-    local branch="$2"
     local code_dir="${workspace}/CODE"
 
     # --- Ascend environment (external scripts may not be -u safe) ---
@@ -93,34 +86,22 @@ run_st() {
     export PYTHONPATH="${PYTHONPATH}:${code_dir}"
     cd "${workspace}"
 
-    # --- Legacy branch support: TransformerEngineNPU + MegatronAdaptor ---
-    if [ "$branch" == "core_r0.17.0" ] || [ "$branch" == "core_r0.18.0" ]; then
-        git clone https://gitcode.com/Ascend/TransformerEngineNPU.git
-        rm -rf TransformerEngineNPU/pyproject.toml
-        pip install -e TransformerEngineNPU -v
-        git clone https://gitcode.com/Ascend/MegatronAdaptor.git
-        cd MegatronAdaptor
-        git checkout "$branch"
-        pip install -e .
-        cd ..
-    fi
-
-    # --- Resolve Megatron-LM branch from README.md ---
-    checkout_lines="core_r0.18.0"
-    echo "Resolved Megatron-LM ref: ${checkout_lines}"
-    if [ -z "$checkout_lines" ]; then
-        echo "ERROR: No valid git checkout line found in README.md"
-        exit 1
-    fi
+    # --- Install TransformerEngineNPU and MegatronAdaptor ---
+    git clone https://gitcode.com/Ascend/TransformerEngineNPU.git
+    rm -rf TransformerEngineNPU/pyproject.toml
+    pip install -e TransformerEngineNPU -v
+    git clone https://gitcode.com/Ascend/MegatronAdaptor.git
+    cd MegatronAdaptor
+    git checkout "${CORE_BRANCH}"
+    pip install -e .
 
     # --- Prepare Megatron-LM ---
     cd "${workspace}"
     cp -rf "${MEGATRON_DIR}" ./
-    # Prepend the branch-checked-out Megatron to PYTHONPATH so subprocesses
-    # (e.g. verl Ray workers) resolve it instead of the image default (core_v0.12.1).
+    # Prefer the Core 0.18 checkout over the image default.
     export PYTHONPATH="$(pwd)/Megatron-LM:${PYTHONPATH}"
     cd Megatron-LM
-    try_checkout_branch "$checkout_lines"
+    try_checkout_branch "${CORE_BRANCH}"
 
     # --- Copy test suite from PR-merged code into Megatron-LM ---
     cp -r "${code_dir}/tests_extend" ./
@@ -133,78 +114,13 @@ run_st() {
     sed -i '1s|^|from __future__ import annotations\n|' megatron/core/dist_checkpointing/strategies/base.py
 
     # ============================================
-    # ST 1: Pretrain base
+    # ST: Pretrain base
     # ============================================
     echo "===== Running pretrain_base ST ====="
     bash ./tests_extend/system_tests/pretrain_base.sh
     if [ $? -ne 0 ]; then
         echo "ERROR: pretrain_base ST failed"
         return 1
-    fi
-
-    # ============================================
-    # ST 2: MindSpeed-LLM (DeepSeek) – skip on legacy branches
-    # ============================================
-    echo "Branch: $branch"
-    local skip_llm_branches=("26.0.0_core_r0.12.1" "core_r0.14.0" "core_r0.15.3" "core_r0.16.0" "core_r0.17.0" "core_r0.18.0")
-    local skip_llm=false
-    for skip in "${skip_llm_branches[@]}"; do
-        if [[ "$checkout_lines" == *"$skip"* ]] || [[ "$branch" == *"$skip"* ]]; then
-            skip_llm=true
-            break
-        fi
-    done
-
-    if [ "$skip_llm" = false ]; then
-        cp -rf "${MINDSPEED_LLM_DIR}/mindspeed_llm" ./
-        cp -rf "${MINDSPEED_LLM_DIR}/pretrain_gpt.py" pretrain_gpt_llm.py
-
-        echo "MindSpeed-LLM version info:"
-        cd "${MINDSPEED_LLM_DIR}"
-        git log -1
-        git branch
-        cd "${workspace}/Megatron-LM"
-
-        local commitId
-        commitId=$(git rev-parse --short=9 HEAD)
-        local megatron_id='1d462bd37'
-        echo "Megatron-LM commitId: $commitId"
-        if [ "$commitId" != "${megatron_id}" ]; then
-            echo "===== Running DeepSeek V3 pretrain ST ====="
-            bash ./tests_extend/system_tests/deepseek/pretrain_deepseek_v3_ptd_dualpipev.sh
-            if [ $? -ne 0 ]; then
-                echo "ERROR: DeepSeek V3 pretrain ST failed"
-                return 1
-            fi
-        fi
-    else
-        echo "Skipping MindSpeed-LLM ST for legacy branch"
-    fi
-
-    # ============================================
-    # ST 3: verl – skip on branches without args_utils.py or legacy
-    # ============================================
-    if [ -f "${code_dir}/mindspeed/args_utils.py" ] && \
-       [[ "$branch" != "core_r0.15.3" ]] && \
-       [[ "$branch" != "core_r0.17.0" ]] && \
-       [[ "$branch" != "core_r0.18.0" ]]; then
-        cd "${workspace}"
-        cp -rf "${VERL_DIR}" ./
-        cd verl
-        echo "===== Running verl ST ====="
-        echo "USE_DIST_CKPT=False MODEL_ID=${MODELS_DIR}/Qwen2.5-0.5B MODEL_PATH=${MODELS_DIR}/Qwen2.5-0.5B DIST_CKPT_PATH=${MODELS_DIR}/Qwen2.5-0.5B-dist/ HOME=${MODELS_DIR} bash tests/special_npu/run_qwen2_5_05b_grpo_mindspeed.sh"
-        USE_DIST_CKPT=False \
-            MODEL_ID="${MODELS_DIR}/Qwen2.5-0.5B" \
-            MODEL_PATH="${MODELS_DIR}/Qwen2.5-0.5B" \
-            DIST_CKPT_PATH="${MODELS_DIR}/Qwen2.5-0.5B-dist/" \
-            HOME="${MODELS_DIR}" \
-            bash tests/special_npu/run_qwen2_5_05b_grpo_mindspeed.sh
-        if [ $? -ne 0 ]; then
-            echo "ERROR: verl ST failed"
-            return 1
-        fi
-    else
-        echo "Skipping verl ST (args_utils.py absent or legacy branch)"
     fi
 }
 
@@ -225,7 +141,7 @@ cat "${WORKSPACE}/modify.txt"
 for pattern in "${TRIGGER_PATTERNS[@]}"; do
     if grep -q "${pattern}" "${WORKSPACE}/modify.txt"; then
         echo "CI triggered by change in: ${pattern}"
-        run_st "$WORKSPACE" "$branch"
+        run_st "$WORKSPACE"
         exit $?
     fi
 done
