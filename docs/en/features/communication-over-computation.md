@@ -12,7 +12,7 @@ By splitting computation and communication tasks into finer-grained subtasks to 
 
 #### Python Script Implementation
 
-Further split the tensor (into 2/4/8 parts), and use Python scripts to achieve parallelism between computation and communication for each sub-tensor, thereby increasing the utilization of computation and communication streams.
+Further split the Tensor (into 2/4/8 parts), and use Python scripts to achieve parallelism between computation and communication for each sub-tensor, thereby increasing the utilization of computation and communication streams.
 
 #### Fused Operator Implementation
 
@@ -43,7 +43,7 @@ Set `--use-ascend-coc` to enable the computation-communication parallelism featu
 
 ```shell
 --use-ascend-coc
---coc-parallel-num 2 # or 4, or 8r 8
+--coc-parallel-num 2 # or 4, or 8
 ```
 
 ### 2. Using the CoC feature enabled by fused operators
@@ -66,15 +66,15 @@ The environment variable for the fused operator has a higher priority, meaning t
 You can customize the `coc_cfgs` dictionary in `mindspeed/core/tensor_parallel/lcal_coc/user_config.py` to customize part of the CoC configuration.
 
 Only applicable to the CoC enabled through Python scripts.
-'matmul_soc_friendly': Whether to perform transpose/padding operations on the input matmul tensors so that they enter the Matmul operator with an NPU-friendly shape, thereby achieving a certain performance gain. Defaults to True;
+'matmul_soc_friendly': Whether to perform transpose/padding operations on the input matmul tensors so that they enter the Matmul operator with an NPU-friendly shape, thereby achieving a certain performance gain. Defaults to True.
 'customized_coc': Customizes the number of COC splits for matmul of a specified shape. Defaults to `{}`. If you need to set the number of CoC splits for a matmul of a specified shape to 1 (disable COC) or a value different from `coc-parallel-num`, you can follow this example:
 'customized_coc': {"[16384, 5120, 1920]": 8, "[16384, 1920, 5120]": 1}
 
 Applicable only to the CoC enabled through fused operators:
-'enable_coc_in_column_backward': Whether to use COC in the backward pass of `ColumnParallelLinear` (the backward pass of `ColumnParallelLinear` inherently contains non-interdependent CoC), defaults to `False`;
+'enable_coc_in_column_backward': Whether to use COC in the backward pass of `ColumnParallelLinear` (the backward pass of `ColumnParallelLinear` inherently contains non-interdependent CoC), defaults to `False`.
 
 Applicable to both the script implementation and the fused operator implementation:
-'recompute_all_gather': Whether to recompute all-gather in the backward pass of `ColumnParallelLinear`, defaults to True. If set to `False`, the all-gather result from the forward pass will be saved for the backward pass, which reduces backward computation time but increases peak memory usage during training;
+'recompute_all_gather': Whether to recompute all-gather in the backward pass of `ColumnParallelLinear`, defaults to True. If set to `False`, the all-gather result from the forward pass will be saved for the backward pass, which reduces backward computation time but increases peak memory usage during training.
 
 ## Effects
 

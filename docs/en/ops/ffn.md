@@ -6,7 +6,7 @@ npu_ffn(Tensor x, Tensor weight1, Tensor weight2, str activation, *, Tensor? exp
         Tensor? antiquant_scale2=None, Tensor? antiquant_offset1=None, Tensor? antiquant_offset2=None,
         int? inner_precise=None, ScalarType? output_dtype=None) -> Tensor
 
-Computation Logic:
+Computation logic:
 
   - **Non-quantized scenario:**
 
@@ -29,91 +29,93 @@ Computation Logic:
 **Note:**
   When the activation layer is geglu/swiglu/reglu, performance enablement must meet threshold requirements. That is, the FFN fusion operator can only be attempted for use cases where the vector time of the small operators corresponding to the FFN structure in the entire network is 30us and accounts for more than 10%; or, when the performance of the small operators is unknown, try enabling FFN, and if performance degrades, do not enable FFN.
 
-## Non-quantized scenario
+## Non-Quantized Scenario
 
 Input:
 
-- x: required input, the input x in the formula, data type int8, float16, bfloat16, supports input with a minimum of 2 dimensions [M, K1] and a maximum of 8 dimensions
-- weight1: required input, the expert weight data, W1 in the formula, data type int4, int8, float16, bfloat16, input when there is an expert and when no expert is [E, K1, N1]/[K1, N1] respectively
-- weight2: required input, the expert weight data, W2 in the formula, data type int4, int8, float16, bfloat16, input when there is an expert and when no expert is [E, K2, N2]/[K2, N2] respectively
+- x: Required. The input tensor, corresponding to x in the formula. Data types: int8, float16, bfloat16. Supported shapes: a minimum of 2 dimensions [M, K1] and a maximum of 8 dimensions.
+- weight1: Required. Expert weight data, corresponding to W1 in the formula. Data types: int4, int8, float16, bfloat16. Shape: [E, K1, N1] with experts and [K1, N1] without experts.
+- weight2: Required. Expert weight data, corresponding to W2 in the formula. Data types: int4, int8, float16, bfloat16. Shape: [E, K2, N2] with experts and [K2, N2] without experts.
     **Note:**
-    M represents the number of tokens, corresponding to BS in transform (B (Batch) represents the batch size of input samples, S (Seq-Length) represents the sequence length of input samples); K1 represents the input channel of the first group of matmul, corresponding to H (Head-Size) in transform, which represents the hidden size; N1 represents the output channel of the first group of matmul; K2 represents the input channel of the second group of matmul; N2 represents the output channel of the second group of matmul, corresponding to H in transform; E represents the number of experts in the scenario with expert.
-- activation: required input, represents the activation function used, activation in the formula, currently supported: fastgelu/gelu/relu/silu and geglu/swiglu/reglu
-- expert_tokens: optional input, data type int64
-- expert_tokens_index: optional input, data type int64
+    M is the number of tokens, corresponding to BS in the Transformer (B (Batch) is the batch size of input samples, and S (Seq-Length) is the sequence length of input samples). K1 is the number of input channels of the first matmul, corresponding to H (Head-Size) in the Transformer, that is, the hidden size. N1 is the number of output channels of the first matmul. K2 is the number of input channels of the second matmul. N2 is the number of output channels of the second matmul, corresponding to H in the Transformer. E is the number of experts in expert scenarios.
+- activation: Required. The activation function to use, corresponding to activation in the formula. Supported values: fastgelu, gelu, relu, silu, geglu, swiglu, reglu.
+- expert_tokens: Optional. Number of tokens for each expert. Data type: int64.
+- expert_tokens_index: Optional. Alternative to expert_tokens, representing the token index of each expert. Data type: int64.
     **Note:**
-    expert_tokens and expert_tokens_index cannot be simultaneously input.
-    If not empty, expert_tokens and expert_tokens_index support a max length of 256.
-- bias1: optional input, weight data correction value, b1 in the formula, data type int32, float16, float32, input when there is an expert/scenario with expert is [E, N1]/[N1] respectively
-- bias2: optional input, weight data correction value, b2 in the formula, data type int32, float16, float32, input when there is an expert/scenario with expert is [E, N2]/[N2] respectively
-- inner_precise: optional input, indicates high-precision or high-performance selection, supported data type int64, this parameter only takes effect for float16, bfloat16 and int8 have no distinction between high precision and high performance.
-    - when inner_precise is 0, it indicates enabling high-precision mode, and the operator internal uses float32 data type for computation
-    - when inner_precise is 1, it indicates high performance mode
+    expert_tokens and expert_tokens_index cannot be used at the same time.
+    If not empty, each of them supports a maximum length of 256.
+- bias1: Optional. Bias correction value, corresponding to b1 in the formula. Data types: int32, float16, float32. Shape: [E, N1] with experts and [N1] without experts.
+- bias2: Optional. Bias correction value, corresponding to b2 in the formula. Data types: int32, float16, float32. Shape: [E, N2] with experts and [N2] without experts.
+- inner_precise: Optional. Selects between the high-precision and high-performance modes. Data type: int64. This parameter takes effect only for float16; bfloat16 and int8 do not distinguish between the high-precision and high-performance modes.
+    - When inner_precise is 0, the high-precision mode is enabled, and the operator internally uses float32 for computation.
+    - When inner_precise is 1, the high-performance mode is enabled.
 
 Output:
 
-- y: required output, data type float16, bfloat16
+- y: Required output. Data types: float16, bfloat16.
 
-## Quantized scenario
+## Quantized Scenario
 
 Input:
 
-- x: required input, input x in the formula, data type int8, float16, bfloat16, supports input with a minimum of 2 dimensions [M, K1] and a maximum of 8 dimensions
-- weight1: required input, expert weight data, W1 in the formula, data type int4, int8, float16, bfloat16, input when there is/no expert is [E, K1, N1]/[K1, N1] respectively
-- weight2: required input, expert weight data, W2 in the formula, data type int4, int8, float16, bfloat16, input when there is/no expert is [E, K2, N2]/[K2, N2] respectively
+- x: Required. The input tensor, corresponding to x in the formula. Data types: int8, float16, bfloat16. Supported shapes: a minimum of 2 dimensions [M, K1] and a maximum of 8 dimensions.
+- weight1: Required. Expert weight data, corresponding to W1 in the formula. Data types: int4, int8, float16, bfloat16. Shape: [E, K1, N1] with experts and [K1, N1] without experts.
+- weight2: Required. Expert weight data, corresponding to W2 in the formula. Data types: int4, int8, float16, bfloat16. Shape: [E, K2, N2] with experts and [K2, N2] without experts.
     **Note:**
-    M represents the number of tokens, corresponding to BS in transform (B (Batch) represents the batch size of input samples, S (Seq-Length) represents the sequence length of input samples); K1 represents the input channel of the first group of matmul, corresponding to H (Head-Size) in transform, which represents the hidden size; N1 represents the output channel of the first group of matmul; K2 represents the input channel of the second group of matmul; N2 represents the output channel of the second group of matmul, corresponding to H in transform; E represents the number of experts in the scenario with expert.
-- activation: required input, represents the activation function used, activation in the formula, currently supported are fastgelu/gelu/relu/silu and geglu/swiglu/reglu
-- expert_tokens: optional input, data type int64
-- expert_tokens_index: optional input, data type int64
+    M is the number of tokens, corresponding to BS in the Transformer (B (Batch) is the batch size of input samples, and S (Seq-Length) is the sequence length of input samples). K1 is the number of input channels of the first matmul, corresponding to H (Head-Size) in the Transformer, that is, the hidden size. N1 is the number of output channels of the first matmul. K2 is the number of input channels of the second matmul. N2 is the number of output channels of the second matmul, corresponding to H in the Transformer. E is the number of experts in expert scenarios.
+- activation: Required. The activation function to use, corresponding to activation in the formula. Supported values: fastgelu, gelu, relu, silu, geglu, swiglu, reglu.
+- expert_tokens: Optional. Number of tokens for each expert. Data type: int64.
+- expert_tokens_index: Optional. Alternative to expert_tokens, representing the token index of each expert. Data type: int64.
     **Note:**
-    expert_tokens and expert_tokens_index cannot be simultaneously input.
-    If not empty, expert_tokens and expert_tokens_index support a max length of 256.
-- bias1: optional input, weight data correction value, b1 in the formula, data type int32, float16, float32, input when there is an expert / when no expert is [E, N1] / [N1] respectively
-- bias2: optional input, weight data correction value, b2 in the formula, data type int32, float16, float32, input when there is an expert / when no expert is [E, N2] / [N2] respectively
-- scale: optional input, quantization parameter, quantization scaling coefficient, data type float32, under per-tensor the input is a one-dimensional vector in both scenarios with expert and when no expert, and the number of input elements when there is an expert / when no expert is [E] / [1] respectively; under per-channel the input is a two-dimensional vector / one-dimensional vector in scenarios with expert / when no expert, and the number of input elements when there is an expert / when no expert is [E, N1] / [N1] respectively
-- offset: optional input, quantization parameter, quantization offset, data type float32, one-dimensional vector, number of input elements when no expert/scenario with expert is [1]/[E] respectively
-- deq_scale1: optional input, quantization parameter, dequantization scaling factor for the first group of matmul, data types uint64, int64, float32, bfloat16, input when no expert/scenario with expert is [N1]/[E, N1] respectively
-- deq_scale2: optional input, quantization parameter, dequantization scaling factor for the second group of matmul, data types uint64, int64, float32, bfloat16, input when no expert/scenario with expert is [N2]/[E, N2] respectively
-- inner_precise: optional input, represents high-precision or high-performance selection, supported data type int64, this parameter only takes effect for float16, bfloat16 and int8 have no distinction between high precision and high performance.
-    - when inner_precise is 0, it indicates enabling high-precision mode, and the operator internal uses float32 data type for computation
-    - When inner_precise is 1, it indicates high performance
-- output_dtype: optional input, represents the data type of output y. When empty, the data type of output y is float16; if not empty, supports float16, bfloat16
+    expert_tokens and expert_tokens_index cannot be used at the same time.
+    If not empty, each of them supports a maximum length of 256.
+- bias1: Optional. Bias correction value, corresponding to b1 in the formula. Data types: int32, float16, float32. Shape: [E, N1] with experts and [N1] without experts.
+- bias2: Optional. Bias correction value, corresponding to b2 in the formula. Data types: int32, float16, float32. Shape: [E, N2] with experts and [N2] without experts.
+- scale: Optional. Quantization parameter: the quantization scaling factor. Data type: float32.
+    - Per-tensor mode: a one-dimensional tensor with [E] elements when experts are used and [1] element when no expert is used.
+    - Per-channel mode: a two-dimensional tensor [E, N1] when experts are used and a one-dimensional tensor [N1] when no expert is used.
+- offset: Optional. Quantization parameter: the quantization offset. Data type: float32. A one-dimensional tensor with [E] elements when experts are used and [1] element when no expert is used.
+- deq_scale1: Optional. Quantization parameter: the dequantization scaling factor for the first matmul. Data types: uint64, int64, float32, bfloat16. Shape: [E, N1] with experts and [N1] without experts.
+- deq_scale2: Optional. Quantization parameter: the dequantization scaling factor for the second matmul. Data types: uint64, int64, float32, bfloat16. Shape: [E, N2] with experts and [N2] without experts.
+- inner_precise: Optional. Selects between the high-precision and high-performance modes. Data type: int64. This parameter takes effect only for float16; bfloat16 and int8 do not distinguish between the high-precision and high-performance modes.
+    - When inner_precise is 0, the high-precision mode is enabled, and the operator internally uses float32 for computation.
+    - When inner_precise is 1, the high-performance mode is enabled.
+- output_dtype: Optional. Data type of the output y. If not specified, y is of the float16 type; otherwise, float16 and bfloat16 are supported.
 
 Output:
 
-- y: required output, data type float16, bfloat16
+- y: Required output. Data types: float16, bfloat16.
 
-## Fake-quantized scenario
+## Fake-Quantized Scenario
 
 Input:
 
-- x: required input, input x in the formula, data type int8, float16, bfloat16, supports input with a minimum of 2 dimensions [M, K1] and a maximum of 8 dimensions
-- weight1: required input, expert weight data, W1 in the formula, data type int4, int8, float16, bfloat16, input when no expert/scenario with expert is [E, K1, N1]/[K1, N1] respectively
-- weight2: required input, expert weight data, W2 in the formula, data type int4, int8, float16, bfloat16, input when no expert/scenario with expert is [E, K2, N2]/[K2, N2] respectively
+- x: Required. The input tensor, corresponding to x in the formula. Data types: int8, float16, bfloat16. Supported shapes: a minimum of 2 dimensions [M, K1] and a maximum of 8 dimensions.
+- weight1: Required. Expert weight data, corresponding to W1 in the formula. Data types: int4, int8, float16, bfloat16. Shape: [E, K1, N1] with experts and [K1, N1] without experts.
+- weight2: Required. Expert weight data, corresponding to W2 in the formula. Data types: int4, int8, float16, bfloat16. Shape: [E, K2, N2] with experts and [K2, N2] without experts.
     **Note:**
-    M represents the number of tokens, corresponding to BS in transform (B (Batch) represents the batch size of input samples, S (Seq-Length) represents the sequence length of input samples); K1 represents the input channel of the first matmul, corresponding to H (Head-Size) in transform, which represents the hidden size; N1 represents the output channel of the first matmul; K2 represents the input channel of the second matmul; N2 represents the output channel of the second matmul, corresponding to H in transform; E represents the number of experts in the scenario with expert.
-- activation: Required input, represents the activation function used, activation in the formula, currently supported: fastgelu/gelu/relu/silu and geglu/swiglu/reglu
-- expert_tokens: Optional input, represents the number of tokens for each expert, data type int64
-- expert_tokens_index: Optional input, represents the number of tokens for each expert, data type int64
+    M is the number of tokens, corresponding to BS in the Transformer (B (Batch) is the batch size of input samples, and S (Seq-Length) is the sequence length of input samples). K1 is the number of input channels of the first matmul, corresponding to H (Head-Size) in the Transformer, that is, the hidden size. N1 is the number of output channels of the first matmul. K2 is the number of input channels of the second matmul. N2 is the number of output channels of the second matmul, corresponding to H in the Transformer. E is the number of experts in expert scenarios.
+- activation: Required. The activation function to use, corresponding to activation in the formula. Supported values: fastgelu, gelu, relu, silu, geglu, swiglu, reglu.
+- expert_tokens: Optional. Number of tokens for each expert. Data type: int64.
+- expert_tokens_index: Optional. Alternative to expert_tokens, representing the token index of each expert. Data type: int64.
     **Note:**
-    expert_tokens and expert_tokens_index cannot be simultaneously input.
-    If not empty, expert_tokens and expert_tokens_index support a max length of 256.
-- bias1: Optional input, weight data correction value, b1 in the formula, data type int32, float16, float32, input when there is no expert/scenario with expert is [N1]/[E, N1] respectively
-- bias2: optional input, weight data correction value, b2 in the formula, data type int32, float16, float32, input when there is/no expert is [E, N2]/[N2] respectively
-- antiquant_scale1: optional input, fake-quantization parameter, scaling factor of the first group of matmul, data type float16, bfloat16, input when there is/no expert under per-channel is [E, N1]/[N1] respectively, input when there is/no expert under per-in-group is [E, G, N1]/[G, N1] respectively
-- antiquant_scale2: optional input, fake-quantization parameter, scaling factor of the second group of matmul, data type float16, bfloat16, input when there is/no expert under per-channel is [E, N2]/[N2] respectively, input when there is/no expert under per-in-group is [E, G, N2]/[G, N2] respectively
-- antiquant_offset1: optional input, fake-quantization parameter, offset of the first group of matmul, data type float16, bfloat16, input when there is/no expert under per-channel is [E, N1]/[N1] respectively, input when there is/no expert under per-in-group is [E, G, N1]/[G, N1] respectively
-- antiquant_offset2: optional input, fake-quantization parameter, offset of the second group of matmul, data type float16, bfloat16, input when there is/no expert under per-channel is [E, N2]/[N2] respectively, input when there is/no expert under per-in-group is [E, G, N2]/[G, N2] respectively
+    expert_tokens and expert_tokens_index cannot be used at the same time.
+    If not empty, each of them supports a maximum length of 256.
+- bias1: Optional. Bias correction value, corresponding to b1 in the formula. Data types: int32, float16, float32. Shape: [E, N1] with experts and [N1] without experts.
+- bias2: Optional. Bias correction value, corresponding to b2 in the formula. Data types: int32, float16, float32. Shape: [E, N2] with experts and [N2] without experts.
+- antiquant_scale1: Optional. Fake-quantization parameter: the scaling factor for the first matmul. Data types: float16, bfloat16. Per-channel mode: [E, N1] with experts and [N1] without experts. Per-in-group mode: [E, G, N1] with experts and [G, N1] without experts.
+- antiquant_scale2: Optional. Fake-quantization parameter: the scaling factor for the second matmul. Data types: float16, bfloat16. Per-channel mode: [E, N2] with experts and [N2] without experts. Per-in-group mode: [E, G, N2] with experts and [G, N2] without experts.
+- antiquant_offset1: Optional. Fake-quantization parameter: the offset for the first matmul. Data types: float16, bfloat16. Per-channel mode: [E, N1] with experts and [N1] without experts. Per-in-group mode: [E, G, N1] with experts and [G, N1] without experts.
+- antiquant_offset2: Optional. Fake-quantization parameter: the offset for the second matmul. Data types: float16, bfloat16. Per-channel mode: [E, N2] with experts and [N2] without experts. Per-in-group mode: [E, G, N2] with experts and [G, N2] without experts.
     **Note:**
-    G represents the number of groups for antiquantOffsetOptional and antiquantScaleOptional in the fake-quantized per-in-group scenario.
-- inner_precise: optional input, represents high-precision or high-performance selection, data type supports int64, this parameter only takes effect for float16; bfloat16 and int8 have no distinction between high precision and high performance.
-    - When inner_precise is 0, it indicates enabling high-precision mode, and the operator internal uses float32 data type for computation
-    - When inner_precise is 1, it indicates high performance mode
+    G is the number of groups of the antiquantOffsetOptional and antiquantScaleOptional parameters in the per-in-group fake-quantized scenario.
+- inner_precise: Optional. Selects between the high-precision and high-performance modes. Data type: int64. This parameter takes effect only for float16; bfloat16 and int8 do not distinguish between the high-precision and high-performance modes.
+    - When inner_precise is 0, the high-precision mode is enabled, and the operator internally uses float32 for computation.
+    - When inner_precise is 1, the high-performance mode is enabled.
 
 Output:
 
-- y: required output, data type float16, bfloat16
+- y: Required output. Data types: float16, bfloat16.
 
 ## Constraints
 
@@ -133,7 +135,7 @@ Output:
     - y is float16, x is float16, bias is float16, antiquantScale is float16, antiquantOffset is float16, and weight supports data types int8 and int4.
     - y is bfloat16, x is bfloat16, bias is float32, antiquantScale is bfloat16, antiquantOffset is bfloat16, and weight supports data types int8 and int4.
 - When the data type of weight1/weight2 is int4, the last dimension of its shape must be an even number.
-- In the fake-quantized scenario, under per-in-group, K1 in antiquantScale1 and antiquantOffset1 must be divisible by the number of groups G, and K2 in antiquantScale2 and antiquantOffset2 must be divisible by the number of groups G.
+- In the fake-quantized scenario, under per-in-group, K1 in antiquantScale1 and antiquantOffset1 must be divisible by the group count G, and K2 in antiquantScale2 and antiquantOffset2 must be divisible by the group count G.
 - In the fake-quantized scenario, under per-in-group, only scenarios where weight is of int4 data type are currently supported.
 - In the bfloat16 non-quantized scenario, the inner_precise parameter can only be configured as 0; in the float16 non-quantized scenario, it can be configured as 0 or 1; in quantized or fake-quantized scenarios, both 0 and 1 can be configured, but the configuration does not take effect.
 

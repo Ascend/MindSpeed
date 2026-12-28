@@ -53,7 +53,7 @@ python ./preprocess_data.py \
 - `input`: You can directly input a dataset directory or a specific file. If it is a directory, all files will be processed. Supported formats include `.parquet`, `.csv`, `.json`, `.jsonl`, `.txt`, and `.arrow`. The data format within the same folder must remain consistent.
 - `handler-name`: The current pre-training defaults to using `GeneralPretrainHandler`, which supports the pre-training data style and extracts the `text` column from the data. The format is as follows:
 
-    ```shell
+    ```json
     [
         {"text": "document"},
         {"other keys": "optional content"}
@@ -76,7 +76,7 @@ The effect after enabling the `append-eod` and `pad-to-multiple-of` parameters i
 
 The processing results of the pre-training data are as follows:
 
-```shell
+```text
 ./dataset/alpaca_llama2_7b_text_document.bin
 ./dataset/alpaca_llama2_7b_text_document.idx
 ```
@@ -86,8 +86,8 @@ During pre-training, simply pass the dataset path `--data-path` parameter as `./
 ## Application Scenario
 
 The pack mode dataset is generally used in EOD Reset training scenarios:
-(1) Enable the `--reset-attention-mask` option
-(2) Use the `--reset-position-ids` option to indicate whether position encoding is reset
+(1) Enable the `--reset-attention-mask` option.
+(2) Use the `--reset-position-ids` option to indicate whether position encoding is reset.
 (3) When CP=1, `--attention-mask-type` can be `causal` or `general`; when CP>1, only `p2p/all_gather + causal` is supported, and `--transformer-impl transformer_engine --variable-seq-lengths --micro-batch-size 1` must be set.
 
 In the EOD Reset scenario with CP>1 and `--cp-comm-type p2p --attention-mask-type causal`, the `pad-to-multiple-of` parameter in preprocessing can be used to reduce online padding:

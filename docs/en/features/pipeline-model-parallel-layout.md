@@ -77,7 +77,7 @@ If only PP is used without VPP, the number of stages in the layout should equal 
 --num-layers 8
 ```
 
-## Using with `--moe-fb-overlap`
+## Using with --moe-fb-overlap
 
 When `--pipeline-model-parallel-layout` and `--moe-fb-overlap` are enabled at the same time, MindSpeed uses layout-aware VPP scheduling logic and supports inconsistent decoder layer counts across different chunks on the same rank. In this scenario, forward-backward overlap is executed according to the actual number of layer graphs of the current forward chunk and backward chunk; when the layer counts on the two sides differ, overlap is first performed on the pairable layers, and then the remaining layers are processed.
 

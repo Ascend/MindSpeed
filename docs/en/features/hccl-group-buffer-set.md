@@ -19,7 +19,7 @@ This feature can be enabled in scenarios where memory is insufficient and memory
 `--hccl-group-buffer-adaptive`
 **Note:**
   * When this feature is enabled, the buffer sizes for TP, CP, and PP communication groups are adaptively set.
-    * For EP communication groups (such as exp, tp_exp, tp), users can specify the coefficient --hccl-ep-group-buffer-adaptive-factor based on the MoE load imbalance degree of the current model to obtain an appropriate communication domain buffer. This coefficient represents the current load imbalance degree. For example, setting --hccl-ep-group-buffer-adaptive-factor to 1 indicates the buffer size required under load balancing conditions; setting it to n indicates that the current buffer size is n times that under load balancing conditions. Setting n too large may cause OOM.
+    * For EP communication groups (such as exp, tp_exp, tp), users can specify the coefficient `--hccl-ep-group-buffer-adaptive-factor` based on the MoE load imbalance degree of the current model to obtain an appropriate communication domain buffer. This coefficient represents the current load imbalance degree. For example, setting `--hccl-ep-group-buffer-adaptive-factor` to `1` indicates the buffer size required under load balancing conditions; setting it to `n` indicates that the current buffer size is `n` times that under load balancing conditions. Setting `n` too large may cause OOM.
 
     * The communication groups currently supported by auto-configuration are as follows:
 [ "cp", "mp", "mp_exp", "tp", "pp", "tp_cp", "tp_exp", "exp", "pp_new_stream", "cp2", "cp_ulysses", "cp_ring", "cp_ring_intra","cp_ring_intra_overlap"]
@@ -40,4 +40,4 @@ For Llama models, enabling the adaptive scheme can save memory without performan
 
 ## Usage Constraints
 
-This feature requires PTA:FrameworkPTAdapter 7.0.RC1.B020 and later versions (including this version).
+This feature requires TorchNPU:FrameworkPTAdapter 7.0.RC1.B020 and later versions (including this version).

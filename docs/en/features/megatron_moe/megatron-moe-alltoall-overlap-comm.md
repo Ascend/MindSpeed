@@ -1,5 +1,7 @@
 # Communication Overlap for Megatron MoE AlltoAll Dispatcher
 
+This document introduces the communication overlap feature for the Megatron MoE AlltoAll dispatcher, which interleaves EP communication with computation to improve model training performance, and applies to training scenarios that use the megatron-moe dropless branch.
+
 ## Background and Challenges
 
 In MoE, a large amount of EP communication is not overlapped with computation, accounting for a significant proportion of end-to-end time. This overhead can be reduced by interleaving communication with computation, thereby improving model training performance.

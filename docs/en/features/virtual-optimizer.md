@@ -40,7 +40,7 @@ The following diagram provides a comparative illustration:
 
 When you need to swap the memory of the optimizer section, there are several scenarios:
 
-1. If you want to swap all first-order and second-order momentums, you can specify `--virtual-optimizer all`.
+1. If you want to swap all first-order and second-order momentum, you can specify `--virtual-optimizer all`.
 2. If you want each PP stage to swap the same amount of memory (for example, you want each stage to swap 2 GB of memory), you can specify `--virtual-optimizer 2.0`.
 3. If you want each PP stage to swap different amounts of memory (assuming there are four PP stages, and you want to swap 6, 5, 4, and 3 GB of memory respectively), you can specify `--virtual-optimizer 6 5 4 3`.
 

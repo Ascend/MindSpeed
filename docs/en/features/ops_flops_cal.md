@@ -6,7 +6,7 @@ MFU for large models is currently calculated by dividing the framework-printed T
 
 ## Solution
 
-We provide the API that counts the floating-point operations (FLOPs) of all MatMul-related operators. It also supports counting total FLOPs for forward/backward passes and recomputation during training.
+We provide the API that counts the floating-point operations (FLOPS) of all MatMul-related operators. It also supports counting total FLOPS for forward/backward passes and recomputation during training.
 
 ### Approach
 

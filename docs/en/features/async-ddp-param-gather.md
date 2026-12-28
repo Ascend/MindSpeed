@@ -8,22 +8,22 @@ Large-model training widely adopts data parallelism. In the gradient update phas
 
 To address this issue, we introduce a parallel execution strategy that overlaps computation and communication using pipelining.
 
-### a. Enable only the distributed optimizer `--use-distributed-optimizer`
+### a. Enable only the distributed optimizer --use-distributed-optimizer
 
 After the forward and backward computations are completed, an independent communication phase will take place, including gradient reduce-scatter, weight computation, and weight all-gather, as shown in the figure below. After obtaining the updated weights, the system will enter the next round of forward computation.
 <p align="center"> <img src="../figures/async_ddp_param_gather_a_en.png" height="350px" width="880px"></p>
 
-### b. Enable both the distributed optimizer and gradient communication overlapping, `--use-distributed-optimizer` and `--overlap-grad-reduce`
+### b. Enable both the distributed optimizer and gradient communication overlapping, --use-distributed-optimizer and --overlap-grad-reduce
 
 When enabling `--use-distributed-optimizer` and `--overlap-grad-reduce` simultaneously, the execution flow is shown in the figure below. The gradient reduce-scatter process is parallelized with the backward computation process, thereby avoiding additional reduce-scatter time and significantly improving the parallel efficiency of computation and communication, as shown in the figure below.
 <p align="center"> <img src="../figures/async_ddp_param_gather_b_en.png" height="350px" width="880px"></p>
 
-### c. Enable the distributed optimizer, gradient communication overlapping, and parameter aggregation overlapping, `--use-distributed-optimizer`, `--overlap-grad-reduce`, and `--overlap-param-gather`
+### c. Enable the distributed optimizer, gradient communication overlapping, and parameter aggregation overlapping, --use-distributed-optimizer, --overlap-grad-reduce, and --overlap-param-gather
 
 With `--use-distributed-optimizer` and `--overlap-grad-reduce` enabled, further enabling `--overlap-param-gather` results in the execution flow shown below. The all-gather process for weights is parallelized with the forward computation of the next iteration, thereby saving the time of a separate all-gather process.
 <p align="center"> <img src="../figures/async_ddp_param_gather_c_en.png" height="350px" width="880px"></p>
 
-A comparison of the above flows reveals that after enabling --overlap-param-gather, communication and computation are fully parallelized, greatly improving computation-communication parallel efficiency and thus enhancing model training efficiency.
+A comparison of the above flows reveals that after enabling `--overlap-param-gather`, communication and computation are fully parallelized, greatly improving computation-communication parallel efficiency and thus enhancing model training efficiency.
 
 ## Application Scenario
 
@@ -50,7 +50,7 @@ The time required for a single iteration is reduced because computation and comm
 * Optimized resource usage
 Ensures that computing resources and communication bandwidth are utilized more efficiently. Traditional synchronization methods may leave computing nodes idle while waiting for other nodes to complete communication; this technique keeps hardware resources almost constantly active, greatly reducing idle waste caused by synchronization barriers.
 
-According to actual test data, when training a large language model such as LLAMA2 70B, applying the weight update communication overlap technique improved end-to-end performance by 3.4%.
+According to actual test data, when training a large language model such as Llama 2 70B, applying the weight update communication overlap technique improved end-to-end performance by 3.4%.
 
 ## Notes
 

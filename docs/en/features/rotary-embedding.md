@@ -17,7 +17,7 @@ Applicable to model architectures that use Rotary Embedding as the position enco
 ## Usage
 
 * Ensure the following parameters are set in the model configuration:
-`--position-embedding-type  rope`
+`--position-embedding-type rope`
 
 * RoPE fusion is enabled by default; use `--no-rope-fusion` to disable it. Non-RoPE position encoding disables the fusion. EOD Reset disables the fusion.
 

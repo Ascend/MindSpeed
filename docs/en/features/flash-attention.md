@@ -1,4 +1,4 @@
-# Flash attention 
+# Flash Attention
 
 ## Background and Challenges
 
@@ -6,9 +6,9 @@ In the field of deep learning, Transformer models are widely used in various dom
 
 ## Solution
 
-To overcome the above challenges, Flash Attention technology was introduced. Flash Attention is an efficient attention mechanism designed to significantly reduce the computation time and memory overhead of Transformer models when processing long sequences while maintaining model performance. The key to accelerating attention lies in optimizing IO memory access, i.e., reducing the number of read/write operations on on-chip memory.
+To overcome the above challenges, Flash Attention technology was introduced. Flash Attention is an efficient attention mechanism designed to significantly reduce the computation time and memory overhead of Transformer models when processing long sequences while maintaining model performance. The key to accelerating attention lies in optimizing I/O memory access, i.e., reducing the number of read/write operations on on-chip memory.
 
-Flash Attention is an exact attention method that optimizes IO memory access overhead. Its principle is shown in Figure 1. It reduces the number of memory reads/writes between high-bandwidth memory (on-chip memory) and SRAM through techniques such as Tiling, recomputation, and Kernel Fusion. The NPU side provides the same solution. For the detailed interface and usage instructions of this fusion operator, see the fusion_attention interface in the fusion operator API list.
+Flash Attention is an exact attention method that optimizes I/O memory access overhead. Its principle is shown in Figure 1. It reduces the number of memory reads/writes between high-bandwidth memory (on-chip memory) and SRAM through techniques such as Tiling, recomputation, and Kernel Fusion. The NPU side provides the same solution. For the detailed interface and usage instructions of this fusion operator, see the fusion_attention interface in the fusion operator API list.
 
 * Tiling: Uses faster SRAM instead of on-chip memory. However, SRAM has limited memory capacity and cannot complete the full attention computation for all data at once, so block-wise computation is required.
 * Recomputation: Discards intermediate results from being written back and recomputes them when needed, trading computation for memory access.

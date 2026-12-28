@@ -4,31 +4,31 @@
 
 Inputs:
 
-- x: Required Input, data type float16, bfloat16, float32
-- gamma: Required Input, data type float16, bfloat16, float32
+- x: Required input. Data types: float16, bfloat16, float32.
+- gamma: Required input. Data types: float16, bfloat16, float32.
 
 Outputs:
 
-- rstd: Intermediate variable, data type float32
-- out: Required Output, data type float16, bfloat16, float32
+- rstd: Intermediate variable. Data type: float32.
+- out: Required output. Data types: float16, bfloat16, float32.
 
 Attributes:
 
-- epsilon: Optional attribute, data type float, defaults to 1e-6.
+- epsilon: Optional attribute. Data type: float. Default: 1e-6.
 
 ## Backward API
 
 Inputs:
 
-- dy: Required Input, data type float16, bfloat16, float32
-- x: Required Input, data type float16, bfloat16, float32
-- rstd: Required Input, data type float32
-- gamma: Required input, data type float16, bfloat16, float32
+- dy: Required input. Data types: float16, bfloat16, float32.
+- x: Required input. Data types: float16, bfloat16, float32.
+- rstd: Required input. Data type: float32.
+- gamma: Required input. Data types: float16, bfloat16, float32.
 
 Outputs:
 
-- dx: Required output, data type float16, bfloat16, float32
-- dgamma: Required output, data type float32
+- dx: Required output. Data types: float16, bfloat16, float32.
+- dgamma: Required output. Data type: float32.
 
 ## Example
 

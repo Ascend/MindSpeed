@@ -6,7 +6,7 @@ In the current post-training scenario using the verl + Megatron backend, saving 
 
 ## Solution
 
-To address the above issue, the most time-consuming validation logic in native Megatron and Torch has been skipped. Users can control whether to skip this validation to accelerate checkpoint loading and saving through a parameter.
+To address the above issue, the time-consuming validation logic in native Megatron and Torch has been skipped. Users can control whether to skip this validation to accelerate checkpoint loading and saving through a parameter.
 
 ## Application Scenario
 

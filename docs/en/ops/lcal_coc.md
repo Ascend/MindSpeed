@@ -2,7 +2,7 @@
 
 ## Note
 
-This API is supported by Atlas A2/A3 training products, and not supported by Ascend 950 products.
+This API is supported by Atlas A2/A3 training products, and not supported by Ascend 950PR&950DT products.
 
 ## matmul_all_reduce
 
@@ -14,7 +14,7 @@ coc_ops.matmul_all_reduce(input1, input2, output, bias)
 
 ### Function
 
-This interface performs a Matmul operation on the input left and right matrices, performs All-Reduce communication on the result, and finally adds a bias (if the bias is not None). The final result is assigned to the output memory region.
+This interface performs a Matmul operation on the input left and right matrices, performs All-Reduce communication on the result, and finally adds a bias (if bias is not None). The final result is assigned to the output memory region.
 
 ### Input/Output
 
@@ -22,16 +22,16 @@ Assume the shapes corresponding to the Matmul operation are [m, k] and [k, n]:
 
 Input:
 
-- input1: Left Matrix (required input, data type float16/bfloat16, shape supports only two dimensions, no transpose, [m, k]);
-- input2: Right Matrix (required input, data type float16/bfloat16, shape supports only two dimensions, transpose supported, [k, n]/[n, k]);
-- output: Output Matrix, requires pre-allocated memory as an interface input (required input, data type float16/bfloat16, shape supports only two dimensions, [m, n]);
-- bias: bias vector (optional input, data type float16/bfloat16, shape supports [1, n]);
+- input1: Required input. The left matrix. Data types: float16, bfloat16. Shape: [m, k]; only two dimensions are supported, and transpose is not supported.
+- input2: Required input. The right matrix. Data types: float16, bfloat16. Shape: [k, n] or [n, k]; only two dimensions are supported, and transpose is supported.
+- output: Required input. The output matrix. It must be pre-allocated and passed in as an interface input. Data types: float16, bfloat16. Shape: [m, n]; only two dimensions are supported.
+- bias: Optional input. The bias vector. Data types: float16, bfloat16. Shape: [1, n].
 
 Output:
 
 - None
 
-### Use Example
+### Usage Example
 
 ```python
 import torch
@@ -99,16 +99,16 @@ Assume the shapes corresponding to the Matmul operation are [m, k] and [k, n] (m
 
 Input:
 
-- input1: Left Matrix (required input, data type float16/bfloat16, shape supports only 2D, no transpose, \[m // world_size, k\]);
-- input2: Right Matrix (required input, data type float16/bfloat16, shape supports only 2D, transpose supported, \[k, n\]/\[n, k\]);
-- output: Output Matrix, requires memory allocation in advance as an interface input (required input, data type float16/bfloat16, shape supports only 2D, \[m, n\]);
-- bias: Bias Vector (optional input, data type float16/bfloat16, shape supports \[1, n\]);
+- input1: Required input. The left matrix. Data types: float16, bfloat16. Shape: \[m // world_size, k\]; only two dimensions are supported, and transpose is not supported.
+- input2: Required input. The right matrix. Data types: float16, bfloat16. Shape: \[k, n\] or \[n, k\]; only two dimensions are supported, and transpose is supported.
+- output: Required input. The output matrix. It must be pre-allocated and passed in as an interface input. Data types: float16, bfloat16. Shape: \[m, n\]; only two dimensions are supported.
+- bias: Optional input. The bias vector. Data types: float16, bfloat16. Shape: \[1, n\].
 
 Output:
 
 - None
 
-### Use Example
+### Usage Example
 
 ```python
 import torch
@@ -159,7 +159,7 @@ if __name__ == "__main__":
     mp.spawn(test_coc_all_gather_matmul, args=(world_size, master_ip, master_port), nprocs=world_size)
 ```
 
-## ALL_GATHER_MATMUL_V2
+## all_gather_matmul_v2
 
 ```python
 from mindspeed.ops.lcal_functional import coc_ops
@@ -169,7 +169,7 @@ coc_ops.all_gather_matmul_v2(input1, input2, output, comm_output, bias)
 
 ### Function
 
-This interface performs an All-Gather operation on the input left matrix, then performs a Matmul operation with the right matrix, and finally adds the bias (if bias is not None). The final result is assigned to the output memory region, and the result obtained after the All-Gather operation on the left matrix is assigned to the comm_output memory region.
+This interface performs an All-Gather operation on the input left matrix, then performs a Matmul operation with the right matrix, and finally adds a bias (if bias is not None). The final result is assigned to the output memory region, and the result obtained after the All-Gather operation on the left matrix is assigned to the comm_output memory region.
 
 ### Input/Output
 
@@ -177,17 +177,17 @@ Assume the shapes corresponding to the Matmul operation are [m, k] and [k, n] (m
 
 Input:
 
-- input1: Left Matrix (Required Input, data type float16/bfloat16, shape supports only 2D, no transpose, [m // world_size, k]);
-- input2: Right Matrix (Required Input, data type float16/bfloat16, shape supports only 2D, transpose supported, [k, n]/[n, k]);
-- output: Output matrix, requires memory allocation in advance as interface input (required input, data type float16/bfloat16, shape supports only two dimensions, \[m,n\]);
-- comm_output: Output matrix, requires memory allocation in advance as interface input (required input, data type float16/bfloat16, shape supports only two dimensions, \[m,k\]);
-- bias: Bias vector (optional input, data type float16/bfloat16, shape supports \[1, n\]);
+- input1: Required input. The left matrix. Data types: float16, bfloat16. Shape: [m // world_size, k]; only two dimensions are supported, and transpose is not supported.
+- input2: Required input. The right matrix. Data types: float16, bfloat16. Shape: [k, n] or [n, k]; only two dimensions are supported, and transpose is supported.
+- output: Required input. The output matrix. It must be pre-allocated and passed in as an interface input. Data types: float16, bfloat16. Shape: \[m,n\]; only two dimensions are supported.
+- comm_output: Required input. The output matrix. It must be pre-allocated and passed in as an interface input. Data types: float16, bfloat16. Shape: \[m,k\]; only two dimensions are supported.
+- bias: Optional input. The bias vector. Data types: float16, bfloat16. Shape: \[1, n\].
 
 Output:
 
 - None
 
-### Use Example
+### Usage Example
 
 ```python
 import torch
@@ -239,7 +239,7 @@ if __name__ == "__main__":
     mp.spawn(test_coc_all_gather_matmul_v2, args=(world_size, master_ip, master_port), nprocs=world_size)
 ```
 
-## MATMUL_REDUCE_SCATTER
+## matmul_reduce_scatter
 
 ```python
 from mindspeed.ops.lcal_functional import coc_ops
@@ -257,16 +257,16 @@ Assume the shapes corresponding to the Matmul operation are [m, k] and [k, n] (m
 
 Input:
 
-- input1: Left Matrix (required input, data type float16/bfloat16, shape supports only two dimensions, no transpose, [m, k]);
-- input2: Right Matrix (required input, data type float16/bfloat16, shape supports only two dimensions, transpose supported, [k, n]/[n, k]);
-- output: Output Matrix, requires memory allocation in advance as an interface input (required input, data type float16/bfloat16, shape supports only two dimensions, [m // world_size, n]);
-- bias: bias vector (optional input, data type float16/bfloat16, shape supports \[1, n\]);
+- input1: Required input. The left matrix. Data types: float16, bfloat16. Shape: [m, k]; only two dimensions are supported, and transpose is not supported.
+- input2: Required input. The right matrix. Data types: float16, bfloat16. Shape: [k, n] or [n, k]; only two dimensions are supported, and transpose is supported.
+- output: Required input. The output matrix. It must be pre-allocated and passed in as an interface input. Data types: float16, bfloat16. Shape: [m // world_size, n]; only two dimensions are supported.
+- bias: Optional input. The bias vector. Data types: float16, bfloat16. Shape: \[1, n\].
 
 Output:
 
 - None
 
-### Use Example
+### Usage Example
 
 ```python
 import torch
@@ -317,7 +317,7 @@ if __name__ == "__main__":
     mp.spawn(test_coc_matmul_reduce_scatter, args=(world_size, master_ip, master_port), nprocs=world_size)
 ```
 
-## PURE_MATMUL
+## pure_matmul
 
 ```python
 from mindspeed.ops.lcal_functional import coc_ops
@@ -335,16 +335,16 @@ Assume the shapes corresponding to the Matmul operation are [m, k] and [k, n]:
 
 Input:
 
-- input1: Left Matrix (required input, data type float16/bfloat16, shape supports only two dimensions, no transpose, \[m,k\]);
-- input2: Right Matrix (required input, data type float16/bfloat16, shape supports only two dimensions, transpose supported, \[k,n\]/\[n,k\]);
-- output: Output Matrix, requires memory allocation in advance as an interface input (required input, data type float16/bfloat16, shape supports only two dimensions, \[m,n\]);
-- bias: Bias Vector (optional input, data type float16/bfloat16, shape supports \[1, n\]);
+- input1: Required input. The left matrix. Data types: float16, bfloat16. Shape: \[m,k\]; only two dimensions are supported, and transpose is not supported.
+- input2: Required input. The right matrix. Data types: float16, bfloat16. Shape: \[k,n\] or \[n,k\]; only two dimensions are supported, and transpose is supported.
+- output: Required input. The output matrix. It must be pre-allocated and passed in as an interface input. Data types: float16, bfloat16. Shape: \[m,n\]; only two dimensions are supported.
+- bias: Optional input. The bias vector. Data types: float16, bfloat16. Shape: \[1, n\].
 
-Interface Output:
+Output:
 
 - None
 
-### Example Call
+### Usage Example
 
 ```python
 import torch

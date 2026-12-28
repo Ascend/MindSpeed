@@ -10,7 +10,7 @@ In HiF8 low-precision training, the strategy for computing the scaling factor di
 
 MindSpeed provides the **Step Recovery** feature for HiF8 DTS training, which transactionally wraps `train_step` at the framework layer:
 
-1. **NaN/Inf detection**: Before the optimizer commit, check the loss, grad norm, and optimizer overflow flag to determine whether the current step is valid.
+1. **NaN/Inf detection**: Before the optimizer commit, check the Loss, grad norm, and optimizer overflow flag to determine whether the current step is valid.
 2. **All-rank failure synchronization**: Synchronize the failure decision and failure reason across the world group via `all_reduce(MAX)` to ensure all ranks retry consistently, avoiding topology inconsistency caused by the optimizer all-reduce of pipeline-only ranks not being covered.
 3. **Transient state cleanup**: Clear gradients, the optimizer overflow flag, and pending asynchronous communication, but **do not touch** the parameter updates, optimizer momentum/variance, scheduler state, global step, and consumed-sample counters (these are committed only after a successful attempt).
 4. **HiF8 amax history reset**: Call the `FP8GlobalStateManager.reset_fp8_amax_history()` interface of TransformerEngineNPU to clear the contaminated amax history, so that subsequent steps restart from a clean scale factor.

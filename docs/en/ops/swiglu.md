@@ -4,30 +4,30 @@
 
 Input:
 
-- x: Required input, data type float16, bfloat16, float32
+- x: Required input. Data types: float16, bfloat16, float32.
 
 Output:
 
-- y: Required output, data type float16, bfloat16, float32
+- y: Required output. Data types: float16, bfloat16, float32.
 
 Attributes:
 
-- dim: Optional attribute, data type int32_t, default -1.
+- dim: Optional attribute. Data type: int32_t. Default: -1.
 
 ## Backward API
 
 Inputs:
 
-- dy: Required input, data type float16, bfloat16, float32
-- x: Required input, data type float16, bfloat16, float32
+- dy: Required input. Data types: float16, bfloat16, float32.
+- x: Required input. Data types: float16, bfloat16, float32.
 
 Outputs:
 
-- dx: Required output, data type float16, bfloat16, float32
+- dx: Required output. Data types: float16, bfloat16, float32.
 
 Attributes:
 
-- dim: Optional attribute, data type int32_t, default -1.
+- dim: Optional attribute. Data type: int32_t. Default: -1.
 
 ## Example
 
@@ -50,3 +50,4 @@ Attributes:
     result = mindspeed_ops.swiglu(x, dim=-1)
     # Backward interface example
     result.backward(y_grad)
+```

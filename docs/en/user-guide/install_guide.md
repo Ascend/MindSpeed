@@ -43,13 +43,13 @@ See [Related Product Version Mapping](../release_notes_core.md#related-product-v
 > [!NOTE]
 >
 > - Before using an image, confirm the machine model. The latest images support both AArch64 and X86_64 architectures. Run the `uname -a` command to check whether the current environment meets the requirements.
-> - The matching images contain CANN 9.2.0, TorchNPU 26.2.0, MindSpeed Core, Megatron-LM, MegatronAdaptor (MA), and TransformerEngineNPU (TENPU). Select an image as required.
+> - The matching images contain CANN 9.3.0, TorchNPU 26.3.0, MindSpeed Core, Megatron-LM, MegatronAdaptor (MA), and TransformerEngineNPU (TENPU). Select an image as required.
 > - If your current environment is incompatible with the provided image, choose [Method 2: Installation from Source](#method-2-installation-from-source).
 > - If you need to build custom images, please refer to [Image Overview](../../../docker/OVERVIEW.md).
 
 1. Pull the image.
 
-   The latest images are bundled with the [26.2.0_core_r0.18.0 branch of MindSpeed Core](https://gitcode.com/Ascend/MindSpeed/tree/26.2.0_core_r0.18.0). Pull the image as needed from [Ascend Hub](https://www.hiascend.com/en/developer/ascendhub/detail/ma_tenpu_mindspeed-core).
+   The latest images are bundled with the [26.3.0_core_r0.18.0 branch of MindSpeed Core](https://gitcode.com/Ascend/MindSpeed/tree/26.3.0_core_r0.18.0). Pull the image as needed from [Ascend Hub](https://www.hiascend.com/en/developer/ascendhub/detail/ma_tenpu_mindspeed-core).
    <!-- npu="950" id5 -->
    - <term>Ascend 950PR&950DT products</term>: v26.2.0_core_r0.18.0-cann9.2.0-torch_npu2.10.0.post7-950-openeuler24.03-py3.12
 
@@ -143,7 +143,7 @@ See [Related Product Version Mapping](../release_notes_core.md#related-product-v
    ```shell
    git clone https://gitcode.com/Ascend/MegatronAdaptor.git
    cd MegatronAdaptor
-   git checkout core_r0.18.0
+   git checkout 26.3.0_core_r0.18.0
    cd ..
    pip install -e MegatronAdaptor
    ```
@@ -153,7 +153,7 @@ See [Related Product Version Mapping](../release_notes_core.md#related-product-v
    ```shell
    git clone https://gitcode.com/Ascend/TransformerEngineNPU.git
    cd TransformerEngineNPU
-   git checkout main
+   git checkout 26.3.0_release_v2.17
    pip install -e . --no-build-isolation
    cd ..
    ```
@@ -169,7 +169,7 @@ See [Related Product Version Mapping](../release_notes_core.md#related-product-v
    ```shell
    git clone https://gitcode.com/Ascend/MindSpeed.git
    cd MindSpeed
-   git checkout core_r0.18.0
+   git checkout 26.3.0_core_r0.18.0
    cd ..
    pip install -e MindSpeed
    ```
@@ -191,13 +191,13 @@ See [Related Product Version Mapping](../release_notes_core.md#related-product-v
 
    ```shell
    # Note: If Triton-Ascend 3.2.0 or earlier is used, Triton-Ascend and Triton cannot coexist. You need to uninstall the community Triton first, and then install Triton-Ascend.
-   pip install triton-ascend==3.6.0 --extra-index-url=https://mirrors.huaweicloud.com/ascend/repos/pypi
+   pip install triton-ascend==3.6.0.post3 --extra-index-url=https://mirrors.huaweicloud.com/ascend/repos/pypi
    ```
 
 ## Uninstallation
 
 Run the following command to uninstall MindSpeed.
 
-   ```shell
-   pip uninstall -y mindspeed # Note that the command uses lowercase mindspeed
-   ```
+```shell
+pip uninstall -y mindspeed # Note that the command uses lowercase mindspeed
+```

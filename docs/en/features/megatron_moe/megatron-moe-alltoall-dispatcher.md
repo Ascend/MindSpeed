@@ -8,7 +8,7 @@ In the Alltoall dispatcher branch, the repeat_interleave operator is invoked. Th
 
 ### 2. Computation-Communication Overlapping
 
-In the alltoall branch, the permutation function performs an allgather operation to complete the split H dimension of all tokens, and then performs expert computation on the data blocks. This operation is serial, but since there is no dependency between tokens of different experts, it can be modified to a parallel operation.
+In the Alltoall branch, the permutation function performs an allgather operation to complete the split H dimension of all tokens, and then performs expert computation on the data blocks. This operation is serial, but since there is no dependency between tokens of different experts, it can be modified to a parallel operation.
 
 ## Solution
 

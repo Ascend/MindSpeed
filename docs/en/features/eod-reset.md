@@ -24,7 +24,7 @@ When CP>1, ensure that the CP communication type is consistent across layers.
 
 ### 1. Data Preparation
 
-(1) First, ensure that an EOD Token is added to the end of each document.
+(1) First, ensure that an EOD token is added to the end of each document.
 (2) When using `p2p + causal` and CP>1, each subsequence is padded online to a multiple of `CP*lcm(2, TP)`, where lcm is the least common multiple. This per-document padding does not apply to CP=1 or KVAllGather. For EOD Reset with CP>1, `--variable-seq-lengths` must be enabled.
 
 ### 2. Parameter Settings
@@ -34,7 +34,7 @@ When CP>1, ensure that the CP communication type is consistent across layers.
 | `--use-flash-attn` | Must be enabled when using `local`. |
 | `--reset-attention-mask` | Enables attention isolation between documents; for supported combinations, see the table above. |
 | `--reset-position-ids` | Can be enabled or disabled; when enabled, the position encoding of each document is recounted, and when disabled, it remains continuous. |
-| `--eod-mask-loss` | Optional; masks the loss at the position of the EOD token; DSA does not support this option. |
+| `--eod-mask-loss` | Optional; masks the Loss at the position of the EOD token; DSA does not support this option. |
 | `--fix-sub-seq-length N` | Default is -1, which splits by EOD boundaries; when 0<N<=seq-length, a fixed subsequence length is used and the last segment retains the remainder; other values still split by EOD boundaries. |
 | `--variable-seq-lengths` | Must be set when CP>1; for CP=1, it is not mandatory for EOD Reset. |
 

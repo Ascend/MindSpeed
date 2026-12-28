@@ -4,36 +4,36 @@ npu_weight_quant_gmm(x, weight, antiquant_scale, *, antiquant_offset=None, bias=
 
 npu_weight_quant_gmm_v2(x, weight, antiquant_scale, *, antiquant_offset=None, bias=None, group_list=None, act_type=0)
 
-Compared with the [npu_weight_quant_gmm] interface, the meaning of group_list in [npu_weight_quant_gmm_v2] is different. In the npu_weight_quant_gmm interface, the values in group_list are the cumsum result (cumulative sum) of the group axis sizes. In the npu_weight_quant_gmm_v2 interface, the values in group_list are the size of each group along the group axis. There is no difference in operator performance between the two interfaces. You can decide which one to use based on the group_list situation in the entire network. If the group_list output by the preceding operator consists of the sizes of each group, it is recommended to use the npu_weight_quant_gmm_v2 interface, because using the npu_weight_quant_gmm interface in this case would require calling torch.cumsum first to convert group_list into the cumulative sum form, which introduces additional overhead.
+Compared with the `npu_weight_quant_gmm` interface, the meaning of group_list in `npu_weight_quant_gmm_v2` is different. In the `npu_weight_quant_gmm` interface, the values in group_list are the cumsum result (cumulative sum) of the group axis sizes. In the `npu_weight_quant_gmm_v2` interface, the values in group_list are the size of each group along the group axis. There is no difference in operator performance between the two interfaces. You can decide which one to use based on the group_list situation in the entire network. If the group_list output by the preceding operator consists of the sizes of each group, it is recommended to use the `npu_weight_quant_gmm_v2` interface, because using the `npu_weight_quant_gmm` interface in this case would require calling torch.cumsum first to convert group_list into the cumulative sum form, which introduces additional overhead.
 
 ## Forward API
 
 Inputs:
 
-- x: Required input, parameter is a tensor, data type float16, bfloat16;
-- weight: Required input, parameter is a tensor, data type int8;
-- antiquant_scale: Required input, parameter type is tensor, data type float16, bfloat16;
-- antiquant_offset: Optional parameter, parameter type is tensor, data type float16, bfloat16, default value is None, currently passing None is not supported;
-- bias: Optional input, parameter type is tensor, data type float16, float32, default value is None;
-- group_list: Optional input, parameter type is tensor, data type int64, default value is None. The numerical definition varies across different interfaces, as detailed in the interface descriptions above;
-- act_type: Optional parameter, parameter type is int, used to specify the activation function type, default value is 0, indicating no activation function. Currently, only the default value 0 is supported;
+- x: Required input. A tensor. Data types: float16, bfloat16.
+- weight: Required input. A tensor. Data type: int8.
+- antiquant_scale: Required input. A tensor. Data types: float16, bfloat16.
+- antiquant_offset: Optional parameter. A tensor. Data types: float16, bfloat16. Default value: None. Currently, passing None is not supported.
+- bias: Optional input. A tensor. Data types: float16, float32. Default value: None.
+- group_list: Optional input. A tensor. Data type: int64. Default value: None. The numerical definition varies across interfaces, as detailed in the interface descriptions above.
+- act_type: Optional parameter. Parameter type: int. It is used to specify the activation function type. Default value: 0, indicating no activation function. Currently, only the default value 0 is supported.
 
 Outputs:
 
-- y: Required output, data type float16, bfloat16.
+- y: Required output. Data types: float16, bfloat16.
 
-Constraints and limitations:
+Constraints and Limitations:
 
-- In the npu_weight_quant_gmm interface, group_list must be a non-negative, monotonically non-decreasing sequence, and its length cannot be 1;
-- In the npu_weight_quant_gmm_v2 interface, group_list must be a non-negative sequence, its length cannot be 1, and its data type only supports tensor;
-- The size of the last dimension of each group of tensors in x and weight must be less than 65536;
-- The size of each dimension of each group of tensors in x and weight, after 32-byte alignment, must be less than the maximum int32 value of 2147483647;
+- In the npu_weight_quant_gmm interface, group_list must be a non-negative, monotonically non-decreasing sequence, and its length cannot be 1.
+- In the npu_weight_quant_gmm_v2 interface, group_list must be a non-negative sequence, its length cannot be 1, and its data type only supports tensor.
+- The size of the last dimension of each group of tensors in x and weight must be less than 65536. The last dimension of $x_i$ refers to the K-axis of $x_i$ when the transpose_x attribute is False, or the M-axis of $x_i$ when transpose_x is True. The last dimension of $weight_i$ refers to the N-axis of $weight_i$ when the transpose_weight attribute is False, or the K-axis of $weight_i$ when transpose_weight is True.
+- The size of each dimension of each group of tensors in x and weight, after 32-byte alignment, must be less than the maximum int32 value of 2147483647.
 - The data types of x, antiquant_scale, antiquant_offset, and y must be consistent.
 - When the output y data type is bfloat16, the bias type must be float32.
 - When the output y data type is float16, the bias type must be float16.
 - FLOPS calculation is not currently supported.
 
-## Example Call of the gmm Class
+## Example Call of the weight_quant_gmm Class
 
 ```python
 import os

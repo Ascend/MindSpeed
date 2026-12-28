@@ -10,20 +10,22 @@ To address this issue, virtual pipeline parallelism technology was proposed, aim
 
 The core of Virtual Pipeline Parallelism (VPP) lies in further subdividing the model into more stages without increasing the number of devices, trading increased communication volume for a lower bubble ratio. With the same number of devices, more pipeline stages are created, exchanging more communication for a reduced bubble ratio.
 
-### Figure 1 Virtual Pipeline Parallelism Diagram
+**Figure 1** Virtual Pipeline Parallelism Diagram
 
-![alt text](../figures/virtual-pipeline.PNG)
+![Virtual pipeline parallelism stage partition diagram](../figures/virtual-pipeline.PNG)
 
-[Link to the original paper](https://dl.acm.org/doi/10.1145/3458817.3476209)
+For more details, refer to [the original paper](https://dl.acm.org/doi/10.1145/3458817.3476209).
 
 For example, assuming the model has a total of 16 layers, tensor parallelism size is 1, pipeline parallelism size is 4, and virtual pipeline parallelism size is 2, the model will be divided into 4 * 2 = 8 stages, with each stage containing 16/8 = 2 layers, as shown below:
 
+```text
     Device 0: [1, 2] [9, 10]
     Device 1: [3, 4] [11, 12]
     Device 2: [5, 6] [13, 14]
     Device 3: [7, 8] [15, 16]
+```
 
-The forward order is Device 0 -> Device 1 -> Device 2 -> Device 3 -> Device 0 -> Device 1 -> Device 2 -> Device 3
+The forward order is Device 0 -> Device 1 -> Device 2 -> Device 3 -> Device 0 -> Device 1 -> Device 2 -> Device 3.
 
 ## Application Scenario
 
@@ -38,7 +40,7 @@ Additionally, when enabling this feature, the total number of model layers `L % 
 
 ### Notes
 
-If `N * PP == num_layers`, remove `--num-layers-per-virtual-pipeline-stage`; when the VPP size is 1, it degrades to normal PP, and `overlap-p2p-comm` is disabled.
+If `N * PP == num_layers`, remove `--num-layers-per-virtual-pipeline-stage`; when the VPP size is 1, it degrades to normal PP, and `--overlap-p2p-communication` is disabled.
 
 1. Megatron virtual pipeline parallelism (VPP) directly affects how weights are partitioned. When saving or loading weight files, you must maintain consistency in VPP configuration parameters to ensure accurate model weight loading and stable system operation.
 

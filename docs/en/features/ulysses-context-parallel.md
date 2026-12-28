@@ -39,7 +39,7 @@ num-attention-heads must be divisible by tensor-model-parallel-size * context-pa
 
 ### Note
 
-For non-group-query-attention scenarios with a sequence length below 32k, enabling Ulysses long-sequence parallelism is recommended.
+For scenarios without `--group-query-attention` and with a sequence length below 32k, enabling Ulysses long-sequence parallelism is recommended.
 
 ## Usage
 
@@ -48,7 +48,7 @@ For non-group-query-attention scenarios with a sequence length below 32k, enabli
 | Standard training | causal, general |
 | EOD Reset | Not supported |
 
-When CP>1, set `--transformer-impl transformer_engine`; Ulysses does not support EOD Reset.
+When CP>1, set `--transformer-impl transformer_engine`. Ulysses does not support EOD Reset.
 
 Use `--cp-comm-type` to select the communication mode.
 
@@ -81,4 +81,4 @@ By partitioning the input sequence across multiple compute devices, the memory c
 ## Acknowledgments
 
 1. GitHub project address:
-<https://github.com/microsoft/DeepSpeed/tree/master/blogs/deepspeed-ulysses>
+[DeepSpeed Ulysses official blog](https://github.com/microsoft/DeepSpeed/tree/master/blogs/deepspeed-ulysses)

@@ -109,7 +109,7 @@ the default enabled group and the explicitly disabled group separately:
 - Also record peak allocated / reserved. Extending the lifetime of the send storage may increase local
   memory usage, so you cannot infer a memory decrease or a guaranteed throughput improvement merely from the wait being deferred.
 
-The benefit depends on the pipeline layout, communication duration, and the amount of overlapable computation, and requires validation on actual multi-card NPUs.
+The benefit depends on the pipeline layout, communication duration, and the amount of overlappable computation, and requires validation on actual multi-card NPUs.
 
 ## Implementation Location
 

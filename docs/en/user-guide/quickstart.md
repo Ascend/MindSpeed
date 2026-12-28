@@ -13,31 +13,23 @@ This guide walks you through installation and then helps you run Megatron-LM eff
     python -m pip install -e MegatronAdaptor
     git clone --branch main https://gitcode.com/Ascend/TransformerEngineNPU.git
     python -m pip install -e TransformerEngineNPU --no-build-isolation
-    # Optional acceleration: install the current version of MindSpeed in the sibling directory of the source repository
+    # (Optional) Acceleration: install the current version of MindSpeed in the sibling directory of the source repository
     python -m pip install -e MindSpeed
-
-    # Default-parameter training requires MindSpeed-Ops to provide the weight gradient fusion operator
-    git clone https://gitcode.com/Ascend/MindSpeed-Ops.git
-    python -m pip install -e MindSpeed-Ops --extra-index-url=https://triton-ascend.osinfra.cn/pypi/simple --no-build-isolation --no-deps
-    python -c "from mindspeed_ops.api.atb.npu_matmul_add import npu_matmul_add_fp32, npu_matmul_add_fp16; print('MindSpeed-Ops MatmulAdd API loaded successfully')"
     ```
 
    > [!NOTE]
    >
    > TENPU and the native TransformerEngine share the `transformer_engine` module name, so they cannot be installed in the same environment at the same time. If the native TransformerEngine is already installed, run `pip uninstall transformer_engine` first, and then install TENPU.
-   >
-   > Megatron-LM enables `gradient_accumulation_fusion` by default, so the training scenario in this guide requires MindSpeed-Ops. MindSpeed-Ops can be skipped for pure inference, or when `--no-gradient-accumulation-fusion` is added during training to disable weight gradient fusion. For detailed scenarios and dependency description, see [Installation Guide](install_guide.md#method-2-installation-from-source).
 
 3. Import the MA adapter into Megatron-LM.
 
     In the "Megatron-LM" directory, modify the **pretrain_gpt.py** file, import the MegatronAdaptor adapter below "import torch", and place it before the Megatron module imports:
 
-    ```Python
+    ```python
     import torch
     import megatron_adaptor  # NPU basic adaptation and enhanced features
-    from functools import partial
-    from contextlib import nullcontext
-    import inspect
+    from gpt_builders import gpt_builder
+    from megatron.core import mpu
     ```
 
 > [!NOTE]
@@ -46,7 +38,7 @@ This guide walks you through installation and then helps you run Megatron-LM eff
 >
 > In the current example script, `NPUS_PER_NODE=8` indicates that 8 NPUs are required. If the actual configuration is lower than this, OOM issues may occur.
 
-Developer getting started prerequisites:
+Developers should have:
 
 - Basic experience with PyTorch
 - Basic Python development experience
@@ -100,7 +92,7 @@ Refer to the [official Megatron-LM documentation](https://github.com/NVIDIA/Mega
 
     Create the `Megatron-LM/gpt_pretrain_data` directory. By running the `preprocess_data.py` script, you can further process the converted JSON file into a binary format suitable for Megatron-LM pretraining.
 
-     ```python
+     ```shell
     python tools/preprocess_data.py \
         --input alpaca_json.json \
         --output-prefix ./gpt_pretrain_data/alpaca \

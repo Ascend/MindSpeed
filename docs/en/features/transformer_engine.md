@@ -1,4 +1,4 @@
-# Megatron Transformer-Engine
+# Megatron Transformer Engine
 
 ## Background and Challenges
 
@@ -54,13 +54,13 @@ Use `--fp8-recipe` to select the scaling strategy. Supported values are `tensorw
 **Note**
 
 - `--use-ascend-mc2` replaces the native linear layers in the model and does not cover the TENPU TE Linear. For details, see [MC2](mc2.md). For the configuration of Grouped GEMM, see [MoE GMM](megatron_moe/megatron-moe-gmm.md).
-- Low-precision GMM supports `tensorwise`, `mxfp8`, and `delayed`, including HiF8 with delayed scaling. Other recipes fall back to BF16 GMM. Use `--no-use-gmm-fp8` to disable FP8 GMM.
+- Low-precision Grouped GEMM supports `tensorwise`, `mxfp8`, and `delayed`, including HiF8 with delayed scaling. Other recipes fall back to BF16 GMM. Use `--no-use-gmm-fp8` to disable FP8 GMM.
 - FP8 does not support `--transformer-impl local`.
 - The HiF8 data format supports `tensorwise` and `delayed` scaling. Use `--fp8-format hif8 --fp8-recipe delayed` for HiF8 DTS. This combination enables Step Recovery by default. Add `--no-hif8-step-recovery` to disable recovery. For details, see [HiF8 DTS](hif8_dts.md).
 - MXFP4 uses `--fp4-format e2m1 --fp4-recipe mxfp4`.
 - `--fp8-reuse-quantized-weight` is only valid when FP8 is enabled.
-- FP8 communication-computation fusion only supports the MXFP8 recipe combined with MC2.
-- When using transformer_engine, `--use-flash-attn` must also be enabled
+- FP8 computation-communication overlap only supports the MXFP8 recipe combined with MC2.
+- When using transformer_engine, `--use-flash-attn` must also be enabled.
 
 ## Parameter Combination Restrictions
 

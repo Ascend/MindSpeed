@@ -46,7 +46,7 @@ The executor consists of two parts: a fine-grained hierarchical expert migration
     <p align="center"> <img src="../figures/expert_load_balance2_en.png"></p>
 
 2. Main steps for optimizer state exchange:
-Perform the following operations on the master parameters and first/second-order momentums
+Perform the following operations on the master parameters and first/second-order momentum.
 
 ```txt
 For buffer in buffers:

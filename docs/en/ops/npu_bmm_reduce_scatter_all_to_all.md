@@ -34,21 +34,21 @@ $$
 
 Inputs:
 
-- x: Required input, Tensor, data type float16, bfloat16, must be 3-dimensional. The left matrix for the BatchMatMul computation.
-- weight: Required input, Tensor, data type float16, bfloat16, must be 3-dimensional, type consistent with x. The right matrix for the BatchMatMul computation.
-- bias: Optional input, Tensor, data type float16, float32. When x is float16, bias must be float16; when x is bfloat16, bias must be float32. Supports two-dimensional or three-dimensional. The bias for the BatchMatMul computation. (Since ReduceScatter communication is required, the Add operation is performed after the communication).
+- x: Required input. Tensor. Data types: float16, bfloat16. It must be 3-dimensional. It is the left matrix for the BatchMatMul computation.
+- weight: Required input. Tensor. Data types: float16, bfloat16. It must be 3-dimensional, and its type must be consistent with that of x. It is the right matrix for the BatchMatMul computation.
+- bias: Optional input. Tensor. Data types: float16, float32. When x is float16, bias must be float16; when x is bfloat16, bias must be float32. Both 2-dimensional and 3-dimensional tensors are supported. It is the bias for the BatchMatMul computation. (Because ReduceScatter communication is required, the Add operation is performed after the communication.)
 
 Outputs:
 
-- out: Tensor, data type float16, bfloat16, must be 3-dimensional. The final computation result, with type consistent with the input x.
+- out: Tensor. Data types: float16, bfloat16. It must be 3-dimensional. It is the final computation result, and its type is consistent with that of the input x.
 
 Attributes:
 
-- group_ep: required attribute, str. Name of the ep communication domain, the communication domain for expert parallelism.
-- group_ep_worldsize: required attribute, int. Size of the ep communication domain, supporting 2/4/8/16/32.
-- group_tp: required attribute, str. Name of the tp communication domain, the communication domain for tensor parallelism.
-- group_tp_worldsize: required attribute, int. Size of the tp communication domain, supporting 2/4/8/16/32.
-- shard_type: optional attribute, int, default value is 0. 0 indicates the output is sharded along the H dimension by tp, and 1 indicates the output is sharded along the C dimension by tp.
+- group_ep: Required attribute. Data type: str. It is the name of the ep communication domain, that is, the communication domain for expert parallelism.
+- group_ep_worldsize: Required attribute. Data type: int. It is the size of the ep communication domain. 2/4/8/16/32 are supported.
+- group_tp: Required attribute. Data type: str. It is the name of the tp communication domain, that is, the communication domain for tensor parallelism.
+- group_tp_worldsize: Required attribute. Data type: int. It is the size of the tp communication domain. 2/4/8/16/32 are supported.
+- shard_type: Optional attribute. Data type: int. Default value: 0. The value 0 indicates that the output is sharded along the H dimension by tp, and 1 indicates that the output is sharded along the C dimension by tp.
 
 ## Input Constraints
 
@@ -58,19 +58,19 @@ ReduceScatter scenario along the H axis, i.e., the shard_type is 0 scenario:
 
 - x: (E/ep, ep\*C, M/tp)
 - weight: (E/ep, M/tp, H)
-- bias: (E/ep, 1, H/tp) or (E/ep, H/tp) when two-dimensional
+- bias: (E/ep, 1, H/tp); for two dimensions: (E/ep, H/tp)
 - out: (E, C, H/tp)
 
 ReduceScatter scenario along the C axis, i.e., when shard_type is 1:
 
 - x: (E/ep, ep\*tp\*C/tp, M/tp)
 - weight: (E/ep, M/tp, H)
-- bias: (E/ep, 1, H)    For two dimensions: (E/ep, H)
+- bias: (E/ep, 1, H); for two dimensions: (E/ep, H)
 - out: (E, C/tp, H)
 
 Data relationship description:
 
-- For example, if x.size(0) equals E/tp and out.size(0) equals E, then out.size(0) = ep\*x.size(0), meaning out.size(0) is an integer multiple of ep; other relationships are similar.
+- For example, if x.size(0) equals E/ep and out.size(0) equals E, then out.size(0) = ep\*x.size(0), meaning out.size(0) is an integer multiple of ep; other relationships are similar.
 - The value range of E is [2, 512], and E must be an integer multiple of ep;
 - The value range of H is [1, 65535]. When shard_type is 0, H must be an integer multiple of tp;
 - The value range of M/tp is [1, 65535];
@@ -78,7 +78,7 @@ Data relationship description:
 - Both ep and tp only support 2, 4, 8, 16, and 32;
 - The names of group_ep and group_tp cannot be the same;
 - C must be greater than 0, with the upper limit being the operator's device memory limit. When shard_type is 1, C must be an integer multiple of tp;
-- Cross-SuperPoD is not supported; only intra-SuperPoD is supported.
+- Cross-supernode is not supported; only intra-supernode is supported.
 
 ## Example Call of the npu_bmm_reducescatter_alltoall Class (to be verified)
 
@@ -183,7 +183,7 @@ def test_npu_bmm_reducescatter_alltoall(dtype, y_shard_type, transpose_weight):
     if y_shard_type == 0:
         assert y.size() == (E, C, int(H / tp_size))
     else:
-        assert y.size() == (E, int(C / tp_size), H)
+        assert y.size() == (E, C // tp_size, H)
     return y
 
 if __name__ == '__main__':
@@ -193,6 +193,7 @@ if __name__ == '__main__':
     y_npu = test_npu_bmm_reducescatter_alltoall(dtype, shard_type, transpose_weight)
     rank = int(os.environ["LOCAL_RANK"])
     if rank == 0:
-        y_npu.cpu().numpy().tofile("./y_0.bin")
+        for i, y in enumerate(y_npu):
+            y.cpu().numpy().tofile(f"./y_{i}.bin")
 
 ```

@@ -184,11 +184,11 @@ By splitting the input sequence in parallel across multiple compute devices, the
 #### Precautions
 
 + When enabling Context Parallel, the Flash Attention feature must be enabled at the same time; otherwise, the feature is not supported.
-+ When training GPT-type models, it is recommended to set `attention-mask-type` to `causal`.
++ When training GPT-style models, it is recommended to set `attention-mask-type` to `causal`.
 + At a sequence length of 8k, because the computation time is shortened, the send/receive time after CP splitting may become longer than the computation time, causing performance degradation. Therefore, it is recommended to configure seq-length / context-parallel-size > 8k for optimal results. For the specific formula, refer to: S/(Talpha) >= 1/(Wbeta), where S = seq-length / context-parallel-size, T represents the theoretical computing power of the chip, alpha represents the computation efficiency, W represents the theoretical communication bandwidth, and beta represents the bandwidth utilization.
 + When the inner window `--cp-window-size` increases, the degree of concurrency between communication and computation becomes higher. However, when computation and communication run concurrently, the overall efficiency may decrease due to contention for on-chip memory bandwidth. It needs to be tuned according to the actual scenario. For example, for the LLaMA2 pruned model with a 32k sequence length, CP of 16, and no other parallel splitting, the measured performance is optimal when the inner window size is 2.
 
-### Ascend Double Ring Attention
+<!-- ### Ascend Double Ring Attention
 
 #### Algorithm Approach
 
@@ -219,7 +219,7 @@ The input sequence is split in parallel across multiple compute devices, and com
 #### Precautions
 
 + Ensure that `--context-parallel-size` is divisible by `--cp-window-size`.
-+ As the inner window `--cp-window-size` increases, the degree of concurrency between communication and computation becomes higher. However, when computation and communication run concurrently, on-chip memory bandwidth contention may reduce overall efficiency. Therefore, tuning is required based on the actual scenario. For example, for the LLaMA2 pruned model with a 32k sequence length, cp of 16, and no other parallel partitioning, the measured performance is optimal when the inner window size is 2.
++ As the inner window `--cp-window-size` increases, the degree of concurrency between communication and computation becomes higher. However, when computation and communication run concurrently, on-chip memory bandwidth contention may reduce overall efficiency. Therefore, tuning is required based on the actual scenario. For example, for the LLaMA2 pruned model with a 32k sequence length, CP of 16, and no other parallel partitioning, the measured performance is optimal when the inner window size is 2. -->
 
 ### Ascend Hybrid Long Sequence Parallelism
 

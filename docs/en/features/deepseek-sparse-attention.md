@@ -1,6 +1,6 @@
 # DeepSeek Sparse Attention (DSA)
 
-MindSpeed's DSA implementation based on Megatron-Core provides NPU sparse attention, Indexer, KL loss fusion operators, matrix absorption, and KVAllGather context parallelism adaptation.
+MindSpeed's DSA implementation based on Megatron-Core provides NPU sparse attention, Indexer, KL Loss fusion operators, matrix absorption, and KVAllGather context parallelism adaptation.
 
 ## Usage
 

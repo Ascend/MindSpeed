@@ -32,17 +32,17 @@ def npu_dropout_add_rms_norm(x0,
 
 Inputs:
 
-- x0: required input, shape: (B,S,H).
-- residual: Required input, shape: (B,S,H), can be None. Represents the residual.
-- weight: Required input, shape: (H,). Represents the weight parameter for normalization.
-- bias: Required input, shape: (H,), data type consistent with input weight, can be None. Represents the bias parameter for normalization.
-- dropout_p: Required attribute, data type float. Represents the dropout probability, p=0 in eval mode.
-- epsilon: Required attribute, data type float. A value added to the denominator during normalization to improve numerical stability.
-- rowscale: optional input, shape: (B,S), data type same as input x0, default: None. Represents the row-wise scaling factor of the matrix.
-- layerscale: optional input, shape: (H,), data type same as input x0, default: None. Represents the column-wise scaling factor of the matrix.
-- prenorm: optional attribute, data type bool, default: False. Whether to return the output pre_norm_result.
-- residual_in_fp32: optional attribute, data type bool, default: False. Meaningful only when the input residual is not None.
-- return_dropout_mask: optional attribute, data type bool, default: False. Whether to return the output drop_mask.
+- x0: Required input. Shape: (B,S,H).
+- residual: Required input. Shape: (B,S,H). None is allowed. It represents the residual.
+- weight: Required input. Shape: (H,). It represents the weight parameter for normalization.
+- bias: Required input. Shape: (H,). The data type is consistent with that of input weight. None is allowed. It represents the bias parameter for normalization.
+- dropout_p: Required attribute. Data type: float. It represents the dropout probability; p=0 in eval mode.
+- epsilon: Required attribute. Data type: float. It is a value added to the denominator during normalization to improve numerical stability.
+- rowscale: Optional input. Shape: (B,S). The data type is consistent with that of input x0. Default value: None. It represents the row-wise scaling factor of the matrix.
+- layerscale: Optional input. Shape: (H,). The data type is consistent with that of input x0. Default value: None. It represents the column-wise scaling factor of the matrix.
+- prenorm: Optional attribute. Data type: bool. Default value: False. It indicates whether to return the output pre_norm_result.
+- residual_in_fp32: Optional attribute. Data type: bool. Default value: False. It is meaningful only when the input residual is not None.
+- return_dropout_mask: Optional attribute. Data type: bool. Default value: False. It indicates whether to return the output drop_mask.
 
 Supported input data type combinations:
 
@@ -54,9 +54,9 @@ Supported input data type combinations:
 
 Outputs:
 
-- norm_result: Required output. The data type is the same as that of input x0.
-- pre_norm_result: Optional output. The data type is the same as that of input residual.
-- mask_result: Optional output, data type is bool.
+- norm_result: Required output. The data type is consistent with that of input x0.
+- pre_norm_result: Optional output. The data type is consistent with that of input residual.
+- mask_result: Optional output. Data type: bool.
 
 ***
 

@@ -9,15 +9,15 @@ However, these methods typically have the following two shortcomings:
 - White-box or gray-box modeling **makes assumptions about the structure of the model**, but many users modify their models, making it difficult for such modeling to capture these changes. For example, a simple modification like GQA/MQA can cause memory estimation deviations in this type of modeling.
 - **The scale of profiling is the same as the actual workload scale**. When conducting large-scale training (e.g., thousands of cards), the overhead of profiling becomes very large.
 
-Therefore, we have designed and developed the feature of auto settings. Compared with existing automatic tuning solutions in the industry, this feature is entirely based on profiling analysis, requires no assumptions about the network structure, and supports using small-scale profiling to estimate optimal training configurations on larger clusters.
+Therefore, we have designed and developed the feature of Auto settings. Compared with existing automatic tuning solutions in the industry, this feature is entirely based on profiling analysis, requires no assumptions about the network structure, and supports using small-scale profiling to estimate optimal training configurations on larger clusters.
 
 ## Solution
 
-The auto settings feature relies entirely on data modeling derived from profiling, decoupling it from changes in the network structure, and supports inferring configurations for large-scale clusters from small-scale clusters (for example, a dual-node cluster). Three approaches are provided: white-box search, black-box search, and mixed search.
+The Auto settings feature relies entirely on data modeling derived from profiling, decoupling it from changes in the network structure, and supports inferring configurations for large-scale clusters from small-scale clusters (for example, a dual-node cluster). Three approaches are provided: white-box search, black-box search, and mixed search.
 
 ### White-Box Search
 
-- **Phase 1:** Launch auto settings on a small number of machines. This feature scales down the network size, generates multiple profiling configurations, and automatically launches them multiple times. These profiling runs are primarily used for black-box analysis, such as analyzing which tensors are partitioned, how the shapes of certain operators change, and which operators are added or removed when the configuration changes. After profiling is complete, the result files are parsed to extract the information needed for subsequent black-box modeling.
+- **Phase 1:** Launch Auto settings on a small number of machines. This feature scales down the network size, generates multiple profiling configurations, and automatically launches them multiple times. These profiling runs are primarily used for black-box analysis, such as analyzing which tensors are partitioned, how the shapes of certain operators change, and which operators are added or removed when the configuration changes. After profiling is complete, the result files are parsed to extract the information needed for subsequent black-box modeling.
 - **Phase 2:** Perform black-box modeling based on the profiling results. For memory, it automatically analyzes how each tensor is partitioned under different configurations. For performance, it infers how operators are added or removed and how their shapes change with different configurations, and regresses the efficiency of intra-node and inter-node communication. In addition to basic performance and memory modeling, it also analyzes the performance and memory of each candidate recomputation module, enabling the subsequent search to estimate which modules should be selected for recomputation and their impact on performance and memory.
 - **Phase 3:** Search for configurations based on the models derived in Phase 2, providing the expected performance and memory for each configuration. This step also relies on an operator performance knowledge base to query the performance of operators with different shapes. Any unseen operators generated during profiling are added to the operator performance knowledge base. If the proportion of operators covered by the knowledge base for a given configuration falls below a threshold, an additional profiling run is launched. This profiling can also simulate large-scale scenarios with smaller setups by simultaneously reducing the network scale and parallelism parameters to obtain operators with the same shapes. If the operator coverage is insufficient to infer performance, the performance of the few uncovered operators is estimated through regression. After the search is complete, the top three configurations with the best performance that meet memory requirements are recommended.
 
@@ -48,7 +48,7 @@ Supported features:
 - [x] ZeRO1
 - [x] VPP
 - [x] CP (ring attention)
-- [x] EP (Deepspeed-MOE)
+- [x] EP (DeepSpeed-MOE)
 - [x] MicroBatchSize
 - [x] Token rearrangement
 - [x] Recomputation
@@ -75,13 +75,13 @@ Add the following configuration to the parameter list of the training script to 
 --target-nnodes $NNODES \                         # Number of nodes launched for profiling, consistent with the baseline training script
 --nproc-per-node $GPUS_PER_NODE \               # Number of processes running on each node, typically equal to the number of devices per node, consistent with the baseline training script
 --master-addr $MASTER_ADDR \                    # Master node IP, keep consistent with the baseline training script
---master-port 6005                           # Master node port, set a port different from the baseline script
+--master-port 6005    \                       # Master node port, set a port different from the baseline script
 --node-rank $NODE_RANK \                        # Keep consistent with the baseline training script
 ```
 
 ## Environment Variables
 
-The following environment variables are switches used by Auto settings to control staged profiling. They are **for internal use by auto settings only** and **must not** be set during normal training workflows.
+The following environment variables are switches used by Auto settings to control staged profiling. They are **for internal use by Auto settings only** and **must not** be set during normal training workflows.
 
 **Auto settings will set the following environment variables in an isolated process environment and will not export them to the user environment.**
 

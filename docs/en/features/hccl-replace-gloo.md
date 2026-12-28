@@ -37,8 +37,8 @@ When Gloo communication frequently encounters connection establishment failures,
 
 Theoretically, the communication efficiency of distributed optimizer state saving and loading improves as `hccl-slice-size` increases within a certain range.
 <!-- , Reference data:
-- When the slice size is $10 * 1024 * 1024$, the model loading time increases slightly, while the model saving efficiency remains unchanged;
-- When the slice size is $30 * 1024 * 1024$, the model saving and loading efficiency is comparable to the original;
+- When the slice size is $10 * 1024 * 1024$, the model loading time increases slightly, while the model saving efficiency remains unchanged.
+- When the slice size is $30 * 1024 * 1024$, the model saving and loading efficiency is comparable to the original.
 - When the slice size is $100 * 1024 * 1024$, the model saving and loading efficiency improves to some extent. -->
 
 ### Device Memory Increase Analysis

@@ -37,7 +37,7 @@ Feature Proposal → Design Review → Development → Testing → Documentation
 
 - **Prohibit enabling by default**: A new feature must not enable related patches by default (except for native feature adaptation).
 - **Patch registration**: Register patches through the `MindSpeedPatchesManager.register_patch` function.
-- **Monkey patch usage restrictions**: Avoid using Monkey patch whenever possible, and use it only when no other solution is available.
+- **Monkey patch usage restrictions**: Avoid using Monkey Patch whenever possible, and use it only when no other solution is available.
 
 ### 2.3 Code Design Principles
 

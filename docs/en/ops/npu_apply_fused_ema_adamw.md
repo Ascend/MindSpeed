@@ -29,20 +29,20 @@ def npu_apply_fused_ema_adamw(grad, var, m, v, s, step, lr, ema_decay,
 
 ## Input
 
-- `grad`: Required input, data type is tensor(float32), represents the gradient of the model parameter. Accepts any shape but must keep the shape consistent across the five input parameters `grad, var, m, v, s` during API call.
-- `var`: Required input, data type is tensor(float32), represents the model parameter. Accepts any shape but must keep the shape consistent across the five input parameters `grad, var, m, v, s` during API call.
-- `m`: Required input, data type is tensor(float32), represents the first-order momentum. Accepts any shape but must keep the shape consistent across the five input parameters `grad, var, m, v, s` during API call.
-- `v`: Required input, data type is tensor(float32), represents the second-order momentum. Accepts any shape but must keep the shape consistent across the five input parameters `grad, var, m, v, s` during API call.
-- `s`: Required input, data type is tensor(float32), represents the EMA model parameter. Accepts any shape but must keep the shape consistent across the five input parameters `grad, var, m, v, s` during API call.
-- `step`: Required input, data type is tensor(int64), shape: (1,), represents the current step number.
-- `lr`: Optional attribute, data type is float32, default value: 1e-3. Represents the learning rate.
-- `ema_decay`: Optional attribute, data type is float32, default value: 0.9999. Represents the EMA decay hyperparameter.
-- `beta1`: Optional attribute, data type is float32, default value: 0.9. Represents the decay rate of the first-order momentum.
-- `beta2`: Optional attribute, data type is float32, default value: 0.999. Represents the decay rate of the second-order momentum.
-- `eps`: Optional attribute, data type is float32, default value: 1e-8. Represents a very small number.
-- `mode`: Optional attribute, data type is int, default value: 1. A value of 1 indicates calculation in adamw mode, and a value of 0 indicates calculation in adam mode.
-- `bias_correction`: Optional attribute, data type is bool, default value: True. Whether to enable bias correction.
-- `weight_decay`: Optional attribute, data type is float32, default value: 0.0. Represents the decay rate of the model parameter.
+- `grad`: Required input. Data type: tensor(float32). It represents the gradient of the model parameter. Any shape is accepted, but the shapes of the five input parameters `grad, var, m, v, s` must be consistent during the API call.
+- `var`: Required input. Data type: tensor(float32). It represents the model parameter. Any shape is accepted, but the shapes of the five input parameters `grad, var, m, v, s` must be consistent during the API call.
+- `m`: Required input. Data type: tensor(float32). It represents the first-order momentum. Any shape is accepted, but the shapes of the five input parameters `grad, var, m, v, s` must be consistent during the API call.
+- `v`: Required input. Data type: tensor(float32). It represents the second-order momentum. Any shape is accepted, but the shapes of the five input parameters `grad, var, m, v, s` must be consistent during the API call.
+- `s`: Required input. Data type: tensor(float32). It represents the EMA model parameter. Any shape is accepted, but the shapes of the five input parameters `grad, var, m, v, s` must be consistent during the API call.
+- `step`: Required input. Data type: tensor(int64). Shape: (1,). It indicates the current step number.
+- `lr`: Optional attribute. Data type: float32. Default value: 1e-3. It represents the learning rate.
+- `ema_decay`: Optional attribute. Data type: float32. Default value: 0.9999. It represents the EMA decay hyperparameter.
+- `beta1`: Optional attribute. Data type: float32. Default value: 0.9. It represents the decay rate of the first-order momentum.
+- `beta2`: Optional attribute. Data type: float32. Default value: 0.999. It represents the decay rate of the second-order momentum.
+- `eps`: Optional attribute. Data type: float32. Default value: 1e-8. It represents an extremely small number.
+- `mode`: Optional attribute. Data type: int. Default value: 1. A value of 1 indicates calculation in adamw mode, and a value of 0 indicates calculation in adam mode.
+- `bias_correction`: Optional attribute. Data type: bool. Default value: True. It indicates whether to enable bias correction.
+- `weight_decay`: Optional attribute. Data type: float32. Default value: 0.0. It represents the decay rate of the model parameter.
 
 Supported input data type combinations:
 
@@ -65,10 +65,10 @@ Supported input data type combinations:
 
 ## Output
 
-- var: Required output, data type is tensor(float32), shape is consistent with the input parameter var, represents the updated model parameter.
-- m: Required output, data type is tensor(float32), shape is consistent with the input parameter m, represents the updated first-order momentum.
-- v: Required output, data type is tensor(float32), shape is consistent with the input parameter v, represents the updated second-order momentum.
-- s: Required output, data type is tensor(float32), shape is consistent with input parameter s, represents the updated EMA model parameter.
+- var: Required output. Data type: tensor(float32). The shape is consistent with that of the input parameter var. It represents the updated model parameter.
+- m: Required output. Data type: tensor(float32). The shape is consistent with that of the input parameter m. It represents the updated first-order momentum.
+- v: Required output. Data type: tensor(float32). The shape is consistent with that of the input parameter v. It represents the updated second-order momentum.
+- s: Required output. Data type: tensor(float32). The shape is consistent with that of the input parameter s. It represents the updated EMA model parameter.
 
 ***
 

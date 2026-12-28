@@ -27,8 +27,8 @@ SP is applicable to the following scenarios:
 
 SP depends on tensor parallelism (TP). Therefore, to enable SP, the following parameter configurations must be added to the training script:
 
-`--tensor-model-parallel-size  N        # Set the tensor model parallel size, where N is the number of NPUs in a single parallel group`
-`--sequence-parallel      # Enable SP`
+`--tensor-model-parallel-size N        # Set the tensor model parallel size, where N is the number of NPUs in a single parallel group`
+`--sequence-parallel # Enable SP`
 
 ## Effects
 

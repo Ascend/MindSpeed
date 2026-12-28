@@ -1,5 +1,7 @@
 # Model Migration Guide
 
+This document describes how to migrate Megatron-LM models to the Ascend platform, covering the complete workflow from model selection, model migration and adaptation, model training, to model saving and loading. It is intended for researchers, engineers, and developers who have some experience in Megatron-LM model training and need to migrate models trained on GPUs to NPUs.
+
 ## Overview
 
 [Megatron-LM](https://github.com/NVIDIA/Megatron-LM) is a distributed training acceleration library proposed by NVIDIA.
@@ -13,11 +15,11 @@ The manual covers the full-process migration method for models,
 with the main focus on how to effectively migrate `Megatron-LM` training models to the Ascend platform
 and run them with high performance within an acceptable accuracy tolerance.
 
-The intended readers of this manual are mainly researchers, engineers, and developers familiar with deep learning and programming experience:
+The intended readers of this manual are mainly researchers, engineers, and developers familiar with deep learning and programming:
 
-- Understand the basic concepts and techniques of deep learning, and be able to use the Python programming language and the Megatron-LM framework for deep learning model development and debugging;
+- Understand the basic concepts and techniques of deep learning, and be able to use the Python programming language and the Megatron-LM framework for deep learning model development and debugging.
 
-- Understand  of deep learning model training and optimization, including training task execution and evaluation, distributed training, performance data collection and analysis, etc.
+- Understand deep learning model training and optimization, including training task execution and evaluation, distributed training, performance data collection and analysis, etc.
 
 - Have a basic awareness of common system performance optimization methods, such as parallelization and compilation optimization.
 
@@ -291,7 +293,7 @@ Select one server as the primary node.
     DATA_PATH=./gpt_pretrain_data/alpaca_text_document # gpt_pretrain_data is the file path generated in step 4 of the dataset preparation section, and alpaca_text_document is the common prefix of the bin and idx files.
 
     # Distributed arguments
-        DISTRIBUTED_ARGS="
+    DISTRIBUTED_ARGS="
         --nproc_per_node $GPUS_PER_NODE \
         --nnodes $NNODES \
         --node_rank $NODE_RANK \
@@ -513,9 +515,9 @@ DATA_ARGS="
 "
 
 OUTPUT_ARGS="
-    --log-interval 100
-    --save-interval 100
-    --eval-interval 1000
+    --log-interval 100 \
+    --save-interval 100 \
+    --eval-interval 1000 \
     --eval-iters 10
 "
 

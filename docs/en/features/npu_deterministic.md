@@ -2,7 +2,7 @@
 
 ## Background and Challenges
 
-During training, various random factors can cause the training process to be inconsistent across experiments, preventing their LOSS curves and performance curves from perfectly overlapping.
+During training, various random factors can cause the training process to be inconsistent across experiments, preventing their Loss curves and performance curves from perfectly overlapping.
 However, repeatable and comparative experiments sometimes require deterministic computing results to ensure reproducibility.
 
 ## Solution

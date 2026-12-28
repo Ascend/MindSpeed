@@ -15,7 +15,7 @@ When precision comparison or reproduction of specific scenarios is required.
 ## Usage
 
 To enable this feature, add `--npu-datadump` to the script. Before use, modify the `config.json` file as described below. By default, statistics precision data for `RANK0` and `STEP0` is collected.
-> Note: With the architecture split, this feature has been migrated to MegatronAdaptor (MA). The config.json is located in the npu_datadump patch directory of the MA repository.
+> Note: With the architecture split, this feature has been migrated to MegatronAdaptor (MA). The `config.json` is located in the npu_datadump patch directory of the MA repository.
 You can adjust various options for full-network dumping by modifying the `config.json` in the MA patch directory, and you can configure mstt to compare the precision of each dump data.
 For more details on config settings, refer to the official mstt tutorial: [<td><a href="https://gitcode.com/Ascend/mstt/tree/26.0.0/debug/accuracy_tools/msprobe">link</a></td>]
 

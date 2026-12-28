@@ -56,23 +56,23 @@ def forward_update(prev_attn_out, prev_softmax_max, prev_softmax_sum,
 
 Inputs:
 
-- prev_attn_out: Required input, data type torch.bfloat16, torch.float, torch.float16
-- prev_softmax_max: Required input, data type torch.float
-- prev_softmax_sum: Required input, data type torch.float
-- cur_attn_out: Required input, data type torch.bfloat16, torch.float, torch.float16
-- cur_softmax_max: Required input, data type torch.float
-- cur_softmax_sum: Required input, data type torch.float
+- prev_attn_out: Required input. Data types: torch.bfloat16, torch.float, torch.float16.
+- prev_softmax_max: Required input. Data type: torch.float.
+- prev_softmax_sum: Required input. Data type: torch.float.
+- cur_attn_out: Required input. Data types: torch.bfloat16, torch.float, torch.float16.
+- cur_softmax_max: Required input. Data type: torch.float.
+- cur_softmax_sum: Required input. Data type: torch.float.
 
 Outputs:
 
-- attn_out: Required output, data type torch.bfloat16, torch.float, torch.float16
-- softmax_max: Required output, data type torch.float
-- softmax_sum: Required output, data type torch.float
+- attn_out: Required output. Data types: torch.bfloat16, torch.float, torch.float16.
+- softmax_max: Required output. Data type: torch.float.
+- softmax_sum: Required output. Data type: torch.float.
 
 Attributes:
 
-- actual_seq_qlen: Optional attribute, data type torch.int64, monotonically increasing data, used when layout is TND
-- layout: Required attribute, data type str
+- actual_seq_qlen: Optional attribute. Data type: torch.int64. The data must be monotonically increasing. This attribute is used when layout is TND.
+- layout: Required attribute. Data type: str.
 
 ## Example
 

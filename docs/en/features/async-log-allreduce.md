@@ -6,7 +6,7 @@ In distributed training, traditional synchronous log allreduce operations block 
 
 1. Underutilization of computing resources due to idle waiting time
 2. Training throughput is limited by the slowest process
-3. Logging becomes a performance bottleneck, impacting overall training efficiency.
+3. Logging becomes a performance bottleneck, impacting overall training efficiency
 
 This is especially pronounced in large-scale distributed training, where the overhead of synchronous log allreduce becomes significant when using a large number of NPUs, potentially affecting the overall training speed.
 
@@ -31,9 +31,9 @@ This feature is particularly suitable for the following scenarios:
 
 ## Usage
 
-Add `--async-log-allreduce` to the training script; it is disabled by default. Use the loss interface of `pretrain_gpt.py`; there is no need to manually initiate the log all-reduce in `loss_func`.
+Add `--async-log-allreduce` to the training script; it is disabled by default. Use the Loss interface of `pretrain_gpt.py`; there is no need to manually initiate the log allreduce in `loss_func`.
 
-The third return value of a custom loss function should be a metrics dictionary: each entry is either a two-element Tensor containing the "loss sum, token count" or a scalar Tensor that has already been reduced. The metric names and shapes must be consistent across different microbatches.
+The third return value of a custom Loss function should be a metrics dictionary: each entry is either a two-element Tensor containing the "loss sum, token count" or a scalar Tensor that has already been reduced. The metric names and shapes must be consistent across different microbatches.
 
 ## Effects
 

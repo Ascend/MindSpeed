@@ -3,31 +3,31 @@
 ## Prerequisites
 
 + CANN
-+ CANN-NNAL (Ascend-Transformer-Boost)
-+ torch_npu
++ CANN-NNAL (Ascend Transformer Boost)
++ TorchNPU
 
 ## Compilation and Installation
 
-### 1. Environment Variable Settings
+### Environment Variable Settings
 
 ```shell
-# The default path is used. Change it if necessary.
+# Default path. Change it if necessary.
 source /usr/local/Ascend/ascend-toolkit/set_env.sh
 ```
 
-#### If the Ascend Transformer Boost is used
+#### Ascend Transformer Boost Usage
 
 ```shell
-# The default path is used. Change it if necessary.
+# Default path. Change it if necessary.
 source /usr/local/Ascend/nnal/atb/set_env.sh
 ```
 
-### 2. Included Header Files
+### Header Files
 
-+ Latest torch_npu version
++ Latest TorchNPU version
 + Latest CANN version
 
-### 3. Installation Scripts
+### Installation Scripts
 
 ```shell
 python3 setup.py build

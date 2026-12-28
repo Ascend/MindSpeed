@@ -17,8 +17,8 @@ Enable this feature by turning on `--moe-allgather-overlap-comm`.
 
 The following must also be enabled:
 
-- `--moe-permutation-async-comm`
-- `--moe-token-dispatcher-type allgather`
+- `--moe-permutation-async-comm`.
+- `--moe-token-dispatcher-type allgather`.
 - `--moe-grouped-gemm`, using TEGroupedMLP.
 - `--transformer-impl transformer_engine`.
 

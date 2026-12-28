@@ -30,39 +30,39 @@ As shown in Figure 2, different types of traffic are mapped to different VLs to 
 
 Based on the above background, this feature provides an AI QoS differentiated scheduling solution that achieves the following:
 
-   1. Different types of traffic are mapped to different VLs;
+   1. Different types of traffic are mapped to different VLs.
    2. Differentiated scheduling is performed between VLs, thereby improving overall compute efficiency.
 
-This feature can be enabled in the following methods:
+This feature can be enabled in the following ways:
 
    1. Automatic enabling: AI QoS perceives the traffic types, communication domains, communication volumes, and compute efficiency contributions of AI large model training, and designs a compute-efficiency-first priority mapping and scheduling algorithm. It implements VL mapping that minimizes conflicts between different traffic types and differentiated QoS scheduling that prioritizes compute efficiency.
    2. Manual enabling: You can manually specify the QoS priorities for different parallel strategies. AI QoS follows the user-specified priorities, and through multi-layer transmission and QoS semantic mapping, converts task-level QoS semantics into UB protocol QoS semantics. The QoS value is set in the UB packet and mapped to the corresponding VL on the UB Switch, enabling differentiated scheduling between VLs. Three QoS priority levels are supported: `Low`, `Middle`, and `High`.
-Note: Due to underlying capabilities, H2D traffic only supports channel-level overall QoS priority and does not yet support operator-level QoS priority. That is, it only supports QoS priority differentiation between H2D traffic and other traffic such as D2D, and does not support QoS priority differentiation between different operators within H2D traffic.
-The overall solution architecture is shown in Figure 3:
+Note: Due to underlying capability limitations, H2D traffic only supports channel-level overall QoS priority and does not yet support operator-level QoS priority. That is, it only supports QoS priority differentiation between H2D traffic and other traffic such as D2D, and does not support QoS priority differentiation between different operators within H2D traffic.
+The overall solution architecture is shown in Figure 3.
 
 ![image](../figures/aiqos3_en.png)
 <div align="center">
 Figure 3 AI QoS differentiated scheduling solution architecture
 </div>
 
-D2D traffic uses parallel strategy as the granularity. When creating a Group, QoS marking is delivered to torch_npu, transmitted to the NPU via CANN, and finally encapsulated into the UB packet according to the packet format. H2D traffic only supports global QoS priority setting at the channel-level granularity (excluding H2D traffic delivered by operators), and does not yet support QoS priority setting for H2D traffic at the operator granularity.
-The UB switch has built-in QoS templates, including the mapping from QoS values to VLs and the scheduling policy between VLs. It also supports open QoS configuration templates, allowing you to manually specify the mapping from QoS values to VLs and the scheduling policy between VLs through configuration templates.
+D2D traffic uses parallel strategy as the granularity. When creating a Group, QoS marking is delivered to TorchNPU, transmitted to the NPU via CANN, and finally encapsulated into the UB packet according to the packet format. H2D traffic only supports global QoS priority setting at the channel-level granularity (excluding H2D traffic delivered by operators), and does not yet support QoS priority setting for H2D traffic at the operator granularity.
+The UB Switch has built-in QoS templates, including the mapping from QoS values to VLs and the scheduling policy between VLs. It also supports open QoS configuration templates, allowing you to manually specify the mapping from QoS values to VLs and the scheduling policy between VLs through configuration templates.
 
 ## 3 Usage
 
 ### 3.1 Automatic Method
 
 Add the following to the training script:
---aiqos     # AI QoS feature switch
---aiqos-mode auto       # Configure AI QoS mode to automatic method
+--aiqos # AI QoS feature switch
+--aiqos-mode auto # Configure AI QoS mode to automatic method
 The automatic method currently supports the typical parallel strategies: TP, PP, DP, EP, and CP.
 
 ### 3.2 Manual Method
 
 Add the following to the training script:
---aiqos     # AI QoS feature switch
---aiqos-mode manual     # Configure AI QoS mode to manual method
---aiqos-schedule {tp:high,pp:middle,dp:low}     # Configure QoS priorities for different parallel strategies
+--aiqos # AI QoS feature switch
+--aiqos-mode manual # Configure AI QoS mode to manual method
+--aiqos-schedule {tp:high,pp:middle,dp:low} # Configure QoS priorities for different parallel strategies
 As shown in the example above, the TP priority is set to high, the PP priority is set to middle, and the DP priority is set to low.
 Manual method currently supports the following parallel strategies: dp, dp-cp, intra-dp-cp, inter-dp-cp, cp, mp, tp, pp, embd, pos-embd, tp-dp-cp, tp-dp, tp-cp, ep, ep-tp, tp-ep-mp, tp-ep-pp, ep-dp, and hcp.
 
@@ -70,23 +70,23 @@ Manual method currently supports the following parallel strategies: dp, dp-cp, i
 
 ### 4.1 DCMI Usage Principles
 
-Purpose: The A3 generation NPU adopts a QoS fusion strategy to implement the QoS function of the bus domain NPU. This strategy obtains the final QoS value by fusing the control plane QoS value (mpam QoS delivered through the DCMI) with the fine-grained QoS value delivered along the path (the in-band QoS delivered through the training script). The AI QoS feature calls the DCMI to ensure that the QoS value ultimately accepted by the NPU is the in-band QoS value specified by the automatic method or manual method of the AI QoS feature. In addition, this interface is also used to deliver the QoS values for H2D/D2H traffic.
-Principle Introduction: The specified fusion strategy is to take the maximum value of the control plane QoS value and the in-band QoS value, and by setting the watermark of mpam QoS so that mpam QoS is lower than the in-band QoS, the final QoS value generated by the fusion strategy is the in-band QoS.
+Purpose: The A3 generation NPU adopts a QoS fusion strategy to implement the QoS function of the bus domain NPU. This strategy obtains the final QoS value by fusing the control plane QoS value (MPAM QoS delivered through the DCMI) with the fine-grained QoS value delivered along the path (the in-band QoS delivered through the training script). The AI QoS feature calls the DCMI to ensure that the QoS value ultimately accepted by the NPU is the in-band QoS value specified by the automatic method or manual method of the AI QoS feature. In addition, this interface is also used to deliver the QoS values for H2D/D2H traffic.
+Principle Introduction: The specified fusion strategy is to take the maximum value of the control plane QoS value and the in-band QoS value, and by setting the watermark of MPAM QoS so that MPAM QoS is lower than the in-band QoS, the final QoS value generated by the fusion strategy is the in-band QoS.
 Parameter Description (fusion_qos): In `fusion_qos`, `bw_low` is the lower watermark limit, `bw_high` is the upper watermark limit, `target` is the `mpamid` value, which can only be `0`, and `hardlimit` is `0`, indicating no hardware limit on bandwidth.
 Parameter Description (set_h2d_qos): `set_h2d_qos` is used to adjust the QoS value of H2D traffic. The `qos` parameter is compatible with the UB switching network, supporting low priority and medium priority, with corresponding UB network QoS values of 2 and 4. The `mpamid` value ranges from 0 to 31, and the default bitmap value is [0x1, 0, 0, 0], indicating the traffic channel where H2D traffic resides.
 
 ### 4.2 SO Compilation Method
 
-Enter the `mindspeed/ops/csrc/qos` directory, manually compile pybind11, modify `pybind11_install_dir` in the `CMakeLists.txt` file in the directory to the pybind11 installation directory, and execute the following commands. The SO will be generated in the output directory:
+Enter the `mindspeed/ops/csrc/qos` directory, manually compile pybind11, modify `pybind11_install_dir` in the `CMakeLists.txt` file in the directory to the pybind11 installation directory, and execute the following commands. The shared object (.so) file will be generated in the output directory:
 
-    ```shell
-    mkdir build
-    cd build
-    cmake ..
-    make -j
-    ```
+```shell
+mkdir build
+cd build
+cmake ..
+make -j
+```
 
-### 4.3 so Usage Example
+### 4.3 SO Usage Example
 
 ```python
 import aiQos
@@ -177,7 +177,7 @@ The AI QoS feature supports Atlas 800T A3 and Atlas 900 A3 SuperPoD clusters, an
 
 | Software        | Compatible Version                          |
 | :---------- | :-------------------------------- |
-| torch_npu   | 7.3.RC1*                          |
+| TorchNPU   | 7.3.RC1*                          |
 | CANN        | CANN 8.6*                         |
 | UB Switch   | LingQu Computing Network 1.6.0*   |
 

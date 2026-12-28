@@ -2,7 +2,7 @@
 
 ## MindSpeedFeature Base Class
 
-`mindspeed.features_manager.feature.MindSpeedFeature` inherits MA's feature base class and uses MindSpeed's own `patch_manager` to manage patch ownership. Features are registered to MA's unified `FeaturesManager` list.
+`mindspeed.features_manager.feature.MindSpeedFeature` inherits the MegatronAdaptor (MA) feature base class and uses MindSpeed's own `patch_manager` to manage patch ownership. Features are registered to MA's unified `FeaturesManager` list.
 
 - **1. `__init__`**
 
@@ -205,7 +205,7 @@ def register_patch(orig_func_name, new_func=None, force_patch=False, create_dumm
 - **2. `apply_patches`**
 
 ```python
-def apply_patches(self)
+def apply_patches()
 ```
 
 **Purpose**: Enable all registered patches in batch.

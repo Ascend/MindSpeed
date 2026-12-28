@@ -1,4 +1,4 @@
-# Megatron Multi-Head Latent Attention
+# Megatron Multi-head Latent Attention
 
 ## Background and Challenges
 

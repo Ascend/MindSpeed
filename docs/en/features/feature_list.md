@@ -104,7 +104,7 @@ This document describes the features related to MindSpeed Core.
       <td><a href="../features/rms_norm.md">Ascend rms_norm Fusion Operator</a></td>
     </tr>
     <tr>
-      <td><a href="../features/swiglu.md">Ascend swiglu Fusion Operator</a></td>
+      <td><a href="../features/swiglu.md">Ascend SwiGLU Fusion Operator</a></td>
     </tr>
     <tr>
       <td><a href="../features/rotary-embedding.md">Ascend rotary_embedding Fusion Operator</a></td>
@@ -113,7 +113,7 @@ This document describes the features related to MindSpeed Core.
       <td><a href="../features/flash-attention.md">Ascend Flash Attention</a></td>
     </tr>
     <tr>
-      <td><a href="../features/moe-token-permute-and-unpermute.md">Ascend Moe Token Permute and Unpermute Fusion Operator</a></td>
+      <td><a href="../features/moe-token-permute-and-unpermute.md">Ascend MoE Token Permute and Unpermute Fusion Operator</a></td>
     </tr>
     <tr>
       <td><a href="../features/npu_matmul_add.md">Ascend npu_matmul_add_fp32 Gradient Accumulation Fusion Operator</a></td>

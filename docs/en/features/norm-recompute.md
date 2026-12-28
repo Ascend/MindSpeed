@@ -26,7 +26,7 @@ The following parameter configurations need to be added to the training script.
     * When enabled simultaneously, only --recompute-method set to block is supported.
     * When enabled simultaneously, each type of recomputation will be applied to the specified number of layers for full recomputation and norm recomputation respectively. That is, no single layer will undergo both full recomputation and norm recomputation.
 
-* Execution priority: full recomputation layers are calculated first, followed by norm recomputation layers.
+* Execution priority: full recomputation layers are calculated first, followed by Norm recomputation layers.
 
 ## Effects
 

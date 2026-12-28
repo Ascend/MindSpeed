@@ -6,13 +6,13 @@ For multi-expert computation on a single card in MoE, there are fragmented exper
 
 ## Solution
 
-By calling the gmm fused operator, multiple expert computations are fused to achieve acceleration.
+By calling the GMM fused operator, multiple expert computations are fused to achieve acceleration.
 
 ## Usage
 
 **Backend limitation:** `--transformer-impl transformer_engine` must be set; `local` is not supported.
 
-Set `--transformer-impl transformer_engine --moe-grouped-gemm` to enable Grouped GEMM using TEGroupedMLP; supports `allgather` and `alltoall` dispatchers; does not support the `local` backend or `flex`, which has not yet completed NPU adaptation.
+Set `--transformer-impl transformer_engine --moe-grouped-gemm` to enable Grouped GEMM using TEGroupedMLP; supports `allgather` and `alltoall` dispatchers; does not support the `local` Backend or `flex`, which has not yet completed NPU adaptation.
 
 `--te-gmm-mode` defaults to `compatible`; when `performance` is selected, packed grouped weight is used.
 
@@ -23,7 +23,7 @@ Set `--transformer-impl transformer_engine --moe-grouped-gemm` to enable Grouped
 Typical scenarios:
 
 - Scenarios where a smaller EP leads to more experts per device, and DeepSeek MoE has a large number of experts.
-- Single small DeepSeek MoE fine-grained expert, FFN scale not large, and larger TP leading to smaller per-card shard computation.
+- Scenarios where there is a single small DeepSeek MoE fine-grained expert, the FFN scale is not large, and a larger TP leads to a smaller per-card shard computation.
 
 1. As the FFN scale increases, computation is no longer fragmented, single-expert computation efficiency improves, and the benefit of Grouped GEMM diminishes.
 
@@ -58,8 +58,8 @@ y = npu_gmm(x, weight, bias=None, group_list=None, group_type=0, gemm_fusion=Fal
 
 Input:
 
-- x: Required input; a tensor; data type: float16, bfloat16, float32
-- weight: Required input; a tensor; data type: float16, bfloat16, float32
+- x: Required input; a tensor; data type: float16, bfloat16, float32.
+- weight: Required input; a tensor; data type: float16, bfloat16, float32.
 - bias: Optional input; a tensor; data type: float16, float32; default value: None. In training scenarios, only bias=None is supported.
 - group_list: optional input; data type: list[int64], tensor; default value: None.
 - group_type: optional input; data type: int64; representing the axis to be grouped. For example, if matrix multiplication is C[m,n]=A[m,k]xB[k,n], then group_type values are -1: no grouping, 0: m-axis grouping, 1: n-axis grouping, 2: k-axis grouping. Default value: 0.

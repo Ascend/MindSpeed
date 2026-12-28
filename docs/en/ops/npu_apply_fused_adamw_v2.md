@@ -97,19 +97,19 @@ def npu_apply_fused_adamw_v2(var, grad, m, v, max_grad_norm, step, lr, beta1, be
 
 ## Input
 
-- `var`: Required input, data type is tensor(float32) or tensor(float16) or tensor(bfloat16), representing the model parameters. Accepts any shape, but the shapes of `var, grad, m, v, max_grad_norm` must be the same.
-- `grad`: Required input, data type is tensor(float32) or tensor(float16) or tensor(bfloat16), representing the gradient of the model parameters. Accepts any shape, but the shapes of `var, grad, m, v, max_grad_norm` must be the same.
-- `m`: Required input, data type must be exactly the same as var, representing the first moment estimate. Accepts any shape, but the shapes of `var, grad, m, v, max_grad_norm` must be the same.
-- `v`: Required input, data type must be exactly the same as var, representing the second moment estimate. Accepts any shape, but the shapes of `var, grad, m, v, max_grad_norm` must be the same.
-- `max_grad_norm`: Required input. The data type is tensor(float32) or tensor(float16) or tensor(bfloat16), representing the maximum second moment estimate during training. Accepts any shape, but the shapes of `var, grad, m, v, max_grad_norm` must be the same.
-- `step`: Required input, data type is tensor(int64), shape: (1,), indicating the current step number.
-- `lr`: Optional attribute, data type is float32, default value: 1e-3. Represents the learning rate.
-- `beta1`: Optional attribute, data type is float32, default value: 0.9. Represents the decay rate of the first moment estimate.
-- `beta2`: Optional attribute, data type is float32, default value: 0.999. Represents the decay rate of the second moment estimate.
-- `weight_decay`: Optional attribute, data type is float32, default value: 0.0. Represents the decay rate of the model parameters.
-- `eps`: Optional attribute, data type float32, default value: 1e-8. Represents a very small number.
-- `amsgrad`: Optional attribute, data type bool, default value: False. Whether to use the largest second moment estimate during training.
-- `maximize`: Optional attribute, data type bool, default value: False. Whether to maximize the parameter.
+- `var`: Required input. Data types: tensor(float32), tensor(float16), or tensor(bfloat16). It represents the model parameters. Any shape is accepted, but the shapes of `var, grad, m, v, max_grad_norm` must be the same.
+- `grad`: Required input. Data types: tensor(float32), tensor(float16), or tensor(bfloat16). It represents the gradient of the model parameters. Any shape is accepted, but the shapes of `var, grad, m, v, max_grad_norm` must be the same.
+- `m`: Required input. The data type must be exactly the same as that of var. It represents the first moment estimate. Any shape is accepted, but the shapes of `var, grad, m, v, max_grad_norm` must be the same.
+- `v`: Required input. The data type must be exactly the same as that of var. It represents the second moment estimate. Any shape is accepted, but the shapes of `var, grad, m, v, max_grad_norm` must be the same.
+- `max_grad_norm`: This parameter is a required input when amsgrad is True and an optional input when amsgrad is False. Data types: tensor(float32), tensor(float16), or tensor(bfloat16). It represents the maximum second moment estimate during training. Any shape is accepted, but the shapes of `var, grad, m, v, max_grad_norm` must be the same.
+- `step`: Required input. Data type: tensor(int64). Shape: (1,). It indicates the current step number.
+- `lr`: Optional attribute. Data type: float32. Default value: 1e-3. It represents the learning rate.
+- `beta1`: Optional attribute. Data type: float32. Default value: 0.9. It represents the decay rate of the first moment estimate.
+- `beta2`: Optional attribute. Data type: float32. Default value: 0.999. It represents the decay rate of the second moment estimate.
+- `weight_decay`: Optional attribute. Data type: float32. Default value: 0.0. It represents the decay rate of the model parameters.
+- `eps`: Optional attribute. Data type: float32. Default value: 1e-8. It represents an extremely small number.
+- `amsgrad`: Optional attribute. Data type: bool. Default value: False. It indicates whether to use the maximum second moment estimate during training.
+- `maximize`: Optional attribute. Data type: bool. Default value: False. It indicates whether to maximize the parameter.
 
 Supported input data type combinations:
 

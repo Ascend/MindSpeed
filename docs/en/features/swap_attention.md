@@ -26,13 +26,13 @@ The parameter `--swap-attention` needs to be added. The prerequisite is that the
 
 `--swap-modules` is optional. The parameter type is string, with a default value of "input_norm,self_attention,post_attention_norm". Modules can be configured according to the model.
 
-### a. Enable prefetch only: `--swap-attention`
+### a. Enable prefetch only: --swap-attention
 
 When enabled, the activation values of the attention layer in each layer will be prefetched to improve computational efficiency.
 
 ![swap_attention prefetch](../figures/swap_attention1.png)
 
-### b. Enable prefetching and specify the number of recomputation layers: `--swap-attention` and `--recompute-num-layers [int]`
+### b. Enable prefetching and specify the number of recomputation layers: --swap-attention and --recompute-num-layers [int]
 
 When enabled, the activations of the attention layer in each layer will be prefetched, while the fully connected layers of the first [int] layers will be recomputed.
 
@@ -40,8 +40,8 @@ When enabled, the activations of the attention layer in each layer will be prefe
 
 ## Effects
 
-Compared with full recomputation, it provides performance gains;
-Compared with no recomputation, it provides memory savings;
+Compared with full recomputation, it provides performance gains.
+Compared with no recomputation, it provides memory savings.
 
 ## Notes
 

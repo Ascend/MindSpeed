@@ -72,7 +72,7 @@ MindSpeed/
 │   ├── train.py                  # Training module, providing training flow control
 │   └── ...                       # Other modules and utilities
 ├── docs/                         # Documentation directory, containing feature docs, user guides, etc. in both Chinese and English
-├── tests-extend/                 # Test directory, containing extended test cases
+├── tests_extend/                 # Test directory, containing extended test cases
 └── tools/                        # Tools directory, providing development support and performance analysis tools
 ```
 
@@ -82,7 +82,7 @@ MindSpeed/
 
 - [May 21, 2025]: 🚀 MindSpeed Core now supports Mcore 0.12.1.
 - [Aug 7, 2026]: 🚀 MindSpeed Core completes basic adaptation for Megatron-LM 0.18.0, with the architecture decoupled into MA + TENPU + MindSpeed, and used together with MegatronAdaptor and TransformerEngineNPU.
-- [Sep 20, 2026]: 🚀 MindSpeed Core completes NPU acceleration feature adaptation for Megatron-LM 0.18.0. The new features fix the memory and performance issues of the new version. For details about the new and changed features<!-- , see [Compatibility Changes](./docs/en/version_update.md). -->
+- [Sep 20, 2026]: 🚀 MindSpeed Core completes NPU acceleration feature adaptation for Megatron-LM 0.18.0. The new features fix the memory and performance issues of the new version. For details about the new and changed features, see [Compatibility Changes](./docs/en/version_update.md).
 
 > Note: The current version provides preliminary support for two Transformer implementations. To fall back to the legacy Transformer implementation, you need to configure the parameter `--transformer-impl local`.
 
@@ -100,22 +100,22 @@ The table below lists recommended versions:
 
 | Software               | Version                |
 |----------------------|----------------------|
-| MindSpeed Core Branch    | 26.2.0_core_r0.18.0  |
-| MegatronAdaptor      | 26.2.0_core_r0.18.0  |
-| TransformerEngineNPU | 26.2.0_release_v2.17 |
-| Megatron-LM Version     | core_v0.18.2               |
-| CANN Version            | 9.2.0                |
+| MindSpeed Core Branch    | 26.3.0_core_r0.18.0  |
+| MegatronAdaptor      | 26.3.0_core_r0.18.0  |
+| TransformerEngineNPU | 26.3.0_release_v2.17 |
+| Megatron-LM     | core_v0.18.2               |
+| CANN            | 9.2.0                |
 | PyTorch              | 2.10.0               |
-| torch_npu Version       | 26.2.0               |
-| Python Version          | Python3.12.x         |
+| TorchNPU      | 26.2.0               |
+| Python          | Python3.12.x         |
 
-For more details, refer to: [Version Compatibility Table](./docs/en/release_notes_core.md#version-compatibility-information).
+For more details, refer to [Version Compatibility Table](./docs/en/release_notes_core.md#version-compatibility-information).
 
 # Installation
 
 ---
 
-The current version of MindSpeed Core is based on the three-layer architecture of MA + TENPU + MindSpeed, and introduces an independent MindSpeed-Ops operator package as required by the usage scenario. The dependencies are as follows:
+The current version of MindSpeed Core is based on the three-layer architecture of MA + TENPU + MindSpeed, and introduces an independent MindSpeed Ops operator package as required by the usage scenario. The dependencies are as follows:
 
 ```text
 MegatronAdaptor (MA)           ← Basic NPU adaptation, enabling Megatron-LM to run
@@ -146,7 +146,7 @@ git checkout core_v0.18.2
 ```shell
 git clone https://gitcode.com/Ascend/MegatronAdaptor.git
 cd MegatronAdaptor
-git checkout 26.2.0_core_r0.18.0
+git checkout 26.3.0_core_r0.18.0
 cd ..
 pip install -e MegatronAdaptor
 ```
@@ -162,7 +162,7 @@ pip uninstall -y transformer_engine
 # Install TENPU
 git clone https://gitcode.com/Ascend/TransformerEngineNPU.git
 cd TransformerEngineNPU
-git checkout 26.2.0_release_v2.17
+git checkout 26.3.0_release_v2.17
 cd ..
 pip install -e TransformerEngineNPU --no-build-isolation
 ```
@@ -176,7 +176,7 @@ After MA and TENPU are installed, install MindSpeed:
 ```shell
 git clone https://gitcode.com/Ascend/MindSpeed.git
 cd MindSpeed
-git checkout 26.2.0_core_r0.18.0
+git checkout 26.3.0_core_r0.18.0
 cd ..
 pip install -e MindSpeed
 ```
@@ -221,7 +221,7 @@ import mindspeed.megatron_adaptor  # If no error is reported, MindSpeed is loade
 from mindspeed_ops.api.atb.npu_matmul_add import npu_matmul_add_fp32, npu_matmul_add_fp16
 ```
 
-For details, refer to the [Installation Guide](./docs/en/user-guide/install_guide.md) to learn about hardware/OS compatibility, CANN/PyTorch/torch_npu installation, and other detailed prerequisite steps.
+For details, refer to the [Installation Guide](./docs/en/user-guide/install_guide.md) to learn about hardware/OS compatibility, CANN/PyTorch/TorchNPU installation, and other detailed prerequisite steps.
 
 # Quick Start
 
@@ -238,9 +238,8 @@ Take the GPT model as an example: in the Megatron-LM directory, modify the `pret
   ```python
     import torch
     import megatron_adaptor # Add the new code line.
-    from functools import partial
-    from contextlib import nullcontext
-    import inspect
+    from gpt_builders import gpt_builder
+    from megatron.core import mpu
   ```
 
 For specific operations, refer to [Quick Start](./docs/en/user-guide/quickstart.md).
@@ -284,7 +283,7 @@ The MindSpeed Core acceleration feature is divided into three layers. You can se
     <tr>
       <td style="text-align: center; vertical-align: middle">2</td>
       <td>Acceleration enabling 🔥🔥</td>
-      <td>This the default value. On top of L0 and L1, enables a richer set of acceleration features. These acceleration features are usually enabled through specific parameters. For details, refer to the "Feature Introduction" chapter.</td>
+      <td>This is the default value. On top of L0 and L1, enables a richer set of acceleration features. These acceleration features are usually enabled through specific parameters. For details, refer to the "Feature Introduction" chapter.</td>
     </tr>
   </tbody>
 </table>
@@ -349,7 +348,7 @@ For custom operator support, please refer to [Custom Operators Supported by Mind
 
 ---
 
-For FAQs, see [MindSpeed FAQs](./docs/en/FAQ.md).
+For details, see [MindSpeed FAQs](./docs/en/FAQ.md).
 
 # Reference
 
@@ -375,12 +374,6 @@ Welcome to contribute to MindSpeed Core! Please refer to the [Contribution Guide
 
 ---
 
-Welcome to contribute to MindSpeed Core! Please refer to the [Contribution Guide](./CONTRIBUTING_en.md) to learn how to participate in project contributions.
-
-# Disclaimer
-
----
-
 ## To MindSpeed Users
 
 1. All content provided by MindSpeed is intended solely for your non-commercial use.
@@ -394,7 +387,7 @@ In addition, we appreciate the following teams for their contributions to the pr
 
 ## License Statement
 
-For models involved in Ascend MindSpeed, if a license exists in the model directory, that license prevails. If no lLicense exists in the model directory, the model is licensed under the Apache 2.0 license, and the corresponding license content can be found in the root directory of Ascend MindSpeed.
+For models involved in Ascend MindSpeed, if a license exists in the model directory, that license prevails. If no license exists in the model directory, the model is licensed under the Apache 2.0 license, and the corresponding license content can be found in the root directory of Ascend MindSpeed.
 For the license governing the use of MindSpeed, see [LICENSE](./LICENSE) file.
 Documents in the MindSpeed docs directory are licensed under the CC-BY 4.0 license. For details, see the [LICENSE](./docs/LICENSE) file.
 

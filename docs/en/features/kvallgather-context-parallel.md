@@ -2,7 +2,7 @@
 
 ## Background and Challenges
 
-From generative AI to scientific research models, long sequence training is becoming increasingly important. In the generative AI domain, tasks such as conversational AI, long document summarization, and video generation all require reasoning over long contexts in both spatial and temporal dimensions. Similarly, chapter- and book-level summarization (tens or even hundreds of thousands of words) is also critical in conversational AI and summarization tasks. Existing parallelism methods such as data, tensor, and pipeline parallelism cannot partition along the sequence dimension. As the sequence dimension (S) grows, the training memory overhead increases at a rate of $O$($S^2$). Therefore, specific optimizations for long sequence scenarios are needed to address the training requirements of long-sequence training.
+From generative AI to scientific research models, long sequence training is becoming increasingly important. In the generative AI domain, tasks such as conversational AI, long document summarization, and video generation all require reasoning over long contexts in both spatial and temporal dimensions. Similarly, chapter- and book-level summarization (tens or even hundreds of thousands of words) is also critical in conversational AI and summarization tasks. Existing parallelism methods such as data, Tensor, and pipeline parallelism cannot partition along the sequence dimension. As the sequence dimension (S) grows, the training memory overhead increases at a rate of $O$($S^2$). Therefore, specific optimizations for long sequence scenarios are needed to address the training requirements of long-sequence training.
 
 ## Solution
 

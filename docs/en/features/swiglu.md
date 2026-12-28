@@ -1,8 +1,8 @@
-# swiglu Fusion
+# SwiGLU Fusion
 
 ## Background and Challenges
 
-SwiGLU (Swish-Gated Linear Unit) is commonly used in the activation layers of large language models such as LLaMA, LLaMA2, and Baichuan. However, since the PyTorch standard library lacks a direct operator interface for SwiGLU, models typically implement SwiGLU functionality by combining a series of basic operators, which results in suboptimal execution efficiency.
+SwiGLU (Swish-Gated Linear Units) is commonly used in the activation layers of large language models such as LLaMA, LLaMA2, and Baichuan. However, since the PyTorch standard library lacks a direct operator interface for SwiGLU, models typically implement SwiGLU functionality by combining a series of basic operators, which results in suboptimal execution efficiency.
 
 ## Solution
 

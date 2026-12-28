@@ -6,7 +6,7 @@
 
 After increasing parameters such as `gbs` and `iteration` that theoretically do not affect model memory, an OOM occurs, or the following error is reported during the model's dataset preprocessing stage:
 
-```shell
+```output
 Traceback (most recent call last):
   File "pretrain_gpt.py", line 121, in <module>
     args_defaults={'tokenizer_type': 'GPT2BPETokenizer'}
@@ -179,7 +179,7 @@ After upgrading to the core_r0.18.0 adaptation version, RoPE may still use the f
 
 For the current MLA YaRN adaptation path in MindSpeed, the following error may also occur when fusion is not disabled:
 
-```text
+```output
 AssertionError: MLA Yarn RoPE does not support RoPE fusion
 ```
 

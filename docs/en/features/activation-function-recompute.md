@@ -12,11 +12,11 @@ Consider the following computation flow within a model:
 
 + Backward pass: Backward of module A (which depends on the GELU output activations) → GELU backward (which is tightly coupled with recomputation)
 
-The GELU activation function is computationally lightweight but produces a large amount of data. Recomputing it would reduce memory usage with minimal performance cost. However, in the existing recomputation framework, this approach is not feasible for the GELU module: during the backward pass, the activation values required by module A become available before the GELU recomputation takes place. As a result, the forward pass is forced to retain the GELU outputs, making them unsavable.
+The GELU activation function is computationally lightweight but produces a large amount of data. Recomputing it would reduce memory usage with minimal performance cost. However, in the existing recomputation framework, this approach is not feasible for the GELU module. During backward propagation, the activation value of the GELU output required by module A is needed earlier than the recomputation procedure of the GELU activation function module. Therefore, the activation function's output must be retained during the forward pass, meaning that the activation function's output cannot be saved.
 
 ## Solution
 
-The activation recomputation feature introduces a redesigned framework that allows recomputation to be flexibly inserted at any point prior to the backward pass. For example, under the new framework, the recomputation flow becomes:
+The activation function recomputation feature introduces a redesigned framework that allows recomputation to be flexibly inserted at any point prior to the backward pass. For example, under the new framework, the recomputation flow becomes:
 
 GELU recomputation → backward of module A
 
@@ -26,13 +26,13 @@ In contrast, traditional recomputation can save the input optimizer states durin
 
 To address this, we design a mechanism that accepts a recomputation function for each module. It discards the physical storage of the recomputed module's output at the appropriate time while retaining only a logical view. During the backward pass, `register_hook` inserts the recomputation logic at the right moment, and the provided function is called to re-execute the computation and retrieve the results.
 
-### Figure 1 Recomputation and backward binding
+**Figure 1** Recomputation and backward binding
 
 ![Existing framework](../figures/activation_function_a.png)
 
-For example, the position of GELU in the MLP is shown in Figure 1. Backward computation requires a, b, c, and d generated during the forward pass. Among them, the shapes of b and c are (batch, seq , 4hidden_size), and GELU is an activation function with minimal computation. Therefore, tensor c can be released, and recomputed before the backward pass of `4h->h`.
+For example, the position of GELU in the MLP is shown in Figure 1. Backward computation requires a, b, c, and d generated during the forward pass. Among them, the shapes of b and c are (batch, seq, 4*hidden_size), and GELU is an activation function with minimal computation. Therefore, tensor c can be released, and recomputed before the backward pass of `4h->h`.
 
-#### Figure 2 Flexible insertion of recomputation
+**Figure 2** Flexible insertion of recomputation
 
 ![New framework](../figures/activation_function_b.png)
 
@@ -54,7 +54,7 @@ Add `--recompute-activation-function-num-layers ${num}` to specify the number of
 
 Activation function recomputation can be enabled together with full recomputation:
 
-* When both are enabled, only `--recompute-method = block` is supported
+* When both are enabled, only `--recompute-method = block` is supported.
 
 * When both are enabled, full recomputation and activation function recomputation will be applied to their specified numbers of layers respectively — meaning no single layer will be recomputed by both methods.
 
@@ -71,11 +71,11 @@ The performance gains of activation function recomputation under different param
 
 | Model Parameters | Number of Devices | Memory Benefit |
 |-----------------------------------------------------------------------------|----------|-------------|
-| seq-length=12288, micro-batch-size=2, TP=4, DP=2  | 8 devices (single node)   | 8.05G   |
-| seq-length=8096, micro-batch-size=2, TP=4, DP=2   | 8 devices (single node)   | 5.31G   |
-| seq-length=16384, micro-batch-size=2, TP=4, DP=2  | 8 devices (single node)   | 12.49G  |
-| seq-length=12288, micro-batch-size=1, TP=4, DP=2  | 8 devices (single node)   | 4.04G   |
-| seq-length=12288, micro-batch-size=2, TP=8, DP=1  | 8 devices (single node)   | 4.02G   |
+| seq-length=12288, micro-batch-size=2, TP=4, DP=2  | 8 devices (single node)   | 8.05GB   |
+| seq-length=8096, micro-batch-size=2, TP=4, DP=2   | 8 devices (single node)   | 5.31GB   |
+| seq-length=16384, micro-batch-size=2, TP=4, DP=2  | 8 devices (single node)   | 12.49GB  |
+| seq-length=12288, micro-batch-size=1, TP=4, DP=2  | 8 devices (single node)   | 4.04GB   |
+| seq-length=12288, micro-batch-size=2, TP=8, DP=1  | 8 devices (single node)   | 4.02GB   |
 
 ## Extended Usage
 

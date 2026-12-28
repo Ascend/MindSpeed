@@ -72,7 +72,7 @@ Taking `AsyncLogAllreduceFeature` as an example:
 
 4. Add to the unified feature list
 
-    Add the feature instance to the corresponding `add_*_features` function in `mindspeed/features_manager/__init__.py`, which is aggregated by `create_features_list()`. `set_default_features_list()` appends it to MA's unified list via `FeaturesManager.add_feature(...)`.
+    Add the feature instance to the corresponding `add_*_features` function in `mindspeed/features_manager/__init__.py`, which is aggregated by `create_features_list()`. `set_default_features_list()` appends it to MegatronAdaptor's unified list via `FeaturesManager.add_feature(...)`.
 
 ## Development Practice
 

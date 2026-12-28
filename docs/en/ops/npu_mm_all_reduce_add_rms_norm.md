@@ -17,70 +17,70 @@ $$
 
 Inputs:
 
-- x1: Required Input, data type float16, bfloat16
-- x2: Required Input, data type float16, bfloat16
-- residual: Required Input, data type float16, bfloat16
-- gamma: Required Input, data type float16, bfloat16
-- hcom: Required Input, data type string,
-- reduce_op: Optional input, data type string, currently only supports sum
-- epsilon: Optional input, data type float, default is 1e-06
-- bias: Optional input, data types float16, bfloat16
-- antiquant_scale: Optional input, default is nullptr in this scenario
-- antiquant_offset: Optional input, default is nullptr in this scenario
-- dequant_scale: Optional Input, default is nullptr in this scenario
-- antiquant_group_size: Optional Input, default is 0 in this scenario
-- comm_turn: Optional Input, Data Type is int, default is 0
+- x1: Required input. Data types: float16, bfloat16.
+- x2: Required input. Data types: float16, bfloat16.
+- residual: Required input. Data types: float16, bfloat16.
+- gamma: Required input. Data types: float16, bfloat16.
+- hcom: Required input. Data type: string.
+- reduce_op: Optional input. Data type: string. Currently only sum is supported.
+- epsilon: Optional input. Data type: float. Default is 1e-06.
+- bias: Optional input. Data types: float16, bfloat16.
+- antiquant_scale: Optional input. Defaults to nullptr in this scenario.
+- antiquant_offset: Optional input. Defaults to nullptr in this scenario.
+- dequant_scale: Optional input. Defaults to nullptr in this scenario.
+- antiquant_group_size: Optional input. Defaults to 0 in this scenario.
+- comm_turn: Optional input. Data type: int. Default is 0.
 
 Outputs:
 
-- y: Required Output, Data Type float16, bfloat16
-- normOut: Required Output, Data Type float16, bfloat16
+- y: Required output. Data types: float16, bfloat16.
+- normOut: Required output. Data types: float16, bfloat16.
 
 ## Full Quantization Scenario
 
 Inputs:
 
-- x1: Required Input, Data Type int8
-- x2: Required Input, Data Type int8
-- residual: Required Input, data type float16, bfloat16
-- gamma: Required Input, data type float16, bfloat16
-- hcom: Required Input, data type string,
-- reduce_op: Optional Input, data type string, currently only supports sum
-- epsilon: Optional Input, data type float, 1e-06 by default
-- bias: Optional Input, Data Type int32
-- antiquant_scale: Optional Input, default is nullptr in this scenario
-- antiquant_offset: Optional Input, default is nullptr in this scenario
-- dequant_scale: Optional Input, Data Type int64, uint64, bfloat16
-- antiquant_group_size: Optional Input, default is 0 in this scenario
-- comm_turn: Optional Input, Data Type int, 0 in Default Case
+- x1: Required input. Data type: int8.
+- x2: Required input. Data type: int8.
+- residual: Required input. Data types: float16, bfloat16.
+- gamma: Required input. Data types: float16, bfloat16.
+- hcom: Required input. Data type: string.
+- reduce_op: Optional input. Data type: string. Currently only sum is supported.
+- epsilon: Optional input. Data type: float. Default is 1e-06.
+- bias: Optional input. Data type: int32.
+- antiquant_scale: Optional input. Defaults to nullptr in this scenario.
+- antiquant_offset: Optional input. Defaults to nullptr in this scenario.
+- dequant_scale: Optional input. Data types: int64, uint64, bfloat16.
+- antiquant_group_size: Optional input. Defaults to 0 in this scenario.
+- comm_turn: Optional input. Data type: int. Default is 0.
 
 Outputs:
 
-- y: Required Output, Data Type float16, bfloat16
-- normOut: Required Output, Data Type float16, bfloat16
+- y: Required output. Data types: float16, bfloat16.
+- normOut: Required output. Data types: float16, bfloat16.
 
 ## Pseudo-Quantization Scenario
 
 Inputs:
 
-- x1: Required Input, data type float16, bfloat16
-- x2: Required Input, data type int8
-- residual: Required Input, data type float16, bfloat16
-- gamma: Required Input, data type float16, bfloat16
-- hcom: Required Input, data type string,
-- reduce_op: Optional Input, data type string, currently only supports sum
-- epsilon: Optional Input, data type float, default case is 1e-06
-- bias: Optional Input, data type float16, bfloat16
-- antiquant_scale: Optional Input, data type float16, bfloat16
-- antiquant_offset: Optional input, data type float16, bfloat16
-- dequant_scale: Optional input, default is nullptr in this scenario
-- antiquant_group_size: Optional input, data type int, default is 0
-- comm_turn: Optional input, data type int, default is 0
+- x1: Required input. Data types: float16, bfloat16.
+- x2: Required input. Data type: int8.
+- residual: Required input. Data types: float16, bfloat16.
+- gamma: Required input. Data types: float16, bfloat16.
+- hcom: Required input. Data type: string.
+- reduce_op: Optional input. Data type: string. Currently only sum is supported.
+- epsilon: Optional input. Data type: float. Default is 1e-06.
+- bias: Optional input. Data types: float16, bfloat16.
+- antiquant_scale: Optional input. Data types: float16, bfloat16.
+- antiquant_offset: Optional input. Data types: float16, bfloat16.
+- dequant_scale: Optional input. Defaults to nullptr in this scenario.
+- antiquant_group_size: Optional input. Data type: int. Default is 0.
+- comm_turn: Optional input. Data type: int. Default is 0.
 
 Outputs:
 
-- y: Required Output, data type float16, bfloat16
-- normOut: Required Output, data type float16, bfloat16
+- y: Required output. Data types: float16, bfloat16.
+- normOut: Required output. Data types: float16, bfloat16.
 
 ## Input Constraints
 
@@ -92,10 +92,10 @@ Outputs:
 - ``residual`` only supports three dimensions, with dimensions ``(b, s, n)``. When ``x1`` is two-dimensional, ``(b * s)`` of ``residual`` equals ``s`` of ``x1``; when ``x1`` is three-dimensional, ``(b * s)`` of ``residual`` equals ``(b * s)`` of ``x1``. The last dimension of ``residual`` is equal to the last dimension of ``x2``
 - ``gamma`` only supports one dimension, with dimensions ``(n)``. The last dimension of ``gamma`` is equal to the last dimension of ``residual``
 - ``reduce_op`` only supports ``sum``
-- Ascend Atlas A2 AI processors support 1, 2, 4, and 8 cards, and only support hccs link all-mesh networking
-- Ascend Atlas A2 AI processors support empty tensors where ``(b * s)`` and ``n`` are 0, but do not support empty tensors where ``k`` is 0
+- Atlas A2 AI processors support 1, 2, 4, and 8 cards, and only support hccs link all-mesh networking
+- Atlas A2 AI processors support empty tensors where ``(b * s)`` and ``n`` are 0, but do not support empty tensors where ``k`` is 0
 - In the non-quantization scenario, the data types of the compute inputs ``x1``, ``x2``, ``bias`` (if supported), ``residual``, and ``gamma`` must be consistent
-- For Ascend Atlas A2 AI processors, in the non-quantization scenario, the range of ``(b * s)``, ``k``, and ``n`` is ``[1, 2147483647]``
+- For Atlas A2 AI processors, in the non-quantization scenario, the range of ``(b * s)``, ``k``, and ``n`` is ``[1, 2147483647]``
 - In the full quantization scenario, if the output ``residual`` type is ``FLOAT16``, the type of ``dequant_scale`` is ``INT64`` or ``UINT64`` (``dequant_scale`` needs to be processed through the ``torch_npu.npu_trans_quant_param()`` interface); if the output ``residual`` type is ``BFLOAT16``, the type of ``dequant_scale`` is ``BFLOAT16``. ``dequant_scale`` supports two modes:
     - ``per_tensor`` mode: ``(1,)``
     - ``per_channel`` mode: ``(1, n)`` or ``(n,)``

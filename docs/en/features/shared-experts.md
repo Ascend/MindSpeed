@@ -20,7 +20,7 @@ For more information about shared experts, see [DeepSeekMoE: Towards Ultimate Ex
 
 **Backend limitation:** When combined with Grouped GEMM, Alltoall communication overlap, or FB overlap, `--transformer-impl transformer_engine` must be set.
 
-Use the native Megatron MoE.
+Therefore, use the native Megatron MoE.
 
 ## Usage
 

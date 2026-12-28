@@ -16,11 +16,14 @@ The specific algorithm steps are as follows:
 4. Numerical transformation simulation: Use int32 addition and subtraction operations to equivalently simulate the mutual conversion between FP32 and BF16 in the original logic, following the round-to-nearest-even rule of the IEEE 754 standard.
 
 Refer to the figure below to understand the specific process of parameter replica reuse.
+
+**Figure 1** Parameter replica reuse flow
+
 <p align="center"> <img src="../figures/reuse_fp32_param_a.png" height="300px" width="750px"></p>
 
-The detailed logic of the numerical transformation is shown in the figure below:
+The detailed logic of the numerical transformation is shown in the figure below.
 
-### Figure 2 Logic of the numerical transformation
+**Figure 2** Detailed logic of the numerical transformation
 
 <p align="center"> <img src="../figures/reuse_fp32_param_b_en.png" height="400px" width="750px"></p>
 

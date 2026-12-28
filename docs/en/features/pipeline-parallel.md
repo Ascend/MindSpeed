@@ -31,7 +31,7 @@ Pipeline parallelism is suitable for the following scenarios:
 ## Usage
 
 To enable pipeline parallelism, add the following parameter configuration to the training script:
-`--pipeline-model-parallel-size  N      # N represents the number of pipeline stages, i.e., the number of NPUs participating in parallel training`
+`--pipeline-model-parallel-size N      # N represents the number of pipeline stages, i.e., the number of NPUs participating in parallel training`
 Configure this according to actual needs. The default value is `1`.
 
 ## Effects

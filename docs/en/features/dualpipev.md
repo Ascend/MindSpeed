@@ -15,7 +15,7 @@ The following figure shows the DualPipeV pipeline arrangement using PP4 with 10 
 In the figure, 0~9 and 10~19 represent the two stages of the same microbatch on the same rank. The green sections represent the parallel forward and backward pass of different microbatches. After enabling cross-microbatch forward and backward pass communication overlap, both All2All communication and P2P communication can be overlapped by computations without dependencies. For a detailed introduction to this feature, see [MoE Cross-Microbatch Forward and Backward Overlap](megatron_moe/megatron-moe-fb-overlap.md).
 
 During the warmup stage, MindSpeed achieves as much P2P communication overlap as possible. During the cooldown stage, in the DualPipeV implementation, the last PP card continuously computes PP_size backward stages. Before the corresponding dw computation is completed, the activations are not fully released, which can significantly increase the peak memory during the cooldown stage in certain recomputation or other memory-intensive scenarios. Therefore, in the MindSpeed implementation, dw separation during the cooldown stage is disabled by default, reducing the memory peak in recomputation scenarios at a small performance cost. A parameter option for dw separation is also provided. The pipeline when dw separation is enabled is shown in the following figure.
-![dualpipev_dw_detach](../figures/dualpipev_dw_detach.png).
+![dualpipev_dw_detach](../figures/dualpipev_dw_detach.png)
 
 The following figure shows the PP communication group profiling collected using the PP8 TP2 EP32 DualPipeV strategy on the DeepSeek-V3-671B model.
 ![dualpipev_profiling](../figures/dualpipev_profiling.png)

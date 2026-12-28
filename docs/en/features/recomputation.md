@@ -21,7 +21,7 @@ The recomputation feature can be enabled when memory is insufficient, and it is 
 ## Usage
 
 + Selective recomputation:
-`--recompute-granularity selective   # Enable selective recomputation`.
+`--recompute-granularity selective # Enable selective recomputation`.
 
 * Full recomputation:
 `--recompute-granularity full    # Enable full recomputation`

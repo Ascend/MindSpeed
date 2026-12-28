@@ -12,13 +12,13 @@ def npu_grouped_mat_mul_all_reduce(x: List[torch.Tensor],
                                       comm_turn: int = 0) -> List[torch.Tensor]
 ```
 
-Calculation Logic:
-The GroupedMatMulAllReduce operator is the multi-card communication version of the GroupedMatmul operator. It can implement grouped matrix computation, where the dimension sizes of each group's matrix multiplication can differ, offering a flexible combination approach. Both input data x and output data y support split or non-split modes, and whether to split can be determined by the parameter split_item. When x requires splitting, the group_list parameter is used to describe the m-axis split configuration of x. This operator adds the AllReduce collective communication operation, which can split the matrix multiplication task across multiple cards for parallel computation, and then sum the computation results of all cards together through the AllReduce collective communication operation, ultimately completing the entire task. Based on the number of tensors for input x, weight, and output y, this operator can support the following four scenarios:
+Calculation logic:
+The GroupedMatMulAllReduce operator is the multi-card communication version of the GroupedMatmul operator. It can implement grouped matrix computation, where the dimension sizes of each group's matrix multiplication can differ, offering a flexible combination approach. Both input data x and output data y support split or non-split modes, and whether to split can be determined by the parameter split_item. When x requires splitting, the group_list parameter is used to describe the m-axis split configuration of x. This operator adds the AllReduce collective communication operation, which can split the matrix multiplication task across multiple cards for parallel computation, and then sum the computation results of all cards together, ultimately completing the entire task. Based on the number of tensors for input x, weight, and output y, this operator can support the following four scenarios:
 
-- The number of tensors for x, weight, and y are all equal to the number of groups group_num, meaning the data corresponding to each group has independent tensors.
+- The number of tensors for x, weight, and y is equal to the number of groups group_num, meaning the data corresponding to each group has independent tensors.
 - The number of tensors for x is 1, while the number of tensors for weight and y equals the number of groups. In this case, group_list is needed to describe the grouping of x along the m-axis. For example, group_list[0]=10 indicates that the first 10 rows of the x matrix participate in the first group's matrix multiplication computation.
-- The number of tensors for x and weight are both equal to the number of groups group_num, and the number of tensors for y is 1. In this case, the results of each group's matrix multiplication are placed consecutively in the same output tensor.
-- The tensor count of x and y is both 1, and the tensor count of weight equals the number of groups. This is a combination of the first two cases.
+- The number of tensors for x and weight is equal to the number of groups group_num, and the number of tensors for y is 1. In this case, the results of each group's matrix multiplication are placed consecutively in the same output tensor.
+- The tensor count of x and y is 1, and the tensor count of weight equals the number of groups. This is a combination of the first two cases.
 
 The calculation formula is:
 For each grouped matrix multiplication task i: $$y_i = x_i * weight_i + bias_i$$
@@ -38,21 +38,21 @@ $$
 
 Inputs:
 
-- x: Required input, List[Tensor], Data Type float16, bfloat16. Maximum Supported Length is 64.
-- weight: Required input, List[Tensor], Data Type float16, bfloat16. Maximum Supported Length is 64.
-- bias: Optional input, List[Tensor], Data Type float16, float32. Maximum Supported Length is 64. For scenarios without bias, you can directly omit the bias parameter or set it to None.
-- group_list: Optional input, Optional[List[int64]], default None. Represents the matmul size distribution in the M dimension for inputs and outputs. Maximum Supported Length is 64.
+- x: Required input. List[Tensor]. Data types: float16, bfloat16. The maximum supported list length is 64.
+- weight: Required input. List[Tensor]. Data types: float16, bfloat16. The maximum supported list length is 64.
+- bias: Optional input. List[Tensor]. Data types: float16, float32. The maximum supported list length is 64. In scenarios without bias, you can omit the bias parameter or set it to None.
+- group_list: Optional input. Optional[List[int64]]. Default value: None. It represents the matmul size distribution of the inputs and outputs along the M dimension. The maximum supported list length is 64.
 
 Outputs:
 
-- y: List[Tensor], Data Type float16, bfloat16. Maximum Supported Length is 64.
+- y: List[Tensor]. Data types: float16, bfloat16. The maximum supported list length is 64.
 
 Attributes:
 
-- split_item: Optional Attribute, int64. Represents whether the input and output require tensor splitting. 0 means neither input nor output requires splitting; 1 means input requires splitting but output does not; 2 means input does not require splitting but output does; 3 means both input and output require splitting. Defaults to 0.
-- hcomm: Required Attribute, Data Type supported: string. Represents the communication domain name, a string identifying the column group on the host side. Obtained through the interface provided by Hccl.
-- reduce_op: Optional Attribute, Data Type supported: string. The type of reduce operation. **Currently only supports input "sum".**
-- comm_turn: Optional attribute, int64. An integer on the host side, representing the number of splits for communication data, i.e., total data volume / single communication volume. **Currently, only supports input 0.**
+- split_item: Optional attribute. Data type: int64. It represents whether the input and output require tensor splitting. 0 means neither the input nor the output requires splitting; 1 means the input requires splitting but the output does not; 2 means the input does not require splitting but the output does; 3 means both the input and the output require splitting. Default value: 0.
+- hcomm: Required attribute. Supported data type: string. It represents the communication domain name, a string that identifies the column group on the host side. It is obtained through the interface provided by Hccl.
+- reduce_op: Optional attribute. Supported data type: string. It is the type of the reduce operation. **Currently, only "sum" is supported as input.**
+- comm_turn: Optional attribute. Data type: int64. It is an integer on the host side, representing the number of splits of the communication data, that is, the total data volume divided by the single-communication data volume. **Currently, only 0 is supported as input.**
 
 ## Backward API
 
@@ -73,7 +73,7 @@ None
 
   2. The element type in x is bfloat16, the element type in weight is bfloat16, the element type in bias is float32, and the element type in output y is bfloat16;
 - The input must include the communication domain hcomm string, which needs to be obtained from the interface in the torch.distributed package.
-- Currently, PyTorch 2.1 and above are supported.
+- Currently, only PyTorch 2.1 is supported.
 
 ## Example Call of the npu_grouped_mat_mul_all_reduce Class
 
@@ -127,7 +127,7 @@ def run(rank, n_device):
     x2_npu.requires_grad = False
     w1_npu.requires_grad = False
     w2_npu.requires_grad = False
-    y_npu = npu_grouped_mat_mul_all_reduce([x1_npu, x2_npu], [w1_npu, w2_npu], hccl_group, bias=[],
+    y_npu = npu_grouped_mat_mul_all_reduce([x1_npu, x2_npu], [w1_npu, w2_npu], hccl_group, bias=None,
                                            group_list=group_list, split_item=split_item, reduce_op=reduce_op,
                                            comm_turn=comm_turn)
     if rank == 0:

@@ -15,7 +15,7 @@ local_hidden_states = torch.gather(global_hidden_states, 0, self.global_local_ma
 
 ### 2. Asynchronous Communication
 
-In the Allgather dispatcher branch, the permute function performs allgather communication on three data items—hidden_states, max_ind, and max_prob—at the beginning. These operations are serial, but there is no serial dependency between the individual computation tasks.
+In the Allgather Dispatcher branch, the permute function performs Allgather communication on three data items—hidden_states, max_ind, and max_prob—at the beginning. These operations are serial, but there is no serial dependency between the individual computation tasks.
 
 ## Solution
 
@@ -36,7 +36,7 @@ with the `--moe-token-dispatcher-type allgather` flag enabled.
 
 ## Usage
 
-Set `--moe-token-dispatcher-type allgather` to select the Allgather dispatcher (the default type). For the supported scope of each dispatcher type, see [the type table](megatron-moe-alltoall-dispatcher.md#usage).
+Set `--moe-token-dispatcher-type allgather` to select the Allgather Dispatcher (the default type). For the supported scope of each dispatcher type, see [the type table](megatron-moe-alltoall-dispatcher.md#usage).
 
 When enabling the asynchronous communication optimization, use `--moe-permutation-async-comm`, and refer to [Allgather Communication Overlap](megatron-moe-allgather-overlap-comm.md) to also configure `--moe-allgather-overlap-comm`, `--moe-grouped-gemm`, and `--transformer-impl transformer_engine`.
 

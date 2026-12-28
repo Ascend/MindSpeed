@@ -29,5 +29,5 @@ Primarily used in multimodal training scenarios where the EMA model needs to be 
 
 ## Notes
 
-1. The fused_ema_adamw optimizer does not support being enabled simultaneously with the parameter replica reuse feature. When using this optimizer, do not add the `--reuse-fp32-param` parameter to the training script.
+1. The fused_ema_adamw optimizer cannot be enabled with the parameter replica reuse feature. When using this optimizer, do not add the `--reuse-fp32-param` parameter to the training script.
 2. The fused_ema_adamw optimizer needs to maintain an additional set of EMA data during training, which increases memory overhead. The extent of the memory increase varies depending on the training configuration. When using it, adjust the training script or model structure appropriately based on the actual changes in hardware memory.
