@@ -89,17 +89,15 @@ run_ut() {
     export PYTHONPATH="${PYTHONPATH}:${code_dir}"
     cd "${workspace}"
 
-    # --- Legacy branch support: TransformerEngineNPU + MegatronAdaptor ---
-    if [ "$branch" == "core_r0.17.0" ] || [ "$branch" == "core_r0.18.0" ]; then
-        git clone https://gitcode.com/Ascend/TransformerEngineNPU.git
-        rm -rf TransformerEngineNPU/pyproject.toml
-        pip install -e TransformerEngineNPU -v
-        git clone https://gitcode.com/Ascend/MegatronAdaptor.git
-        cd MegatronAdaptor
-        git checkout "$branch"
-        pip install -e .
-        cd ..
-    fi
+    # --- Install TransformerEngineNPU + MegatronAdaptor ---
+    git clone https://gitcode.com/Ascend/TransformerEngineNPU.git
+    rm -rf TransformerEngineNPU/pyproject.toml
+    pip install -e TransformerEngineNPU -v
+    git clone https://gitcode.com/Ascend/MegatronAdaptor.git
+    cd MegatronAdaptor
+    git checkout "$branch"
+    pip install -e .
+    cd ..
 
     # --- Resolve Megatron-LM branch from README.md ---
     checkout_lines="core_r0.18.0"

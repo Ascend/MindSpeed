@@ -22,6 +22,7 @@ from .rms_norm_builder import RmsNormOpBuilder
 from .npu_grouped_mat_mul_all_reduce_builder import GroupedMatMulAllReduceOpBuilder
 from .npu_mm_all_reduce_add_rms_norm_builder import MatmulAllReduceAddRmsNormOpBuilder
 from .npu_inplace_mm_all_reduce_add_rms_norm_builder import InplaceMatmulAllReduceAddRmsNormOpBuilder
+from .npu_rotary_position_embedding_builder import RotaryPositionEmbeddingOpBuilder
 from .npu_ring_attention_update_builder import RingAttentionUpdateOpBuilder
 from .npu_bmm_reduce_scatter_all_to_all_builder import BatchMatMulReduceScatterAlltoAllOpBuilder
 from .npu_all_to_all_all_gather_bmm_builder import AllToAllAllGatherBatchMatMulOpBuilder
@@ -40,6 +41,7 @@ __all__ = [
     "GroupedMatMulAllReduceOpBuilder",
     "MatmulAllReduceAddRmsNormOpBuilder",
     "InplaceMatmulAllReduceAddRmsNormOpBuilder",
+    "RotaryPositionEmbeddingOpBuilder",
     "RingAttentionUpdateOpBuilder",
     "BatchMatMulReduceScatterAlltoAllOpBuilder",
     "AllToAllAllGatherBatchMatMulOpBuilder",

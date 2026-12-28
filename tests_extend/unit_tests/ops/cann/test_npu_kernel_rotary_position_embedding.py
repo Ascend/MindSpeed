@@ -60,3 +60,38 @@ class TestNPUKernelRotaryPositionEmbedding:
         y = self.custom_op_exec(x_npu, cos_npu, sin_npu, mode=1)
         atol = 0.004 if dtype == torch.bfloat16 else 0.001
         assert torch.allclose(y.cpu(), output.cpu(), rtol=atol, atol=atol)
+
+
+def _rope_reference(x, cos, sin, mode):
+    if mode == 0:
+        left, right = x.chunk(2, dim=-1)
+        rotated = torch.cat((-right, left), dim=-1)
+    else:
+        rotated = torch.stack((-x[..., 1::2], x[..., ::2]), dim=-1).flatten(-2)
+    return x * cos + rotated * sin
+
+
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float16, torch.bfloat16])
+@pytest.mark.parametrize("mode", [0, 1])
+@pytest.mark.parametrize("trig_grad", [False, True])
+def test_rope_modes_and_gradients(dtype, mode, trig_grad):
+    torch.manual_seed(42)
+    x = torch.randn(2, 4096, 5, 128, dtype=dtype).float().requires_grad_()
+    cos = torch.randn(1, 4096, 1, 128, dtype=dtype).float().requires_grad_(trig_grad)
+    sin = torch.randn_like(cos).to(dtype).float().requires_grad_(trig_grad)
+    expected = _rope_reference(x, cos, sin, mode)
+    device_inputs = [t.detach().to(dtype).npu().requires_grad_(t.requires_grad) for t in (x, cos, sin)]
+    actual = npu_rotary_position_embedding(*device_inputs, mode=mode)
+    torch.testing.assert_close(actual.cpu(), expected.detach().to(dtype), rtol=0.005, atol=0.005)
+    dy = torch.ones_like(actual)
+    actual.backward(dy)
+    expected.backward(dy.cpu().float())
+    for value, reference in zip(device_inputs, (x, cos, sin)):
+        if reference.requires_grad:
+            torch.testing.assert_close(value.grad.cpu(), reference.grad.to(dtype), rtol=0.01, atol=0.03)
+
+
+def test_rope_invalid_mode():
+    x = torch.ones(1, 1, 1, 128, device="npu")
+    with pytest.raises(ValueError, match="mode"):
+        npu_rotary_position_embedding(x, x, x, mode=2)
