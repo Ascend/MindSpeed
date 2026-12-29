@@ -463,6 +463,19 @@ def get_context_parallel_comm_domain():
         # The factor 2 comes from forward and backward
         comm_cp_groups_amount = comm_per_layer * num_layers * 2
         comm_non_overlap_groups_amount = comm_cp_groups_amount
+    elif args.context_parallel_algo == "kvallgather_cp_algo":
+        # 简化估算：前向收集 K/V，反向归并 K/V 梯度
+        comm_per_layer = (
+            seq_length
+            * micro_batch_size
+            * hidden_size
+            * (rank_num - 1)
+            / rank_num
+            * 2  # K 和 V
+            * 2  # 前向和反向
+        )
+        comm_cp_groups_amount = comm_per_layer * num_layers
+        comm_non_overlap_groups_amount = comm_cp_groups_amount
     else:
         ring_degree = rank_num // args.ulysses_degree_in_cp
         fix_sub_seq_length = seq_length // ring_degree

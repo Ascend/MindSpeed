@@ -154,7 +154,7 @@ class Qos:
 
             # Define the set of allowed valid values (lowercase for unified validation)
             allowed_values = {'high', 'low', 'middle'}
-
+            seen_keys = set()
             # Iterate through each key-value pair for further validation and processing
             for item in items:
                 # Ensure each item has exactly one colon (standard key:value format)
@@ -168,7 +168,13 @@ class Qos:
                 parallel_type = parallel_type.strip().lower()
                 # Convert value to lowercase and strip whitespace for unified validation
                 value_str = value.strip().lower()
+                if parallel_type in seen_keys:
+                    raise ValueError(
+                        f"Duplicate parallel strategy '{parallel_type}' "
+                        f"in --aiqos-schedule. Each strategy must be configured only once."
+                    )
 
+                seen_keys.add(parallel_type)
                 # Validate if the value is in the allowed set
                 if value_str not in allowed_values:
                     raise ValueError(
