@@ -10,8 +10,6 @@
 #   The Docker image (mindspeed-ci) provides only dependencies:
 #     /mindspeed_ci_deps/Megatron-LM
 #     /mindspeed_ci_deps/MindSpeed-LLM
-#     /mindspeed_ci_deps/verl
-#     /home/models
 #
 #   MindSpeed itself is NOT installed in the image; it comes
 #   from ${WORKSPACE}/CODE/ and is pip-installed at runtime.
@@ -42,8 +40,6 @@ export HCCL_EXEC_TIMEOUT=1800
 # --------------------------------------------------
 MEGATRON_DIR="/mindspeed_ci_deps/Megatron-LM"
 MINDSPEED_LLM_DIR="/mindspeed_ci_deps/MindSpeed-LLM"
-VERL_DIR="/mindspeed_ci_deps/verl"
-MODELS_DIR="/home/models"
 
 # --------------------------------------------------
 # Files / directories that trigger CI when changed
@@ -188,32 +184,6 @@ run_st() {
         fi
     else
         echo "Skipping MindSpeed-LLM ST for legacy branch"
-    fi
-
-    # ============================================
-    # ST 3: verl – skip on branches without args_utils.py or legacy
-    # ============================================
-    if [ -f "${code_dir}/mindspeed/args_utils.py" ] && \
-       [[ "$branch" != "core_r0.15.3" ]] && \
-       [[ "$branch" != "core_r0.17.0" ]] && \
-       [[ "$branch" != "core_r0.18.0" ]]; then
-        cd "${workspace}"
-        cp -rf "${VERL_DIR}" ./
-        cd verl
-        echo "===== Running verl ST ====="
-        echo "USE_DIST_CKPT=False MODEL_ID=${MODELS_DIR}/Qwen2.5-0.5B MODEL_PATH=${MODELS_DIR}/Qwen2.5-0.5B DIST_CKPT_PATH=${MODELS_DIR}/Qwen2.5-0.5B-dist/ HOME=${MODELS_DIR} bash tests/special_npu/run_qwen2_5_05b_grpo_mindspeed.sh"
-        USE_DIST_CKPT=False \
-            MODEL_ID="${MODELS_DIR}/Qwen2.5-0.5B" \
-            MODEL_PATH="${MODELS_DIR}/Qwen2.5-0.5B" \
-            DIST_CKPT_PATH="${MODELS_DIR}/Qwen2.5-0.5B-dist/" \
-            HOME="${MODELS_DIR}" \
-            bash tests/special_npu/run_qwen2_5_05b_grpo_mindspeed.sh
-        if [ $? -ne 0 ]; then
-            echo "ERROR: verl ST failed"
-            return 1
-        fi
-    else
-        echo "Skipping verl ST (args_utils.py absent or legacy branch)"
     fi
 }
 

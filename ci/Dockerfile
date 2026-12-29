@@ -1,38 +1,41 @@
 # ============================================
-# MindSpeed CI Docker Image
-# NPU Type: Configurable (910b, a3, etc.)
+# MindSpeed CI Docker Image (shared across branches)
+# Run bash ci/build.sh from the repository root to prepare configure_repo.sh.
+# NPU Type: Configurable (910b, a3, 950)
 # Supports: x86_64 and aarch64
-# Supports: Ubuntu and openEuler CANN base images
+# Supports: Ubuntu and openEuler MindSpeed Core images
 # ============================================
 
 ARG OS=openeuler24.03
-ARG BASE_IMAGE_VERSION=9.0.1
+ARG BASE_IMAGE_VERSION=9.2.0
+ARG TORCH_NPU_VERSION=2.10.0.post7
 ARG NPU_TYPE=910b
 ARG PYTHON_VERSION=3.12
 ARG BASE_IMAGE=""
 
-FROM ${BASE_IMAGE:-swr.cn-south-1.myhuaweicloud.com/ascendhub/cann:${BASE_IMAGE_VERSION}-${NPU_TYPE}-${OS}-py${PYTHON_VERSION}}
+FROM ${BASE_IMAGE:-swr.cn-south-1.myhuaweicloud.com/ascendhub/mindspeed-core:v26.2.0_core_r0.12.1-cann${BASE_IMAGE_VERSION}-torch_npu${TORCH_NPU_VERSION}-${NPU_TYPE}-${OS}-py${PYTHON_VERSION}}
 
 USER root
 SHELL ["/bin/bash", "-c"]
 
-ARG OS_FAMILY=ubuntu
-ARG TORCH_VERSION=2.9.0
-ARG TORCH_NPU_VERSION=2.9.0
+ARG OS_FAMILY=openeuler
+ARG TORCH_VERSION=2.10.0
+ARG TORCH_NPU_VERSION
+ARG NUMPY_VERSION=1.26.4
 ARG MINDSPEED_BRANCH=master
 ARG MEGATRON_BRANCH=core_v0.12.1
 ARG MINDSPEED_LLM_BRANCH=master
-ARG VLLM_VERSION=v0.18.0
-ARG VLLM_ASCEND_VERSION=releases/v0.18.0
+ARG VLLM_VERSION=v0.23.0
+ARG VLLM_ASCEND_VERSION=v0.23.0.post1
 ARG VERL_VERSION=v0.7.0
 
 # ============================================
 # System dependencies
 # ============================================
-COPY configure_repo.sh /tmp/configure_repo.sh
+COPY configure_repo.sh configure_yum_repo.sh configure_apt_repo.sh /tmp/
 RUN chmod +x /tmp/configure_repo.sh && \
     bash /tmp/configure_repo.sh && \
-    rm -f /tmp/configure_repo.sh
+    rm -f /tmp/configure_repo.sh /tmp/configure_yum_repo.sh /tmp/configure_apt_repo.sh
 
 RUN ARCH=$(uname -m) && \
     echo "Detected CPU architecture: ${ARCH}" && \
@@ -51,6 +54,7 @@ RUN echo "Installing system dependencies for ${OS_FAMILY}..." && \
             g++ \
             git \
             jq \
+            patch \
             libnuma-dev \
             vim \
             wget && \
@@ -65,6 +69,7 @@ RUN echo "Installing system dependencies for ${OS_FAMILY}..." && \
             gcc-c++ \
             git \
             jq \
+            patch \
             make \
             numactl-devel \
             tar \
@@ -78,11 +83,12 @@ RUN echo "Installing system dependencies for ${OS_FAMILY}..." && \
         exit 1; \
     fi && \
     rm -rf /tmp/* /var/tmp/* && \
+    if ! command -v python3-config >/dev/null; then ln -s "$(command -v python3.12-config)" /usr/local/bin/python3-config; fi && \
     pip install --upgrade pip packaging setuptools==80.10.2 && \
     pip cache purge
 
 # ============================================
-# Clone repos (with retry for network resilience)
+# Use separate CI checkouts so each job can select its own Megatron branch.
 # ============================================
 RUN mkdir -p /mindspeed_ci_deps && cd /mindspeed_ci_deps && \
     git clone https://gitcode.com/Ascend/MindSpeed.git && \
@@ -103,14 +109,29 @@ RUN mkdir -p /mindspeed_ci_deps && cd /mindspeed_ci_deps && \
         git clone -b ${VERL_VERSION} https://github.com/verl-project/verl.git && break || sleep 5; \
     done && \
     cd /mindspeed_ci_deps/verl && \
+    if [ "$VERL_VERSION" = "v0.7.0" ]; then \
+        sed -i '1i source /mindspeed_ci_deps/verl-env/bin/activate || exit 1' tests/special_npu/run_qwen2_5_05b_grpo_mindspeed.sh && \
+        model_files="verl/utils/model.py verl/workers/fsdp_workers.py verl/model_merger/base_model_merger.py" && \
+        sed -Ei '/^ *(from transformers import |AutoModelForVision2Seq,)/s/AutoModelForVision2Seq/AutoModelForImageTextToText as &/' $model_files && \
+        test "$(grep -hF ' as AutoModelForVision2Seq' $model_files | wc -l)" -eq 4 && \
+        sed -i 's/tokenize=True/&, return_dict=False/' verl/utils/chat_template.py && \
+        test "$(grep -Fc 'return_dict=False' verl/utils/chat_template.py)" -eq 5 && \
+        sed -i '/tokenizer[.]apply_chat_template/s/\*\*apply_kwargs/**{&, "return_dict": False}/' verl/utils/dataset/rl_dataset.py && \
+        grep -Fq '**{**apply_kwargs, "return_dict": False}' verl/utils/dataset/rl_dataset.py && \
+        sed -i '/self[.]tokenizer[.]apply_chat_template(/,/^ *),/s/\*\*self[.]apply_chat_template_kwargs/**{&, "return_dict": False}/' \
+            verl/experimental/agent_loop/agent_loop.py && \
+        grep -Fq '**{**self.apply_chat_template_kwargs, "return_dict": False}' verl/experimental/agent_loop/agent_loop.py && \
+        sed -i 's/modeling_qwen2_5_vl[.]Qwen2RMSNorm[.]forward/modeling_qwen2_5_vl.Qwen2_5_VLRMSNorm.forward/' verl/models/transformers/npu_patch.py && \
+        grep -Fq 'modeling_qwen2_5_vl.Qwen2_5_VLRMSNorm.forward' verl/models/transformers/npu_patch.py; \
+    fi && \
     sed -i 's/WorkerWrapperBase(vllm_config=self.vllm_config)/WorkerWrapperBase(rpc_rank=0)/' \
         verl/workers/rollout/vllm_rollout/vllm_rollout.py && \
     grep -q 'rpc_rank=0' verl/workers/rollout/vllm_rollout/vllm_rollout.py || { echo "ERROR: WorkerWrapperBase patch failed"; exit 1; } && \
     sed -i 's/return self.inference_engine.execute_method(method, \*args, \*\*kwargs)/return getattr(self.inference_engine, method)(*args, **kwargs)/' \
         verl/workers/rollout/vllm_rollout/vllm_rollout.py && \
     grep -q 'getattr(self.inference_engine, method)' verl/workers/rollout/vllm_rollout/vllm_rollout.py || { echo "ERROR: execute_method patch failed"; exit 1; } && \
-    sed -i 's/triton-ascend==3.2.0rc4/triton-ascend==3.2.1/' requirements-npu.txt && \
-    grep -q 'triton-ascend==3.2.1' requirements-npu.txt || { echo "ERROR: triton-ascend version patch failed"; exit 1; }
+    sed -i 's/triton-ascend==3.2.0rc4/triton-ascend==3.6.0/' requirements-npu.txt && \
+    grep -Fxq 'triton-ascend==3.6.0' requirements-npu.txt || { echo "ERROR: triton-ascend version patch failed"; exit 1; }
 
 # ============================================
 # Install MindSpeed + Megatron-LM + MindSpeed-LLM
@@ -120,7 +141,7 @@ RUN ARCH=$(uname -m) && \
     if [ -n "$DEVLIB_DIR" ]; then \
         export LD_LIBRARY_PATH="${DEVLIB_DIR}:${LD_LIBRARY_PATH}"; \
     fi && \
-    source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
+    source /usr/local/Ascend/cann/set_env.sh && \
     if [ -f /usr/local/Ascend/nnal/atb/set_env.sh ]; then \
         source /usr/local/Ascend/nnal/atb/set_env.sh; \
     fi && \
@@ -133,7 +154,8 @@ RUN ARCH=$(uname -m) && \
     pip install ${PIP_EXTRA} -e /mindspeed_ci_deps/MindSpeed && \
     pip install ${PIP_EXTRA} --no-deps -e /mindspeed_ci_deps/Megatron-LM && \
     pip install ${PIP_EXTRA} -e /mindspeed_ci_deps/MindSpeed-LLM && \
-    pip install ${PIP_EXTRA} transformers==4.57.1 && \
+    pip install ${PIP_EXTRA} triton==3.6.0 triton-ascend==3.6.0 \
+        --extra-index-url https://mirrors.huaweicloud.com/ascend/repos/pypi && \
     pip install ${PIP_EXTRA} protobuf==6.31.1 && \
     pip install ${PIP_EXTRA} pytest-timeout && \
     pip install ${PIP_EXTRA} nltk pyarrow && \
@@ -141,15 +163,34 @@ RUN ARCH=$(uname -m) && \
     rm -rf /tmp/* /var/tmp/* && \
     pip cache purge
 
+ENV ENABLE_ATB=1
+ENV PYTHONPATH="/mindspeed_ci_deps/Megatron-LM:/mindspeed_ci_deps/MindSpeed-LLM${PYTHONPATH:+:${PYTHONPATH}}"
+
+WORKDIR /mindspeed_ci_deps/MindSpeed
+
+# Restore the core image versions after all CI dependencies have been installed.
+RUN PIP_EXTRA="--extra-index-url https://mirrors.aliyun.com/pypi/simple/" && \
+    if [ "$(uname -m)" = "x86_64" ]; then \
+        PIP_EXTRA="--extra-index-url https://download.pytorch.org/whl/cpu/"; \
+    fi && \
+    pip install ${PIP_EXTRA} transformers==4.57.1 datasets==4.8.5 ml-dtypes==0.5.4 zarr==2.18.7 numcodecs==0.15.1 && \
+    pip install ${PIP_EXTRA} --no-deps \
+        torch==${TORCH_VERSION} \
+        torch_npu==${TORCH_NPU_VERSION} \
+        numpy==${NUMPY_VERSION} && \
+    python -c "from importlib.metadata import version; from packaging.version import Version; expected = {'torch': '${TORCH_VERSION}', 'torch_npu': '${TORCH_NPU_VERSION}', 'numpy': '${NUMPY_VERSION}', 'triton': '3.6.0', 'triton-ascend': '3.6.0'}; actual = {name: version(name) for name in expected}; mismatched = {name: (expected[name], actual[name]) for name in expected if Version(actual[name]).public != Version(expected[name]).public}; assert not mismatched, f'Version mismatch: {mismatched}'; print(f'Pinned versions verified: {actual}')" && \
+    pip cache purge
+
 # ============================================
-# Install vLLM + vLLM-ascend (deps for verl)
-# ============================================
+# Keep the Transformers 5 and protobuf requirements of vLLM separate from the default CI environment.
+ARG NPU_TYPE
+ARG SOC_VERSION
 RUN ARCH=$(uname -m) && \
     DEVLIB_DIR=$(find /usr/local/Ascend -type d -path "*/devlib/linux/${ARCH}" | head -n 1) && \
     if [ -n "$DEVLIB_DIR" ]; then \
         export LD_LIBRARY_PATH="${DEVLIB_DIR}:${LD_LIBRARY_PATH}"; \
     fi && \
-    source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
+    source /usr/local/Ascend/cann/set_env.sh && \
     if [ -f /usr/local/Ascend/nnal/atb/set_env.sh ]; then \
         source /usr/local/Ascend/nnal/atb/set_env.sh; \
     fi && \
@@ -157,13 +198,28 @@ RUN ARCH=$(uname -m) && \
     if [ "$ARCH" = "x86_64" ]; then \
         PIP_EXTRA="--extra-index-url https://download.pytorch.org/whl/cpu/"; \
     fi && \
+    python3 -m venv --system-site-packages /mindspeed_ci_deps/verl-env && \
+    source /mindspeed_ci_deps/verl-env/bin/activate && \
     cd /mindspeed_ci_deps/vllm && \
-    pip install ${PIP_EXTRA} setuptools-scm wheel packaging build jinja2 && \
-    pip install ${PIP_EXTRA} -r requirements/build.txt && \
-    VLLM_TARGET_DEVICE=empty pip install ${PIP_EXTRA} -v -e . && cd .. && \
+    pip install ${PIP_EXTRA} 'setuptools>=77.0.3,<81' setuptools-scm 'setuptools-rust==1.11.1' wheel packaging build jinja2 ninja && \
+    sed -i 's/^opencv-python-headless .*/opencv-python-headless==4.11.0.86/' requirements/common.txt && \
+    pip install ${PIP_EXTRA} -r requirements/common.txt protobuf==7.37.1 transformers==5.5.4 huggingface-hub==1.32.0 kernels==0.12.0 \
+        numpy==${NUMPY_VERSION} ml-dtypes==0.5.4 'fastapi<0.124.0' llguidance==1.7.0 && \
+    SETUPTOOLS_SCM_PRETEND_VERSION="${VLLM_VERSION#v}" TORCH_DEVICE_BACKEND_AUTOLOAD=0 VLLM_TARGET_DEVICE=empty pip install ${PIP_EXTRA} --no-build-isolation --no-deps -v -e . && cd .. && \
     cd /mindspeed_ci_deps/vllm-ascend && \
+    sed -i -e "s/^torch==.*/torch==${TORCH_VERSION}/" \
+        -e "s/^torch-npu==.*/torch-npu==${TORCH_NPU_VERSION}/" \
+        -e 's/^torchvision==.*/torchvision==0.25.0/' \
+        -e "s/^torchaudio==.*/torchaudio==${TORCH_VERSION}/" \
+        -e 's/^triton-ascend==.*/triton-ascend==3.6.0/' requirements.txt && \
     pip install ${PIP_EXTRA} -r requirements.txt && \
-    export COMPILE_CUSTOM_KERNELS=1 && \
+    case "$NPU_TYPE" in \
+        910b) export SOC_VERSION="${SOC_VERSION:-ascend910b1}" ;; \
+        a3)   export SOC_VERSION="${SOC_VERSION:-ascend910_9391}" ;; \
+        950)  export SOC_VERSION="${SOC_VERSION:-ascend950dt_9581}" ;; \
+        *) echo "ERROR: Unsupported NPU type: $NPU_TYPE" >&2; exit 1 ;; \
+    esac && \
+    export COMPILE_CUSTOM_KERNELS=1 MAX_JOBS="${MAX_JOBS:-6}" SETUPTOOLS_SCM_PRETEND_VERSION="${VLLM_ASCEND_VERSION#v}" && \
     pip install ${PIP_EXTRA} --no-build-isolation --no-deps -v -e . && cd .. && \
     rm -rf /tmp/* /var/tmp/* && \
     pip cache purge
@@ -171,30 +227,18 @@ RUN ARCH=$(uname -m) && \
 # ============================================
 # Install verl
 # ============================================
-RUN source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
+RUN source /usr/local/Ascend/cann/set_env.sh && \
     if [ -f /usr/local/Ascend/nnal/atb/set_env.sh ]; then \
         source /usr/local/Ascend/nnal/atb/set_env.sh; \
     fi && \
     PIP_EXTRA="--extra-index-url https://mirrors.aliyun.com/pypi/simple/ --extra-index-url https://triton-ascend.osinfra.cn/pypi/simple/" && \
+    source /mindspeed_ci_deps/verl-env/bin/activate && \
     cd /mindspeed_ci_deps/verl && \
     pip install ${PIP_EXTRA} -r requirements-npu.txt && \
     pip install ${PIP_EXTRA} -v -e . && \
-    cd .. && \
+    pip install mbridge --extra-index-url https://mirrors.aliyun.com/pypi/simple/ && \
+    python -c "from importlib.metadata import version; print({name: version(name) for name in ('vllm', 'vllm-ascend', 'verl', 'mbridge', 'transformers', 'protobuf')})" && \
     rm -rf /tmp/* /var/tmp/* && \
-    pip cache purge
-
-# ============================================
-# Install mbridge (verl megatron bridge dependency)
-# ============================================
-RUN pip install mbridge --extra-index-url https://mirrors.aliyun.com/pypi/simple/ && \
-    pip cache purge
-
-ENV ENABLE_ATB=1
-ENV PYTHONPATH="/mindspeed_ci_deps/Megatron-LM:/mindspeed_ci_deps/MindSpeed-LLM${PYTHONPATH:+:${PYTHONPATH}}"
-
-WORKDIR /mindspeed_ci_deps/MindSpeed
-
-RUN pip install transformers==4.57.1 --extra-index-url https://mirrors.aliyun.com/pypi/simple/ && \
     pip cache purge
 
 RUN pip list

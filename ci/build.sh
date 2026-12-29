@@ -6,16 +6,17 @@ DOCKERFILE="${SCRIPT_DIR}/Dockerfile"
 
 NPU_TYPE="910b"
 OS="openeuler24.03"
-BASE_IMAGE_VERSION="9.0.1"
+BASE_IMAGE_VERSION="9.2.0"
 BASE_IMAGE=""
 PYTHON_VERSION="3.12"
-TORCH_VERSION="2.9.0"
-TORCH_NPU_VERSION="2.9.0"
+TORCH_VERSION="2.10.0"
+TORCH_NPU_VERSION="2.10.0.post7"
+NUMPY_VERSION="1.26.4"
 MINDSPEED_BRANCH="master"
 MEGATRON_BRANCH="core_v0.12.1"
 MINDSPEED_LLM_BRANCH="master"
-VLLM_VERSION="v0.18.0"
-VLLM_ASCEND_VERSION="releases/v0.18.0"
+VLLM_VERSION="v0.23.0"
+VLLM_ASCEND_VERSION="v0.23.0.post1"
 VERL_VERSION="v0.7.0"
 IMAGE_NAME=""
 NO_CACHE=""
@@ -44,23 +45,24 @@ show_help() {
     cat << EOF
 Usage: $0 [OPTIONS]
 
-Build MindSpeed CI Docker Image (includes MindSpeed-LLM, vllm, vllm-ascend, verl for ST tests)
+Build the shared MindSpeed CI image with MindSpeed-LLM, vLLM, vLLM-Ascend and verl
 
 Options:
-    -t, --npu-type TYPE          NPU type: a3 or 910b (default: 910b)
+    -t, --npu-type TYPE          NPU type: a3, 910b or 950 (default: 910b)
     -o, --os OS                  OS: openeuler24.03 or ubuntu22.04 (default: openeuler24.03)
     -i, --image-name NAME        Image name (default: mindspeed-ci:{branch}-{chip}-{os}-py{py_ver}-{arch})
     -n, --no-cache               Build without cache
-    --base-image-version VER     Base image CANN version (default: 9.0.1)
+    --base-image-version VER     CANN version in the MindSpeed Core tag (default: 9.2.0)
     --base-image IMAGE           Full base image name (higher priority than --base-image-version)
-    --python-version VER         Python tag in the CANN base image (default: 3.12)
-    --torch-version VER          PyTorch version (default: 2.9.0)
-    --torch-npu-version VER      torch_npu version (default: 2.9.0)
+    --python-version VER         Python tag in the MindSpeed Core image (default: 3.12)
+    --torch-version VER          PyTorch version (default: 2.10.0)
+    --torch-npu-version VER      torch_npu version in the image tag and environment (default: 2.10.0.post7)
+    --numpy-version VER          NumPy version (default: 1.26.4)
     --mindspeed-branch REF       MindSpeed branch (default: master)
     --megatron-branch REF        Megatron-LM branch (default: core_v0.12.1)
     --mindspeed-llm-branch REF   MindSpeed-LLM branch (default: master)
-    --vllm-version VER           vLLM version (default: v0.18.0)
-    --vllm-ascend-version VER    vLLM-ascend version (default: releases/v0.18.0)
+    --vllm-version VER           vLLM version (default: v0.23.0)
+    --vllm-ascend-version VER    vLLM-ascend version (default: v0.23.0.post1)
     --verl-version VER           verl version (default: v0.7.0)
     --cleanup-on-fail            Clean dangling images/containers if build fails
     -h, --help                   Show help
@@ -77,6 +79,8 @@ parse_base_image_tag() {
         DETECTED_NPU_TYPE="910b"
     elif [[ "$tag_lower" == *"-a3-"* ]] || [[ "$tag_lower" == *"-a3-py"* ]]; then
         DETECTED_NPU_TYPE="a3"
+    elif [[ "$tag_lower" == *"-950-"* ]]; then
+        DETECTED_NPU_TYPE="950"
     fi
 
     if [[ "$tag_lower" == *"openeuler24.03"* ]]; then
@@ -101,6 +105,7 @@ while [[ $# -gt 0 ]]; do
         --python-version)         PYTHON_VERSION="$2"; PYTHON_VERSION_EXPLICIT=true; shift 2 ;;
         --torch-version)          TORCH_VERSION="$2"; shift 2 ;;
         --torch-npu-version)      TORCH_NPU_VERSION="$2"; shift 2 ;;
+        --numpy-version)          NUMPY_VERSION="$2"; shift 2 ;;
         --mindspeed-branch)       MINDSPEED_BRANCH="$2"; shift 2 ;;
         --megatron-branch)        MEGATRON_BRANCH="$2"; shift 2 ;;
         --mindspeed-llm-branch)   MINDSPEED_LLM_BRANCH="$2"; shift 2 ;;
@@ -137,8 +142,8 @@ fi
 NPU_TYPE_LOWER=$(echo "$NPU_TYPE" | tr '[:upper:]' '[:lower:]')
 OS=$(echo "$OS" | tr '[:upper:]' '[:lower:]')
 
-if [ "$NPU_TYPE_LOWER" != "a3" ] && [ "$NPU_TYPE_LOWER" != "910b" ]; then
-    echo "Error: NPU type must be a3 or 910b"
+if [ "$NPU_TYPE_LOWER" != "a3" ] && [ "$NPU_TYPE_LOWER" != "910b" ] && [ "$NPU_TYPE_LOWER" != "950" ]; then
+    echo "Error: NPU type must be a3, 910b or 950"
     exit 1
 fi
 
@@ -178,6 +183,7 @@ BUILD_ARGS="$BUILD_ARGS --build-arg NPU_TYPE=${NPU_TYPE_LOWER}"
 BUILD_ARGS="$BUILD_ARGS --build-arg PYTHON_VERSION=${PYTHON_VERSION}"
 BUILD_ARGS="$BUILD_ARGS --build-arg TORCH_VERSION=${TORCH_VERSION}"
 BUILD_ARGS="$BUILD_ARGS --build-arg TORCH_NPU_VERSION=${TORCH_NPU_VERSION}"
+BUILD_ARGS="$BUILD_ARGS --build-arg NUMPY_VERSION=${NUMPY_VERSION}"
 BUILD_ARGS="$BUILD_ARGS --build-arg MINDSPEED_BRANCH=${MINDSPEED_BRANCH}"
 BUILD_ARGS="$BUILD_ARGS --build-arg MEGATRON_BRANCH=${MEGATRON_BRANCH}"
 BUILD_ARGS="$BUILD_ARGS --build-arg MINDSPEED_LLM_BRANCH=${MINDSPEED_LLM_BRANCH}"
@@ -198,12 +204,13 @@ echo "NPU Type:            ${NPU_TYPE_LOWER}"
 echo "OS:                  ${OS} (${OS_FAMILY})"
 echo "CPU Architecture:    ${ARCH_NAME}"
 echo "Image Name:          ${IMAGE_NAME}"
-echo "Base Image Version:  ${BASE_IMAGE_VERSION}"
+echo "CANN Version:        ${BASE_IMAGE_VERSION}"
 if [ -n "$BASE_IMAGE" ]; then
     echo "Base Image:          ${BASE_IMAGE}"
 fi
 echo "PyTorch Version:     ${TORCH_VERSION}"
 echo "torch_npu Version:   ${TORCH_NPU_VERSION}"
+echo "NumPy Version:       ${NUMPY_VERSION}"
 echo "MindSpeed Ref:       ${MINDSPEED_BRANCH}"
 echo "Megatron-LM Ref:     ${MEGATRON_BRANCH}"
 echo "MindSpeed-LLM Ref:   ${MINDSPEED_LLM_BRANCH}"

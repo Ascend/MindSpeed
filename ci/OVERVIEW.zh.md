@@ -7,9 +7,11 @@
 | 镜像名称 | `mindspeed-ci` |
 | 源码仓库 | [https://gitcode.com/Ascend/MindSpeed](https://gitcode.com/Ascend/MindSpeed) |
 | Dockerfile 路径 | `ci/Dockerfile` |
-| 默认场景 | MindSpeed CI 测试（包含 MindSpeed-LLM、vLLM、vLLM-ascend、verl，用于 ST 测试） |
-| 基础镜像 | 可配置 CANN 镜像，默认 `swr.cn-south-1.myhuaweicloud.com/ascendhub/cann:9.0.1-910b-openeuler24.03-py3.12` |
+| 默认场景 | MindSpeed 单元测试、基础预训练和 MindSpeed-LLM 系统测试 |
+| 基础镜像 | 默认使用 MindSpeed Core 镜像 `swr.cn-south-1.myhuaweicloud.com/ascendhub/mindspeed-core:v26.2.0_core_r0.12.1-cann9.2.0-torch_npu2.10.0.post7-910b-openeuler24.03-py3.12` |
 | 默认工作目录 | `/mindspeed_ci_deps/MindSpeed` |
+
+master 和 core_r0.18.0 共用由 master 构建的 CI 镜像。流水线从 PR 合并后的代码运行对应分支的 UT、ST 脚本。master 使用 Megatron-LM 的 core_v0.12.1 标签。core_r0.18.0 在运行时安装 TransformerEngineNPU 和 MegatronAdaptor，并将工作目录中的 Megatron-LM 切换到 core_r0.18.0 分支。
 
 ## 镜像 Tag 关键字段描述
 
@@ -17,12 +19,13 @@
 
 `{版本号}-{芯片信息}-{操作系统}-{Python标签}-{架构类型}`
 
-镜像 tag 和 CANN 基础镜像名中的"芯片信息"必须使用小写，例如 `a3` 和 `910b`。完整 `--base-image` 会原样传入，因此其中的 tag 必须与已发布的 CANN 镜像名完全一致。
+镜像 tag 和 MindSpeed Core 基础镜像名中的“芯片信息”必须使用小写，例如 `a3` 和 `910b`。完整 `--base-image` 会原样传入，因此其中的 tag 必须与已发布的镜像名完全一致。
 
 示例：
 
 - `master-910b-openeuler24.03-py3.12-aarch64`
 - `master-a3-openeuler24.03-py3.12-aarch64`
+- `master-950-openeuler24.03-py3.12-aarch64`
 
 ## Dockerfile 归档路径
 
@@ -38,38 +41,43 @@ CI 镜像在 MindSpeed Core 之上额外包含以下组件，用于集成测试�
 
 | 组件 | 默认版本 | 镜像内路径 |
 | ------ | ------ | ------ |
-| CANN (基础镜像) | 9.0.1 | `/usr/local/Ascend` |
-| PyTorch | 2.9.0 | pip |
-| torch_npu | 2.9.0 | pip |
+| CANN | 9.2.0 | `/usr/local/Ascend` |
+| PyTorch | 2.10.0 | pip |
+| torch_npu | 2.10.0.post7 | pip |
+| NumPy | 1.26.4 | pip |
+| Triton / Triton-Ascend | 3.6.0 | pip |
 | Megatron-LM | core_v0.12.1 | `/mindspeed_ci_deps/Megatron-LM` |
 | MindSpeed | master | `/mindspeed_ci_deps/MindSpeed` |
 | MindSpeed-LLM | master | `/mindspeed_ci_deps/MindSpeed-LLM` |
-| vLLM | v0.18.0 | `/mindspeed_ci_deps/vllm` |
-| vLLM-ascend | releases/v0.18.0 | `/mindspeed_ci_deps/vllm-ascend` |
+| vLLM | v0.23.0 | `/mindspeed_ci_deps/vllm` |
+| vLLM-ascend | v0.23.0.post1 | `/mindspeed_ci_deps/vllm-ascend` |
 | verl | v0.7.0 | `/mindspeed_ci_deps/verl` |
 | mbridge | latest | pip |
-| transformers | 4.57.1 | pip |
+| Transformers | 4.57.1 | pip |
+
+master 的 ST 已下线 verl。仍运行 Qwen2.5 GRPO 的分支会通过镜像中的启动脚本自动激活 `/mindspeed_ci_deps/verl-env`。该环境复用镜像中的 PyTorch，并为 vLLM 提供 Transformers 5.5.4 和 protobuf 7.37.1。
 
 ## 构建参数
 
-推荐使用 `ci/build.sh` 作为构建入口。脚本支持按操作系统、NPU 类型、Python 标签和 CANN 基础镜像版本选择基础镜像，同时支持指定所有组件的版本。
+推荐使用 `ci/build.sh` 作为构建入口。脚本根据 CANN、torch_npu、NPU 类型、操作系统和 Python 版本选择已发布的 MindSpeed Core 镜像，再安装 CI 专属组件。
 
 | 参数 | 说明 | 默认值 |
 | ------ | ------ | ------ |
-| `-t, --npu-type` | NPU 类型：`a3` 或 `910b` | `910b` |
+| `-t, --npu-type` | NPU 类型：`910b`、`a3` 或 `950`（A5） | `910b` |
 | `-o, --os` | 操作系统：`openeuler24.03` 或 `ubuntu22.04` | `openeuler24.03` |
 | `-i, --image-name` | 镜像名称（默认根据分支和配置自动生成） | 自动 |
 | `-n, --no-cache` | 不使用缓存构建 | 关闭 |
-| `--base-image-version` | CANN 基础镜像版本 | `9.0.1` |
-| `--base-image` | 完整 CANN 基础镜像名，优先级高于 `--base-image-version`；会原样传入 | 空 |
-| `--python-version` | CANN 基础镜像中的 Python 标签 | `3.12` |
-| `--torch-version` | PyTorch 版本 | `2.9.0` |
-| `--torch-npu-version` | torch_npu 版本 | `2.9.0` |
+| `--base-image-version` | MindSpeed Core 标签中的 CANN 版本 | `9.2.0` |
+| `--base-image` | 完整基础镜像名，优先级高于 `--base-image-version`；会原样传入 | 空 |
+| `--python-version` | MindSpeed Core 镜像中的 Python 标签 | `3.12` |
+| `--torch-version` | PyTorch 版本 | `2.10.0` |
+| `--torch-npu-version` | 基础镜像标签和 CI 环境使用的 torch_npu 版本 | `2.10.0.post7` |
+| `--numpy-version` | NumPy 版本 | `1.26.4` |
 | `--mindspeed-branch` | 克隆 MindSpeed 使用的分支、标签或 ref | `master` |
 | `--megatron-branch` | checkout Megatron-LM 使用的分支、标签或 ref | `core_v0.12.1` |
 | `--mindspeed-llm-branch` | checkout MindSpeed-LLM 使用的分支、标签或 ref | `master` |
-| `--vllm-version` | vLLM 版本 | `v0.18.0` |
-| `--vllm-ascend-version` | vLLM-ascend 版本 | `releases/v0.18.0` |
+| `--vllm-version` | vLLM 版本 | `v0.23.0` |
+| `--vllm-ascend-version` | vLLM-ascend 版本 | `v0.23.0.post1` |
 | `--verl-version` | verl 版本 | `v0.7.0` |
 | `--cleanup-on-fail` | 构建失败时清理悬空镜像和对应容器 | 关闭 |
 
@@ -82,11 +90,17 @@ cd ci
 bash build.sh
 ```
 
-构建 910b + openEuler + CANN 9.0.1 基础镜像：
+基于 910b、openEuler 和 CANN 9.2.0 的 MindSpeed Core 镜像构建 CI 镜像：
 
 ```bash
 cd ci
 bash build.sh -t 910b -o openeuler24.03
+```
+
+在仓库根目录执行以下命令，使用 A5 对应的 `950` 基础镜像构建 CI 镜像。
+
+```bash
+bash ci/build.sh -t 950
 ```
 
 使用完整基础镜像名构建。脚本会尽量从镜像 tag 自动识别 NPU 类型、操作系统和 Python 版本：
@@ -94,7 +108,7 @@ bash build.sh -t 910b -o openeuler24.03
 ```bash
 cd ci
 bash build.sh \
-  --base-image swr.cn-south-1.myhuaweicloud.com/ascendhub/cann:9.0.1-910b-openeuler24.03-py3.12
+  --base-image swr.cn-south-1.myhuaweicloud.com/ascendhub/mindspeed-core:v26.2.0_core_r0.12.1-cann9.2.0-torch_npu2.10.0.post7-910b-openeuler24.03-py3.12
 ```
 
 指定自定义组件版本构建：
@@ -103,8 +117,7 @@ bash build.sh \
 cd ci
 bash build.sh \
   --mindspeed-branch master \
-  --vllm-version v0.18.0 \
-  --verl-version v0.7.0
+  --megatron-branch core_v0.12.1
 ```
 
 > **注意：** CI 环境不允许使用特权容器，请使用下方的 `--device` + `--cap-add` 方式替代 `--privileged`。
@@ -140,7 +153,6 @@ docker run -itd \
   --device=/dev/hisi_hdc \
   --security-opt label=disable \
   --shm-size=32G \
-  -v /mindspeed_ci_deps/models:/mindspeed_ci_deps/models \
   -v /home/dataset:/home/dataset \
   -v /mindspeed_ci_deps/MindSpeed:/mindspeed_ci_deps/MindSpeed \
   -v /usr/local/Ascend/driver:/usr/local/Ascend/driver \
@@ -155,40 +167,12 @@ docker run -itd \
 docker exec -it mindspeed-ci /bin/bash
 ```
 
-## 关键实现细节
-
-### verl 与 vLLM API 兼容性
-
-verl v0.7.0 与 vLLM v0.18.0 之间存在 API 不兼容。Dockerfile 在构建时应用了以下补丁：
-
-- `WorkerWrapperBase` 构造函数签名变更 — 从 `WorkerWrapperBase(vllm_config=self.vllm_config)` 修改为 `WorkerWrapperBase(rpc_rank=0)`
-- `execute_method` 方法已移除 — 修改为使用 `getattr(self.inference_engine, method)(...)` 替代
-
-### triton-ascend 版本
-
-verl v0.7.0 的 `requirements-npu.txt` 写死了 `triton-ascend==3.2.0rc4`，但镜像源中该版本不可用。Dockerfile 将其修改为 `triton-ascend==3.2.1`。
-
-### mbridge
-
-verl 运行时依赖 mbridge（Megatron bridge），在 verl 之后安装以避免依赖冲突。
-
-### transformers 版本锁定
-
-transformers 在最后一个 `RUN` 步骤中锁定为 4.57.1，防止任何中间安装过程将其升级。
-
-### flash_attn 命名空间补丁
-
-MindSpeed 的 `requirements_basic.py` 注册了虚拟 `flash_attn` 命名空间包，以避免与 vLLM 的 `find_spec` 检测冲突：
-
-- `flash_attn.flash_attn_interface.flash_attn_unpadded_func`
-- `flash_attn.ops.triton.rotary.apply_rotary`
-
 ## 兼容性说明
 
-- 当前版本采用统一 Dockerfile + 构建脚本结构，支持可配置的 CANN 基础镜像选择。
-- 默认基础镜像使用 CANN 9.0.1、910b、openEuler 24.03、Python 3.12。
-- 可以通过 `ci/build.sh` 切换 Ubuntu 22.04、a3 或其他 CANN 基础镜像版本。
-- MindSpeed、Megatron-LM、MindSpeed-LLM、vLLM、vLLM-ascend 和 verl 克隆到 `/mindspeed_ci_deps/`。
+- 基础镜像中的 MindSpeed Core 版本为 `v26.2.0_core_r0.12.1`，CI 另行检出待测试的分支。
+- 默认基础镜像使用 CANN 9.2.0、910b、openEuler 24.03、Python 3.12。
+- 可以通过 `ci/build.sh` 切换至已发布的 Ubuntu 22.04、a3 或其他 MindSpeed Core 镜像。
+- MindSpeed、Megatron-LM 和 MindSpeed-LLM 克隆到 `/mindspeed_ci_deps/`。
 - 环境变量 `ENABLE_ATB=1` 和 `PYTHONPATH` 已预配置，用于 NPU 开发。
 - 此镜像专用于 CI/测试场景，不适用于生产部署。
 
