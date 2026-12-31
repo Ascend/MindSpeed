@@ -3,7 +3,7 @@ name: Nightly-CI-Component-pipeline_mindspeed_master
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 3 * * *'
+    - cron: '0 4 * * *'
 
 env:
   NIGHTLY_IMAGE: "swr.cn-north-4.myhuaweicloud.com/atlas-ci/mindspeed-core-nightly"
