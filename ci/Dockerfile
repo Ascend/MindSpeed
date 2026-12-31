@@ -226,6 +226,7 @@ RUN ARCH=$(uname -m) && \
 
 # ============================================
 # Install verl
+# Limit the Qwen2 RoPE, PyTorch 2.10 checkpoint and vLLM AOT workarounds to verl 0.7.
 # ============================================
 RUN source /usr/local/Ascend/cann/set_env.sh && \
     if [ -f /usr/local/Ascend/nnal/atb/set_env.sh ]; then \
@@ -236,7 +237,25 @@ RUN source /usr/local/Ascend/cann/set_env.sh && \
     cd /mindspeed_ci_deps/verl && \
     pip install ${PIP_EXTRA} -r requirements-npu.txt && \
     pip install ${PIP_EXTRA} -v -e . && \
-    pip install mbridge --extra-index-url https://mirrors.aliyun.com/pypi/simple/ && \
+    pip install mbridge==0.15.1 --extra-index-url https://mirrors.aliyun.com/pypi/simple/ && \
+    if [ "$VERL_VERSION" = "v0.7.0" ]; then \
+        grpo=tests/special_npu/run_qwen2_5_05b_grpo_mindspeed.sh && \
+        converter=scripts/converter_hf_to_mcore.py && \
+        sed -i '1a export VLLM_USE_AOT_COMPILE=0' "$grpo" && \
+        grep -Fxq 'export VLLM_USE_AOT_COMPILE=0' "$grpo" && \
+        for file in "$converter" verl/workers/megatron_workers.py; do \
+            sed -Ei 's/^( +)hf_config = AutoConfig[.]from_pretrained[(].*/&\n\1if hf_config.model_type == "qwen2" and not hasattr(hf_config, "rope_theta"):\n\1    hf_config.rope_theta = hf_config.rope_parameters["rope_theta"]/' "$file" && \
+            grep -Fq 'hf_config.rope_theta = hf_config.rope_parameters["rope_theta"]' "$file" || exit 1; \
+        done && \
+        sed -i -e '/^        dist_checkpointing[.]save(/{' \
+            -e 'i\        from functools import partial' \
+            -e 'i\        from megatron.core.dist_checkpointing.strategies import filesystem_async' \
+            -e 'i\        from torch.distributed.checkpoint.filesystem import SerializationFormat' \
+            -e 'i\        filesystem_async._write_item = partial(filesystem_async._write_item, serialization_format=SerializationFormat.TORCH_SAVE)' \
+            -e '}' "$converter" && \
+        grep -Fq 'serialization_format=SerializationFormat.TORCH_SAVE' "$converter" && \
+        python -m py_compile "$converter" verl/workers/megatron_workers.py; \
+    fi && \
     python -c "from importlib.metadata import version; print({name: version(name) for name in ('vllm', 'vllm-ascend', 'verl', 'mbridge', 'transformers', 'protobuf')})" && \
     rm -rf /tmp/* /var/tmp/* && \
     pip cache purge
