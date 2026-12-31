@@ -106,11 +106,23 @@ def _gather_split_1d_tensor(tensor, tp_group=None):
 # ---- Context manager ----
 
 
+def _get_activation_recompute_region(activation_recompute: bool, recompute_phase: bool):
+    public_region = getattr(te_distributed, "fp8_activation_recompute_region", None)
+    if public_region is None:
+        raise AttributeError(
+            "MindSpeed FP8 activation recompute requires TENPU's public fp8_activation_recompute_region context."
+        )
+    return public_region(activation_recompute, recompute_phase)
+
+
 class activation_recompute_forward(AbstractContextManager, ContextDecorator):
     """Context manager for FP8 activation recompute coordination.
 
-    Sets global flags so FP8 modules know whether they are in the first
-    forward pass or the recompute (backward) forward pass.
+    Uses TE's public ``fp8_activation_recompute_region`` context to set and
+    restore the recompute region/phase flags without touching TE's global
+    first-module FIFO queue. When ``state`` is provided, keeps each
+    checkpoint's ``is_first_fp8_module`` pairing independent of microbatch
+    execution order.
     """
 
     def __init__(self, activation_recompute: bool = False, recompute_phase: bool = False, state=None):
@@ -118,43 +130,48 @@ class activation_recompute_forward(AbstractContextManager, ContextDecorator):
         self.activation_recompute = activation_recompute
         self.recompute_phase = recompute_phase
         self.state = state
+        self._saved_stack = []
 
     def __enter__(self):
         if self.state is not None and self.activation_recompute and self.recompute_phase:
             if self.state.is_first_module is None:
                 raise RuntimeError("FP8 recompute requires the matching checkpoint forward state.")
-        self.previous = (
-            te_distributed.is_fp8_activation_recompute_enabled(),
-            te_distributed.in_fp8_activation_recompute_phase(),
-        )
         qstate = TENPU_FP8GlobalStateManager.quantization_state
-        self.previous_first_module = qstate.is_first_fp8_module
-        if self.state is None:
-            self.backend_context = te_distributed.activation_recompute_forward(
-                self.activation_recompute, self.recompute_phase
-            )
-            self.backend_context.__enter__()
-        else:
-            # TE modules read these flags from TE's distributed module. A second
-            # MindSpeed copy silently skips delayed-scaling snapshot/restore.
-            te_distributed._FP8_ACTIVATION_RECOMPUTE_ENABLED = self.activation_recompute
-            te_distributed._FP8_ACTIVATION_RECOMPUTE_PHASE = self.recompute_phase
-            if self.activation_recompute:
+        previous_first_module = qstate.is_first_fp8_module
+        region_context = _get_activation_recompute_region(self.activation_recompute, self.recompute_phase)
+        region_context.__enter__()
+        backend_context = None
+        try:
+            if self.state is None:
+                backend_context = te_distributed.activation_recompute_forward(
+                    self.activation_recompute, self.recompute_phase
+                )
+                backend_context.__enter__()
+            elif self.activation_recompute:
                 if self.recompute_phase:
                     qstate.is_first_fp8_module = self.state.is_first_module
                 else:
                     self.state.is_first_module = qstate.is_first_fp8_module
+        except BaseException as exc:
+            try:
+                region_context.__exit__(type(exc), exc, exc.__traceback__)
+            finally:
+                qstate.is_first_fp8_module = previous_first_module
+            raise
+        self._saved_stack.append((region_context, previous_first_module, backend_context))
         return self
 
     def __exit__(self, *exc_details):
-        if self.state is None:
-            self.backend_context.__exit__(*exc_details)
-        (
-            te_distributed._FP8_ACTIVATION_RECOMPUTE_ENABLED,
-            te_distributed._FP8_ACTIVATION_RECOMPUTE_PHASE,
-        ) = self.previous
-        if self.recompute_phase:
-            TENPU_FP8GlobalStateManager.quantization_state.is_first_fp8_module = self.previous_first_module
+        region_context, previous_first_module, backend_context = self._saved_stack.pop()
+        try:
+            if backend_context is not None:
+                backend_context.__exit__(*exc_details)
+        finally:
+            try:
+                region_context.__exit__(*exc_details)
+            finally:
+                if self.recompute_phase:
+                    TENPU_FP8GlobalStateManager.quantization_state.is_first_fp8_module = previous_first_module
 
 
 def get_activation_recompute_contexts():

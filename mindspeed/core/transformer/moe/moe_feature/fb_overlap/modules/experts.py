@@ -154,7 +154,11 @@ class MindSpeedFbOverlapGmmExperts(TEGroupedMLP):
                 vp_stage=getattr(self, "vp_stage", None),
             )
         )
-        group_metadata = self.linear_fc1._make_grouped_linear_metadata(tokens_per_expert)
+        # TENPU main/26.2.0 expose the public name; release_v2.17 made it private.
+        make_metadata = getattr(self.linear_fc1, 'make_grouped_linear_metadata', None)
+        if make_metadata is None:
+            make_metadata = self.linear_fc1._make_grouped_linear_metadata
+        group_metadata = make_metadata(tokens_per_expert)
         if permuted_probs is None:
             raise RuntimeError("FB-overlap TE grouped experts require permuted_probs.")
         permuted_probs = permuted_probs.unsqueeze(-1)

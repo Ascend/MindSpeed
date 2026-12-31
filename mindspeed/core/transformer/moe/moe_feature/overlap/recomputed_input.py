@@ -32,7 +32,11 @@ def restore_expert_input(linear, original, recomputed):
         and not getattr(linear, 'debug', False)
     )
     if dense_packed:
-        linear._set_recomputed_input_for_delayed_wgrad(recomputed)
+        # TENPU main/26.2.0 expose the public name; release_v2.17 made it private.
+        set_recomputed = getattr(linear, 'set_recomputed_input_for_delayed_wgrad', None)
+        if set_recomputed is None:
+            set_recomputed = linear._set_recomputed_input_for_delayed_wgrad
+        set_recomputed(recomputed)
     elif original.untyped_storage().data_ptr() != recomputed.untyped_storage().data_ptr():
         original.untyped_storage().resize_(recomputed.untyped_storage().size())
         original.untyped_storage().copy_(recomputed.untyped_storage())
